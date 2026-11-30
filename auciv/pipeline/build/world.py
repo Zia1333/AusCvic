@@ -9,15 +9,18 @@ from __future__ import annotations
 import math
 from collections import Counter
 
-from ..core.geo import AlbersEllipsoid, MapProjection, Shape, ShapeIndex
+from ..core import region as regions
+from ..core.geo import AlbersEllipsoid, Shape, ShapeIndex
 from ..core.hexgrid import SQRT3, HexGrid
 from ..core.store import load_interim, save_interim, write_web
 
 REQUIRES = ["census_boundaries", "natural_earth", "etopo", "nlcd"]
 PRODUCES = ["_world", "world.json"]
 
-HEX_RADIUS_KM = 25.0
-MARGIN_KM = 200.0
+# Geometry comes from the active map region (pipeline/core/region.py, env AUCIV_REGION; default "us").
+REGION = regions.active()
+HEX_RADIUS_KM = REGION.hex_radius_km
+MARGIN_KM = REGION.margin_km
 CONUS_EXCLUDE = {"02", "15", "60", "66", "69", "72", "78"}  # AK, HI, territories
 
 # Cell owner codes (besides state index >= 0)
@@ -257,20 +260,13 @@ def build() -> None:
     counties = [c for c in bounds["counties"] if c["state_fips"] not in CONUS_EXCLUDE]
     counties.sort(key=lambda c: c["geoid"])
 
-    # Projection: fit the lower-48 with a margin.
-    probe = MapProjection(0, 0, 0)
-    xs, ys = [], []
-    for s in states:
-        for ring in s["rings"]:
-            for lon, lat in ring:
-                x, y = probe._albers(lon, lat)
-                xs.append(x)
-                ys.append(y)
-    proj = MapProjection(min(xs), max(ys), MARGIN_KM)
-    width = max(xs) - min(xs) + 2 * MARGIN_KM
-    height = max(ys) - min(ys) + 2 * MARGIN_KM
+    # Projection: the region's fixed lon/lat box, or (US) the state outlines, plus the margin.
+    if REGION.bbox:
+        proj, width, height = REGION.fit_bbox()
+    else:
+        proj, width, height = REGION.fit(pt for s in states for ring in s["rings"] for pt in ring)
     grid = HexGrid.covering(width, height, HEX_RADIUS_KM)
-    print(f"    grid {grid.cols}×{grid.rows} = {grid.size} hexes of {HEX_RADIUS_KM:g} km")
+    print(f"    region {REGION.key} ({REGION.crs} parameters): grid {grid.cols}×{grid.rows} = {grid.size} hexes of {HEX_RADIUS_KM:g} km")
 
     def shape(rings):
         return Shape([[proj(lon, lat) for lon, lat in r] for r in rings])
@@ -440,7 +436,7 @@ def build() -> None:
     print(f"    {no_elev} hexes without elevation samples; {valley_floor} valley-floor hexes eased one relief class")
 
     # --- land cover from NLCD --------------------------------------------------------------------
-    albers = AlbersEllipsoid()  # NLCD is in EPSG:5070
+    albers = AlbersEllipsoid(**REGION.ellipsoid)  # NLCD is in EPSG:5070 (the US region's raster CRS)
     rows, legend = nlcd["rows"], nlcd["legend"]
     x0, dx, y0, dy = nlcd["x0"], nlcd["dx"], nlcd["y0"], nlcd["dy"]
     ncols, nrows = nlcd["cols"], len(rows)
@@ -513,6 +509,7 @@ def build() -> None:
             "width": round(width, 1),
             "height": round(height, 1),
             "margin": MARGIN_KM,
+            "projection": REGION.projection_json(proj),
             "owner": owner,
             "county": county,
             "elev": elev,

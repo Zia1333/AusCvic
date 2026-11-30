@@ -1,0 +1,101 @@
+"""Map regions: the projection, extent and hex size of the map the pipeline builds.
+
+A region fixes everything about the map's geometry that is not data:
+
+* `albers`: spherical Albers parameters for map km (geo.Albers / geo.MapProjection);
+* `ellipsoid`: geo.AlbersEllipsoid kwargs for the region's raster CRS (land-cover lookups);
+* `bbox`: the lon/lat box the map must cover, or None to fit the map to the boundary outlines (the US behaviour);
+* `margin_km` around the fitted extent (fogged neighbours) and the hex radius.
+
+The active region is `AUCIV_REGION` (env), default "us" until the Australian sources land.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+from .geo import R_EARTH_KM, MapProjection
+
+GRS80 = {"a": 6378137.0, "inv_f": 298.257222101}
+
+
+@dataclass(frozen=True)
+class Region:
+    key: str
+    name: str
+    crs: str  # the raster CRS whose parameters the map uses, for the Almanac
+    albers: dict
+    ellipsoid: dict
+    bbox: tuple[float, float, float, float] | None = None  # lon_w, lat_s, lon_e, lat_n
+    margin_km: float = 200.0
+    hex_radius_km: float = 25.0
+    note: str = field(default="", compare=False)
+
+    def probe(self) -> MapProjection:
+        """A projection with no offset: its `_albers` gives raw Albers km (y north)."""
+        return MapProjection(0.0, 0.0, 0.0, **self.albers)
+
+    def fit(self, lonlats) -> tuple[MapProjection, float, float]:
+        """Projection (origin top-left, y down) and map (width, height) in km covering the points plus the margin."""
+        albers = self.probe()._albers
+        xs, ys = [], []
+        for lon, lat in lonlats:
+            x, y = albers(lon, lat)
+            xs.append(x)
+            ys.append(y)
+        m = self.margin_km
+        proj = MapProjection(min(xs), max(ys), m, **self.albers)
+        return proj, max(xs) - min(xs) + 2 * m, max(ys) - min(ys) + 2 * m
+
+    def bbox_outline(self, step: float = 0.25) -> list[tuple[float, float]]:
+        """The bbox edge densified every `step` degrees (its parallels are arcs on a conic map)."""
+        w, s, e, n = self.bbox
+        nx, ny = max(1, round((e - w) / step)), max(1, round((n - s) / step))
+        pts = []
+        for k in range(nx + 1):
+            lon = w + (e - w) * k / nx
+            pts += [(lon, s), (lon, n)]
+        for k in range(ny + 1):
+            lat = s + (n - s) * k / ny
+            pts += [(w, lat), (e, lat)]
+        return pts
+
+    def fit_bbox(self) -> tuple[MapProjection, float, float]:
+        return self.fit(self.bbox_outline())
+
+    def projection_json(self, proj: MapProjection) -> dict:
+        """world.json `projection`: everything the browser needs to turn map km back into lon/lat."""
+        return {"name": self.name, "crs": self.crs, "sphere_km": R_EARTH_KM, **proj.to_dict()}
+
+
+US = Region(
+    key="us",
+    name="Albers equal-area (USGS lower-48 parameters)",
+    crs="EPSG:5070",
+    albers={"lat1": 29.5, "lat2": 45.5, "lat0": 37.5, "lon0": -96.0},
+    ellipsoid={"lat1": 29.5, "lat2": 45.5, "lat0": 23.0, "lon0": -96.0, **GRS80},
+    bbox=None,
+    note="Fitted to the lower-48 state outlines.",
+)
+
+AU = Region(
+    key="au",
+    name="Australian Albers equal-area",
+    crs="EPSG:3577",
+    albers={"lat1": -18.0, "lat2": -36.0, "lat0": 0.0, "lon0": 132.0},
+    ellipsoid={"lat1": -18.0, "lat2": -36.0, "lat0": 0.0, "lon0": 132.0, **GRS80},
+    # Mainland, Tasmania and the Great Barrier Reef / Torres Strait. The 200 km margin brings in the south coast of
+    # New Guinea and Timor as fogged neighbours. Offshore territories (Christmas, Cocos, Norfolk, Lord Howe) are out.
+    bbox=(112.0, -44.5, 154.0, -9.0),
+    note="Fixed extent 112°E–154°E, 9°S–44.5°S plus a 200 km margin.",
+)
+
+REGIONS = {r.key: r for r in (US, AU)}
+
+
+def active() -> Region:
+    key = os.environ.get("AUCIV_REGION", "us").strip().lower() or "us"
+    if key not in REGIONS:
+        raise ValueError(f"AUCIV_REGION={key!r}: expected one of {sorted(REGIONS)}")
+    return REGIONS[key]
