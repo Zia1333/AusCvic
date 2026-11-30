@@ -185,6 +185,17 @@ class AuCoverTest(unittest.TestCase):
         self.assertEqual(dominant_cover(Counter({94: 50, 96: 10}), 60, AU_SPEC), 10)
         self.assertEqual(dominant_cover(Counter(), 0, AU_SPEC), 0)
 
+    def test_cover_table_keys_and_palette(self):
+        """The AU table the renderer keys off: ids, keys and colours exactly as in the contract."""
+        from pipeline.build.world import AU_COVER
+
+        want = {1: ("forest_closed", "#30573a"), 2: ("forest_open", "#66814b"), 3: ("woodland", "#aaa052"),
+                4: ("scrub", "#b08458"), 5: ("grassland", "#c6a45c"), 6: ("salt_pan", "#e6ddd3"),
+                7: ("cropland", "#c9b25a"), 8: ("wetland", "#4f7f68"), 9: ("urban", "#8c8780"),
+                10: ("barren", "#c06d3e"), 11: ("ice", "#e8eef2")}
+        self.assertEqual({cid: (key, color) for cid, key, _, color, _, _ in AU_COVER}, want)
+        self.assertEqual([k for _, k, *_ in AU_COVER], check.AU_COVER_KEYS[1:])
+
     def test_salt_pan_rule(self):
         bare = Counter({94: 300, 97: 50, 95: 100})
         flooded = Counter({98: 400, 99: 20, 34: 30})  # Lake Eyre with water in it: no land samples at all but grass
