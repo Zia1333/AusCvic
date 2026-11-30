@@ -152,7 +152,7 @@ AU_COVER = [
     (3, "woodland", "Savanna woodland", "#aaa052", [29], "Forest is the largest group and woodland (29: woody cover 15–40%) the largest forest type."),
     (4, "scrub", "Scrub & mallee", "#b08458", list(AU_SCRUB), "Sparse and scattered woody vegetation (30, 31) plus sparsely vegetated ground (95, 96) is the largest group: mallee, mulga, saltbush."),
     (5, "grassland", "Grassland & spinifex", "#c6a45c", list(AU_GRASS), "Natural herbaceous vegetation (21, 32–36) is the largest group: tussock and hummock grasslands (Mitchell grass, spinifex)."),
-    (6, "salt_pan", "Salt lake", "#e6ddd3", [], "The hex lies in a Natural Earth salt lake (centre or at least 4 of its 7 sample points; Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome …) and bare ground (94, 97) or water (98–104) is its largest DEA group, water counted as a group."),
+    (6, "salt_pan", "Salt lake", "#e6ddd3", [], "The hex lies in a Natural Earth salt lake (centre or at least 4 of its 7 sample points; Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome …) and bare ground (94–97, counting the sparsely vegetated 95 and 96 that DEA gives most dry salt-lake beds) or water (98–104) is its largest DEA group, water counted as a group."),
     (7, "cropland", "Cropland", "#c9b25a", list(AU_CROP), "Cultivated vegetation (1–18, including sown pasture, plantations and orchards) is the largest group."),
     (8, "wetland", "Wetland & mangrove", "#4f7f68", list(AU_WETLAND), "Natural aquatic vegetation (55–92: mangroves, saltmarsh, swamps) is the largest group."),
     (9, "urban", "Urban", "#8c8780", list(AU_URBAN), f"Artificial surface (93) is ≥ {URBAN_MIN_PCT}% of the hex's land, whatever else is there."),
@@ -223,10 +223,17 @@ def dominant_cover(counts: Counter, land: int, spec: dict = US_SPEC) -> int:
     return spec["group_id"][best]
 
 
+# The salt test's groups: DEA classes most dry salt-lake beds as 95/96 (sparsely / very sparsely vegetated natural
+# surface), so for this test only they count as bare with 94 and 97, and scrub keeps just the woody 30 and 31.
+SALT_BARE = (94, 95, 96, 97)
+SALT_GROUPS = {**AU_GROUPS, "scrub": (30, 31), "barren": SALT_BARE, "water": AU_WATER}
+
+
 def salt_pan_candidate(counts: Counter) -> bool:
-    """True when bare ground (94, 97) or water (98–104) is the largest DEA group of a hex, water counting as a group
-    (the salt_pan rule's land-cover half; the other half is lying inside a Natural Earth salt lake)."""
-    groups = {**AU_GROUPS, "water": AU_WATER}
+    """True when bare ground (94–97, incl. sparsely vegetated 95/96) or water (98–104) is the largest DEA group of a
+    hex, water counting as a group (the salt_pan rule's land-cover half; the other half is lying inside a Natural
+    Earth salt lake)."""
+    groups = SALT_GROUPS
     best, best_n = None, 0
     for g, codes in groups.items():
         n = sum(counts[c] for c in codes)

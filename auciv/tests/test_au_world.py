@@ -210,6 +210,15 @@ class AuCoverTest(unittest.TestCase):
         self.assertTrue(salt_pan_candidate(bare))
         self.assertTrue(salt_pan_candidate(flooded))
         self.assertFalse(salt_pan_candidate(grassy))
+        # A dry salt-lake bed as DEA 2025 classes it (Lake Torrens): mostly 95/96, which count as bare here only.
+        torrens = Counter({95: 306, 96: 72, 97: 29, 36: 1})
+        self.assertTrue(salt_pan_candidate(torrens))
+        self.assertEqual(au_cover(torrens, True)[0], SALT_PAN_ID)
+        self.assertEqual(au_cover(torrens, False)[0], 4)  # outside a salt lake 95/96 stay scrub
+        woody = Counter({30: 200, 31: 50, 95: 150, 96: 50})  # woody scrub outweighs the bare ground
+        self.assertFalse(salt_pan_candidate(woody))
+        lake_edge = Counter({35: 186, 95: 89, 30: 62, 96: 35, 97: 22})  # Lake Barlee's hex: grassland wins
+        self.assertFalse(salt_pan_candidate(lake_edge))
         self.assertEqual(au_cover(bare, True), (SALT_PAN_ID, 450))
         self.assertEqual(au_cover(flooded, True)[0], SALT_PAN_ID)
         self.assertEqual(au_cover(bare, False), (10, 450))  # bare ground outside a salt lake is barren
