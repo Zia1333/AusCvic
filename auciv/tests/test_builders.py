@@ -137,6 +137,12 @@ class PlanningTest(unittest.TestCase):
 
 
 class OfflineCliTest(unittest.TestCase):
+    def setUp(self):
+        # fetch/process without names cover the region's sources; here, every source of the fake registry.
+        patcher = mock.patch.object(cli, "region_sources", lambda: list(cli.BY_ID))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_offline_fetch_checks_the_cache(self):
         """--offline: 'fetch' (and the fetch step of 'all') calls each source with fetch.OFFLINE set, so
         it only confirms the cache; a source with a missing file stops 'all' before processing."""

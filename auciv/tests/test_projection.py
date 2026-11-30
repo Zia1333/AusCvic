@@ -151,12 +151,23 @@ class AustralianAlbersTest(unittest.TestCase):
 
 
 class USRegionUnchangedTest(unittest.TestCase):
-    def test_default_region_is_us(self):
+    def test_region_selection_order(self):
+        """--region (select) beats env AUCIV_REGION, which beats the committed pyproject default (now AU)."""
+        self.addCleanup(regions.select, None)
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("AUCIV_REGION", None)
-            self.assertIs(regions.active(), US)
-        with mock.patch.dict(os.environ, {"AUCIV_REGION": "AU"}):
+            self.assertEqual(regions.default_key(), "au")
             self.assertIs(regions.active(), AU)
+            regions.select("us")
+            self.assertIs(regions.active(), US)
+            regions.select(None)
+        with mock.patch.dict(os.environ, {"AUCIV_REGION": "US"}):
+            self.assertIs(regions.active(), US)
+            regions.select("au")
+            self.assertIs(regions.active(), AU)
+            regions.select(None)
+        with self.assertRaises(ValueError):
+            regions.select("nz")
         with mock.patch.dict(os.environ, {"AUCIV_REGION": "nz"}):
             with self.assertRaises(ValueError):
                 regions.active()

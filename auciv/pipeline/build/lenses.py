@@ -22,6 +22,7 @@ from .disasters import county_declarations
 
 REQUIRES = ["_world", "census_gazetteer", "acs_5yr", "usrc_2020", "cdc_places", "fema_declarations"]
 PRODUCES = ["lenses.json"]
+REGIONS = {"us"}  # US data only; the AU build writes placeholders (build/au_placeholders.py)
 
 GROUPS = [
     {"id": "people", "name": "People"},
