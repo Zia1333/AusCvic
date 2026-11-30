@@ -148,15 +148,15 @@ DEA_NODATA = 255
 SALT_PAN_ID = 6
 AU_COVER = [
     (1, "forest_closed", "Closed forest", "#30573a", [27], "Forest (27+28+29) is the largest group and closed forest (27: woody cover over 65%) the largest forest type."),
-    (2, "forest_open", "Open forest", "#66814b", [28], "Forest is the largest group and open forest (28: woody cover 40–65%) the largest forest type."),
-    (3, "woodland", "Savanna woodland", "#aaa052", [29], "Forest is the largest group and woodland (29: woody cover 15–40%) the largest forest type."),
-    (4, "scrub", "Scrub & mallee", "#b08458", list(AU_SCRUB), "Sparse and scattered woody vegetation (30, 31) plus sparsely vegetated ground (95, 96) is the largest group: mallee, mulga, saltbush."),
-    (5, "grassland", "Grassland & spinifex", "#c6a45c", list(AU_GRASS), "Natural herbaceous vegetation (21, 32–36) is the largest group: tussock and hummock grasslands (Mitchell grass, spinifex)."),
-    (6, "salt_pan", "Salt lake", "#e6ddd3", [], "The hex lies in a Natural Earth salt lake (centre or at least 4 of its 7 sample points; Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome …) and bare ground (94–97, counting the sparsely vegetated 95 and 96 that DEA gives most dry salt-lake beds) or water (98–104) is its largest DEA group, water counted as a group."),
-    (7, "cropland", "Cropland", "#c9b25a", list(AU_CROP), "Cultivated vegetation (1–18, including sown pasture, plantations and orchards) is the largest group."),
+    (2, "forest_open", "Open forest", "#5f7d45", [28], "Forest is the largest group and open forest (28: woody cover 40–65%) the largest forest type."),
+    (3, "woodland", "Savanna woodland", "#88924a", [29], "Forest is the largest group and woodland (29: woody cover 15–40%) the largest forest type."),
+    (4, "scrub", "Scrub & mallee", "#a8805a", list(AU_SCRUB), "Sparse and scattered woody vegetation (30, 31) plus sparsely vegetated ground (95, 96) is the largest group: mallee, mulga, saltbush."),
+    (5, "grassland", "Grassland & spinifex", "#cc8d4c", list(AU_GRASS), "Natural herbaceous vegetation (21, 32–36) is the largest group: tussock and hummock grasslands (Mitchell grass, spinifex)."),
+    (6, "salt_pan", "Salt lake", "#ece6dc", [], "The hex lies in a Natural Earth salt lake (centre or at least 4 of its 7 sample points; Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome …) and bare ground (94–97, counting the sparsely vegetated 95 and 96 that DEA gives most dry salt-lake beds) or water (98–104) is its largest DEA group, water counted as a group."),
+    (7, "cropland", "Cropland", "#e0c870", list(AU_CROP), "Cultivated vegetation (1–18, including sown pasture, plantations and orchards) is the largest group."),
     (8, "wetland", "Wetland & mangrove", "#4f7f68", list(AU_WETLAND), "Natural aquatic vegetation (55–92: mangroves, saltmarsh, swamps) is the largest group."),
     (9, "urban", "Urban", "#8c8780", list(AU_URBAN), f"Artificial surface (93) is ≥ {URBAN_MIN_PCT}% of the hex's land, whatever else is there."),
-    (10, "barren", "Bare ground", "#c06d3e", list(AU_BARREN), "Natural bare surface (94, 97: rock, sand, red desert, dry lake beds) is the largest group."),
+    (10, "barren", "Bare ground", "#b9562f", list(AU_BARREN), "Natural bare surface (94, 97: rock, sand, red desert, dry lake beds) is the largest group."),
     (11, "ice", "Ice & snow (unused)", "#e8eef2", [], "Reserved: there is no perennial ice on the Australian mainland or Tasmania."),
 ]
 AU_COVER_NOTE = (

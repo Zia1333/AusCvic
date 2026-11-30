@@ -189,12 +189,30 @@ class AuCoverTest(unittest.TestCase):
         """The AU table the renderer keys off: ids, keys and colours exactly as in the contract."""
         from pipeline.build.world import AU_COVER
 
-        want = {1: ("forest_closed", "#30573a"), 2: ("forest_open", "#66814b"), 3: ("woodland", "#aaa052"),
-                4: ("scrub", "#b08458"), 5: ("grassland", "#c6a45c"), 6: ("salt_pan", "#e6ddd3"),
-                7: ("cropland", "#c9b25a"), 8: ("wetland", "#4f7f68"), 9: ("urban", "#8c8780"),
-                10: ("barren", "#c06d3e"), 11: ("ice", "#e8eef2")}
+        want = {1: ("forest_closed", "#30573a"), 2: ("forest_open", "#5f7d45"), 3: ("woodland", "#88924a"),
+                4: ("scrub", "#a8805a"), 5: ("grassland", "#cc8d4c"), 6: ("salt_pan", "#ece6dc"),
+                7: ("cropland", "#e0c870"), 8: ("wetland", "#4f7f68"), 9: ("urban", "#8c8780"),
+                10: ("barren", "#b9562f"), 11: ("ice", "#e8eef2")}
         self.assertEqual({cid: (key, color) for cid, key, _, color, _, _ in AU_COVER}, want)
         self.assertEqual([k for _, k, *_ in AU_COVER], check.AU_COVER_KEYS[1:])
+
+    def test_cover_palette_separation(self):
+        """STYLE_AU T4: every pair of used AU cover colours (ice is reserved) is at least CIE76 ΔE 14 apart."""
+        from pipeline.build.world import AU_COVER
+
+        def lab(hexcol):
+            rgb = [int(hexcol[k:k + 2], 16) / 255 for k in (1, 3, 5)]
+            r, g, b = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            xyz = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, \
+                (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+            f = [t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116 for t in xyz]
+            return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+        used = [(key, lab(color)) for _, key, _, color, _, _ in AU_COVER if key != "ice"]
+        for i, (ka, a) in enumerate(used):
+            for kb, b in used[i + 1:]:
+                de = sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+                self.assertGreaterEqual(de, 14, f"{ka} vs {kb}: ΔE {de:.1f}")
 
     def test_salt_pan_rule(self):
         bare = Counter({94: 300, 97: 50, 95: 100})
