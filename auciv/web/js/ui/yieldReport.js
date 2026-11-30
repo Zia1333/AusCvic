@@ -1,4 +1,4 @@
-// Top-bar reports: click a national stat (population, a yield, unemployment) for a Civ-style dropdown with its
+// Top-bar reports: click a national stat (population, a yield, unemployment) for a strategy-game-style dropdown with its
 // definition, what makes it up, and state / metro leaderboards.
 //
 // The first half is pure data (statDefs, buildReport): plain objects from nation.json, states.json, cities.json and
