@@ -53,17 +53,23 @@
 // Australia ("au") has its own kinds:
 //   closed forest  dense dark eucalypt canopy; north of ~19.5°S (Wet Tropics, Top End) rainforest crowns and palms
 //   open forest    spaced eucalypts with pale trunks over visible grassy ground
-//   savanna        lone eucalypts on golden grass, termite mounds up close
+//   savanna        lone eucalypts on olive-green grass, termite mounds up close
 //   mallee/scrub   grey-green multi-stemmed shrubs on red-orange earth, low red dunes
-//   spinifex       hummock grass (domes and rings) on ochre ground, the odd desert bloodwood
-//   salt lake      a white / pale-pink crust with cracked polygons and faint shoreline rings, drawn from far zoom
-//   wheat belt     a larger, squarer paddock patchwork (gold, canola, stubble, red fallow) with grain silos
-//   red desert     parallel linear dunes (Simpson style) or gibber plains, chosen per ~150 km region, from far zoom
+//   grassland      one data class in three regional art variants (w.zones, docs/STYLE_AU.md §3.3): tropical tussock
+//                  savanna with lone trees by woody cover; temperate pasture and tussock with fence lines; arid
+//                  hummock spinifex (domes and rings) on ochre ground, the odd desert bloodwood
+//   salt lake      one lobed lake bed per connected group of salt cells (drawSaltPans): a flat crust, one brine patch
+//                  per lake, strand lines inside the outer edge; drawn at every zoom (drawGroundShapes below glyphs)
+//   wheat belt     a larger, squarer paddock patchwork (wheat, stubble, at most 1 in 8 canola, fallow, sown pasture,
+//                  a third pasture in the south-east) with grain silos
+//   red desert     dune fields as one world-anchored pattern of NNW–SSE ridges across hexes (drawDuneFields), gibber
+//                  plains in the stony deserts, plain red ground for a lone hex
 //   wetland        marsh, with mangrove fringes on hexes that touch the sea
-// AU ranges are eucalypt-clad (green) or red-ochre (arid); hills follow the local gradient with a N–S/NNE trend
-// (the Great Dividing Range). AU heights barely reach the snow and peak thresholds, which are left as they are.
+// AU ranges are eucalypt-clad (green), grey rock, or red-ochre on arid covers outside the temperate zone; massifs,
+// hills and bridges string along a ridge axis from the data (ridgeAxisAU). The Alps and Tasmanian highlands get a
+// light snow dusting from AU thresholds; the US snow and alpine thresholds never fire there.
 import { hash01 } from "../../hex.js";
-import { ART, REGION } from "../../terrain.js";
+import { ART, REGION, ZONE } from "../../terrain.js";
 import { FOREIGN } from "../../world.js";
 import { css, mix, shade, parseHex } from "../../color.js";
 import { cityIsDot, metroSpill, SUBURB_ART } from "./city.js";
@@ -87,6 +93,17 @@ const kindOf = (w, i) => (w.coverArt ? w.coverArt[w.cover[i]] : w.cover[i]);
 const isAU = (w) => w.region === REGION.AU;
 /** Tile colour of cell i's cover (by id), or null. */
 const coverColor = (w, i) => (w.coverRGB && w.coverRGB[w.cover[i]]) || null;
+/** AU climate zone of cell i (terrain.js ZONE; world.js prepareWorld → w.zones), ZONE.NONE without a projection. */
+const zoneOf = (w, i) => (w.zones ? w.zones.zone[i] : ZONE.NONE);
+/** Tile colour for art that sits on cell i (hills): AU grassland uses its regional variant (STYLE_AU.md §3.3). */
+function artCoverColor(w, i) {
+  if (isAU(w) && w.cover[i] === w.grassId && w.zones) {
+    const z = w.zones.zone[i];
+    if (z === ZONE.TEMPERATE) return w.grassVariant.temperate;
+    if (z === ZONE.TROPICAL) return w.grassVariant.tropical;
+  }
+  return coverColor(w, i);
+}
 
 // --- entry point -------------------------------------------------------------------------------------------------
 
@@ -100,6 +117,10 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
   const upx = bucketPx(R * dev, { min: 6, max: 256 });
   ctx.save();
   drawTextures(ctx, cells, w, s, dpr, lod, Rpx);
+  if (isAU(w)) {
+    drawDuneFields(ctx, cells, w, s, dpr, lod);
+    drawSaltPans(ctx, w, s, dpr, lod);
+  }
   drawFields(ctx, cells, w, s, dpr, lod, Rpx);
   const ground = [], upright = [];
   // Bridges join relief across neighbouring hexes; a lone specimen hex (the dev gallery) is drawn without them.
@@ -130,6 +151,17 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
       drawSprite(ctx, spr, st.x, st.y, st.k);
     }
   }
+  ctx.restore();
+}
+
+/** Ground shapes that must read at every zoom, for views where drawTerrainGlyphs is off (map.js below
+ *  GLYPHS_MIN_RPX, terrain view only): the AU salt lake beds. A no-op for other worlds. World transform, like
+ *  drawTerrainGlyphs. */
+export function drawGroundShapes(ctx, w, { s } = {}) {
+  if (!isAU(w) || !saltGeom(w).loops.length) return;
+  const dpr = deviceScale(ctx) / s || 1;
+  ctx.save();
+  drawSaltPans(ctx, w, s, dpr, "far");
   ctx.restore();
 }
 
@@ -172,9 +204,15 @@ const TEX_ALPHA = { far: 0.55, mid: 0.8, near: 1, close: 1 };
 function texFamily(w, i) {
   const cv = kindOf(w, i), rel = w.relief[i];
   if (cv === ART.ICE) return "snow";
+  const au = isAU(w);
   if (rel >= 2) {
-    if (isAU(w) && (cv === ART.MALLEE || cv === ART.SPINIFEX || cv === ART.RED_DESERT)) return "redsand";
+    if (au && (cv === ART.MALLEE || cv === ART.SPINIFEX || cv === ART.RED_DESERT) && zoneOf(w, i) !== ZONE.TEMPERATE) return "redsand";
     return rel === 3 || w.raw.elev[i] > 2600 ? "snowrock" : "rock";
+  }
+  if (au && cv === ART.SPINIFEX) {
+    // Grassland's regional art (STYLE_AU.md §3.3): temperate pasture, tropical tussock savanna, arid spinifex.
+    const z = zoneOf(w, i);
+    return z === ZONE.TEMPERATE ? "grass" : z === ZONE.TROPICAL ? "savanna" : "spinifex";
   }
   switch (cv) {
     case ART.DECIDUOUS: case ART.EVERGREEN: case ART.MIXED: case ART.FOREST_CLOSED: return "canopy";
@@ -195,28 +233,33 @@ function texFamily(w, i) {
 function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
   const owner = w.raw.owner;
   const groups = new Map(); // family key → cells
+  const au = isAU(w);
   for (const i of cells) {
     if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
+    if (au && kindOf(w, i) === ART.SALT_PAN && w.relief[i] < 2) continue; // salt lake beds have their own crust (drawSaltPans)
     const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
     let list = groups.get(key);
     if (!list) groups.set(key, (list = []));
     list.push(i);
   }
-  // Pattern pixels are device pixels at the nearest power-of-two zoom, so brush strokes keep roughly the same
-  // screen size at every zoom while staying anchored to the ground.
-  const sb = 2 ** Math.round(Math.log2(s));
-  const m = new DOMMatrix([1 / (sb * dpr), 0, 0, 1 / (sb * dpr), 0, 0]);
-  const base = TEX_ALPHA[lod] ?? 1;
   for (const [key, list] of groups) {
     const [fam, f] = key.split("|");
-    // The LOD opacity is baked into the tile (see bakedAlpha), so the common case fills at globalAlpha 1.
-    const pat = makePattern(ctx, `terrain-tex:${fam}@${base}`, TEX_SIZE, dpr, bakedAlpha(base, (g, size) => TEXTURES[fam](g, size)));
-    pat.setTransform(m);
     ctx.globalAlpha = f ? FOREIGN_ALPHA : 1;
-    ctx.fillStyle = pat;
+    ctx.fillStyle = texPattern(ctx, fam, s, dpr, lod);
     ctx.fill(hexRunsPath(w.grid, list));
   }
   ctx.globalAlpha = 1;
+}
+
+/** The world-anchored texture pattern of family `fam` at this zoom. Pattern pixels are device pixels at the nearest
+ *  power-of-two zoom, so brush strokes keep roughly the same screen size at every zoom while staying anchored to the
+ *  ground. The LOD opacity is baked into the tile (see bakedAlpha), so the common case fills at globalAlpha 1. */
+function texPattern(ctx, fam, s, dpr, lod) {
+  const sb = 2 ** Math.round(Math.log2(s));
+  const base = TEX_ALPHA[lod] ?? 1;
+  const pat = makePattern(ctx, `terrain-tex:${fam}@${base}`, TEX_SIZE, dpr, bakedAlpha(base, (g, size) => TEXTURES[fam](g, size)));
+  pat.setTransform(new DOMMatrix([1 / (sb * dpr), 0, 0, 1 / (sb * dpr), 0, 0]));
+  return pat;
 }
 
 // Perf helpers for the big pattern fills (textures and fields), which dominate the static-layer cost at mid zoom.
@@ -579,12 +622,6 @@ function tropical(w, i) {
   return !!t && t.lat[i] > -19.5;
 }
 
-/** A hash shared by every cell of the same ~`km` km block, so a choice (dunes vs gibber) holds over a region. */
-function blockHash(w, i, km, salt) {
-  const bx = Math.floor(w.grid.cx(i) / km), by = Math.floor(w.grid.cy(i) / km);
-  return hash01(bx * 7919 + by * 104729, salt);
-}
-
 /** True when cell i touches the sea (ocean or coastal water, not a lake). */
 function onSeaCoast(w, i) {
   for (let d = 0; d < 6; d++) {
@@ -617,7 +654,9 @@ function fieldRegion(w, i) {
     if (t) {
       const band = Math.floor((t.lon[i] - 108) / 3);
       const lonMid = band * 3 + 108 + 1.5;
-      return { key: `a${band}`, ang: -t.a.n * (lonMid - t.a.lon0) * RAD, ox: band * 41.7, oy: band * 19.3 };
+      // South-east of 30°S / 140°E the paddocks are a third sown pasture (STYLE_AU.md §3.7): another tile.
+      const se = t.lat[i] < -30 && t.lon[i] > 140;
+      return { key: `a${band}${se ? "s" : ""}`, ang: -t.a.n * (lonMid - t.a.lon0) * RAD, ox: band * 41.7, oy: band * 19.3, se };
     }
     const bx = Math.floor(w.grid.cx(i) / 280), by = Math.floor(w.grid.cy(i) / 280);
     const id = bx * 7919 + by * 104729;
@@ -655,11 +694,13 @@ function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
   const dpx = sb * dpr;
   const base = FIELD_ALPHA[lod] ?? 1;
   const au = isAU(w);
-  const pat = makePattern(ctx, `terrain-fields${au ? "-au" : ""}@${base}`, FIELD_T * sb, dpr, bakedAlpha(base, (g, size) => {
+  const tile = (se) => makePattern(ctx, `terrain-fields${au ? (se ? "-au-se" : "-au") : ""}@${base}`, FIELD_T * sb, dpr, bakedAlpha(base, (g, size) => {
     g.scale(size / FIELD_T, size / FIELD_T);
-    (au ? paintPaddockTile : paintFieldTile)(g, dpx);
+    if (au) paintPaddockTile(g, dpx, se ? PADDOCKS_SE : PADDOCKS);
+    else paintFieldTile(g, dpx);
   }));
   for (const { reg, foreign, cells: list } of groups.values()) {
+    const pat = tile(!!reg.se);
     pat.setTransform(new DOMMatrix().translateSelf(reg.ox, reg.oy).rotateSelf(reg.ang / RAD).scaleSelf(1 / dpx));
     ctx.globalAlpha = foreign ? FOREIGN_ALPHA : 1;
     ctx.fillStyle = pat;
@@ -717,19 +758,23 @@ function paintFieldTile(g, dpx) {
   }
 }
 
-// Australian wheat-belt paddocks: wheat and barley gold, green crop, canola yellow, stubble, red fallow earth.
-const PADDOCKS = [
-  ["#d9bc5c", 3], ["#e4ca78", 2], ["#c8ad5e", 1.5], ["#93a84a", 1.5], ["#e6d23e", 0.7], ["#ddd0a2", 1.6],
-  ["#a9643c", 1.2], ["#bc7a4c", 0.9], ["#b9b46a", 0.8],
-].map(([c, wgt]) => [C(c), wgt]);
-const PADDOCK_W = PADDOCKS.map((c) => c[1]);
+// Australian wheat-belt paddocks (STYLE_AU.md §3.7): wheat `#d9c27a` (and a darker barley), stubble `#cdb98e`, canola
+// `#d8c548` (at most 1 paddock in 8, the most saturated colour allowed), fallow `#a8704e`, sown pasture `#9fae5e`.
+// The south-east (Riverina, Victoria) tile is about a third sown pasture.
+const paddockSet = (list) => {
+  const set = list.map(([c, wgt]) => [C(c), wgt]);
+  set.w = set.map((c) => c[1]);
+  return set;
+};
+const PADDOCKS = paddockSet([["#d9c27a", 3], ["#cbb06a", 1.2], ["#cdb98e", 1.6], ["#d8c548", 0.8], ["#a8704e", 1], ["#9fae5e", 1.4]]);
+const PADDOCKS_SE = paddockSet([["#d9c27a", 2.2], ["#cbb06a", 0.6], ["#cdb98e", 1.2], ["#d8c548", 0.7], ["#a8704e", 0.6], ["#9fae5e", 2.8]]);
 
 /** One seamless tile of wheat-belt paddocks (km; dpx = device px per km): a near-regular grid of big rectangles
  *  between red gravel roads, furrows up close, and a few strips of grey-green remnant bush along the roads. */
-function paintPaddockTile(g, dpx) {
+function paintPaddockTile(g, dpx, crops = PADDOCKS) {
   const r = rng(5077);
   const T = FIELD_T, px = 1 / dpx;
-  g.fillStyle = "#9d6844"; // red gravel roads and fence lines
+  g.fillStyle = "#9a7454"; // red-brown gravel roads and fence lines
   g.fillRect(0, 0, T, T);
   const lane = Math.max(0.45, px * 1.1);
   const furrows = dpx >= 1.6;
@@ -744,7 +789,7 @@ function paintPaddockTile(g, dpx) {
       const split = r() < 0.12 ? 2 : 1;
       for (let k = 0; k < split; k++) {
         const fx = x + (cw / split) * k;
-        paintField(g, r, fx + lane / 2, y + lane / 2, cw / split - lane, rh - lane, px, furrows, PADDOCKS, PADDOCK_W);
+        paintField(g, r, fx + lane / 2, y + lane / 2, cw / split - lane, rh - lane, px, furrows, crops, crops.w);
       }
       if (r() < 0.1) strips.push([x, y + rh, cw, true]);
       y += rh;
@@ -914,10 +959,17 @@ function planCell(env, i) {
   // Snow from absolute height: the highest sample in the hex (world.json elev_max) catches ranges like the Sierra
   // Nevada whose mean is held down by their valleys. Arid ranges stay bare below ~3200 m.
   const emax = w.raw.elev_max ? w.raw.elev_max[i] : elev;
-  const snowy = cv === ART.ICE || rel === 3 || (desert ? elev > 3000 || emax > 3200 : elev > 2400 || emax > 3000);
+  // Australia (STYLE_AU.md §3.4–3.5): the US snow heights are never reached, so the Alps and the Tasmanian highlands
+  // get a light dusting from their own thresholds on the sampled maximum; ochre (red-rock) ranges belong to the arid
+  // covers outside the temperate zone.
+  const zone = au ? zoneOf(w, i) : ZONE.NONE;
+  const lat = au && w.zones ? w.zones.lat[i] : NaN;
+  const dusted = au && rel >= 2 && ((emax >= 1500 && lat < -35) || (emax >= 1200 && lat < -41));
+  const arid = au && desert && zone !== ZONE.TEMPERATE;
+  const snowy = au ? dusted : cv === ART.ICE || rel === 3 || (desert ? elev > 3000 || emax > 3200 : elev > 2400 || emax > 3000);
   const alpine = rel === 3 || (rel === 2 && emax > 3500); // the tallest summits get the big snow-capped peak
   const near = atLeast(lod, "near"), mid = atLeast(lod, "mid"), close = lod === "close";
-  const c = { w, i, h, vary, up, rel, cv, elev, alpine, isForest, forestPct, desert, snowy, near, lod, city, bridges: env.bridges, au };
+  const c = { w, i, h, vary, up, rel, cv, elev, alpine, isForest, forestPct, desert, snowy, near, lod, city, bridges: env.bridges, au, zone, arid };
 
   // Basin and range: in the Great Basin about a third of the "mountain" hexes are drawn as the basin between two
   // ranges (sage flats and a dry lake), so the ranges read as separate north–south ridges, not a carpet of peaks.
@@ -967,8 +1019,11 @@ function planCell(env, i) {
     return;
   }
 
-  // Savanna reads as woodland from far: one lone tree in about half the cells.
-  if (au && !mid && cv === ART.SAVANNA && !onHill && h(505) < 0.5) up("tree", "euc", vary(506, 6), (h(507) - 0.5) * 0.6, 0.15 + (h(508) - 0.5) * 0.3, 1.25);
+  // Savanna reads as woodland from far: one lone tree in about three cells of four (tropical tussock grass with
+  // some woody cover gets one too).
+  if (au && !mid && !onHill && (cv === ART.SAVANNA ? h(505) < 0.75 : cv === ART.SPINIFEX && zone === ZONE.TROPICAL && auTreeCover(w, i) >= 15)) {
+    up("tree", "euc", vary(506, 6), (h(507) - 0.5) * 0.6, 0.15 + (h(508) - 0.5) * 0.3, 1.25);
+  }
   if (!mid) return; // far: texture, fields, relief and forests only
 
   // Ground cover (AU kinds first; urban, ice and unknown fall through to the shared art).
@@ -1067,17 +1122,15 @@ function planCell(env, i) {
 /** Salt lakes and red desert (all zooms): one whole-hex ground sprite, plus spinifex or stones up close. */
 function planAUGround(c, { flat, spots, onTops, onHill, close }) {
   const { w, i, h, vary, up, cv, near } = c;
-  if (cv === ART.SALT_PAN) {
-    flat("saltpan", "", vary(500, 8));
-    return;
-  }
+  if (cv === ART.SALT_PAN) return; // the lake bed is drawn as one shape per lake (drawSaltPans)
   if (onHill) {
     if (near) onTops(2, 510, (px, py, z, k) => up("rocks", "red", vary(512 + k, 6), px, py, 0.8 + h(514 + k) * 0.3, z));
     return;
   }
-  // Dune fields and stony gibber plains each cover big regions, so the choice is made per ~150 km block.
-  const dunes = blockHash(w, i, 150, 501) < 0.62;
-  flat(dunes ? "dunes" : "gibber", "", vary(502, 6));
+  // Dune fields are one world-anchored pattern (drawDuneFields); the other red desert is gibber where it has red
+  // desert neighbours, and plain red ground when it stands alone (no isolated "sticker" hexes).
+  const dunes = isDuneCell(w, i);
+  if (!dunes && redNeighbours(w, i) > 0) flat("gibber", "", vary(502, 6));
   if (near) {
     spots(close ? 3 : 2, 520).forEach(([px, py], k) =>
       up(dunes ? "spinifex" : "rocks", dunes ? "" : "red", vary(530 + k, 6), px, py, 0.7 + h(540 + k) * 0.2));
@@ -1111,10 +1164,10 @@ function planAUCover(c, { flat, spots, onTops, onHill, close }) {
     case ART.SAVANNA: {
       // Lone eucalypts well apart on golden grass; termite mounds up close in the tropics.
       if (onHill) {
-        onTops(near ? 2 : 1, 550, (px, py, z, k) => up(k ? "tuft" : "tree", k ? "gold" : "euc", vary(552 + k, 6), px, py, k ? 0.85 : 0.65, z));
+        onTops(near ? 3 : 2, 550, (px, py, z, k) => up(k % 2 ? "tuft" : "tree", k % 2 ? "gold" : "euc", vary(552 + k, 6), px, py, k % 2 ? 0.85 : 0.65, z));
         return true;
       }
-      const nt = lod === "mid" ? 2 : lod === "near" ? 3 : 4;
+      const nt = lod === "mid" ? 3 : lod === "near" ? 5 : 6; // STYLE_AU.md §3.3: about 50% more trees than M0
       spots(nt, 560).forEach(([px, py], k) => up("tree", "euc", vary(562 + k, 6), px, py, 0.82 + h(570 + k) * 0.25));
       const ng = lod === "mid" ? 2 : lod === "near" ? 3 : 5;
       spots(ng, 580, 1).forEach(([px, py], k) => up("tuft", "gold", vary(582 + k, 6), px + 0.06, py + 0.05, 0.85 + h(590 + k) * 0.2));
@@ -1137,6 +1190,9 @@ function planAUCover(c, { flat, spots, onTops, onHill, close }) {
       return true;
     }
     case ART.SPINIFEX: {
+      // One data class, three regional art variants (STYLE_AU.md §3.3).
+      if (c.zone === ZONE.TROPICAL) return planTropicalGrass(c, { spots, onTops, onHill, close });
+      if (c.zone === ZONE.TEMPERATE) return planTemperateGrass(c, { flat, spots, onTops, onHill, close });
       if (onHill) {
         if (near) onTops(close ? 3 : 2, 720, (px, py, z, k) => up("spinifex", "", vary(730 + k, 6), px, py, 0.8 + h(740 + k) * 0.2, z));
         return true;
@@ -1163,6 +1219,44 @@ function planAUCover(c, { flat, spots, onTops, onHill, close }) {
   }
 }
 
+/** Woody cover of an AU cell in % (pct.forest + half of pct.shrub): how many lone trees its grass art carries. */
+function auTreeCover(w, i) {
+  return (w.pct?.forest?.[i] || 0) + 0.5 * (w.pct?.shrub?.[i] || 0);
+}
+
+/** Tropical tussock savanna (grassland north of ~20°S): gold tussock with lone eucalypts scaled by the woody cover
+ *  (mid: 1 tree from 5%, 2 from 15%; near 2–4; close 3–6), termite mounds up close. No spinifex rings. */
+function planTropicalGrass(c, { spots, onTops, onHill, close }) {
+  const { w, i, h, vary, up, lod, near } = c;
+  const tc = auTreeCover(w, i);
+  const nTree = lod === "mid" ? (tc >= 15 ? 2 : tc >= 5 ? 1 : 0)
+    : lod === "near" ? (tc >= 5 ? 2 + (tc >= 15) + (tc >= 30) : h(800) < 0.4 ? 1 : 0)
+    : tc >= 5 ? 3 + (tc >= 10) + (tc >= 20) + (tc >= 35) : 1 + (h(800) < 0.5);
+  if (onHill) {
+    onTops(Math.max(1, nTree), 802, (px, py, z, k) => up(k === 0 && nTree ? "tree" : "tuft", k === 0 && nTree ? "euc" : "gold", vary(804 + k, 6), px, py, k ? 0.85 : 0.65, z));
+    return true;
+  }
+  spots(nTree, 810).forEach(([px, py], k) => up("tree", "euc", vary(812 + k, 6), px, py, 0.82 + h(820 + k) * 0.25));
+  const ng = lod === "mid" ? 2 : lod === "near" ? 3 : 5;
+  spots(ng, 830, 1).forEach(([px, py], k) => up("tuft", "gold", vary(832 + k, 6), px + 0.06, py + 0.05, 0.85 + h(840 + k) * 0.2));
+  if (near && h(850) < 0.55) spots(close ? 2 : 1, 852, 7).forEach(([px, py], k) => up("termite", "", vary(854 + k, 6), px, py, 0.8 + h(856 + k) * 0.3));
+  return true;
+}
+
+/** Temperate pasture and tussock (Monaro, the Tasmanian Midlands, the south-west): soft pale tussocks on green-gold
+ *  ground and the odd fence line. Never spinifex, never ochre. */
+function planTemperateGrass(c, { flat, spots, onTops, onHill, close }) {
+  const { h, vary, up, lod, near } = c;
+  if (onHill) {
+    if (near) onTops(close ? 3 : 2, 860, (px, py, z, k) => up("tuft", "tussock", vary(862 + k, 6), px, py, 0.8 + h(864 + k) * 0.2, z));
+    return true;
+  }
+  if (near && h(870) < 0.4) flat("fence", "", vary(871, 6));
+  const n = lod === "mid" ? 2 : lod === "near" ? 4 : 6;
+  spots(n, 880).forEach(([px, py], k) => up("tuft", "tussock", vary(882 + k, 6), px, py, 0.8 + h(890 + k) * 0.25));
+  return true;
+}
+
 /** Mountains and peaks: 1–3 massifs per cell (jittered, rescaled), bridges toward mountain neighbours, foothills. */
 function planMountains(c) {
   const { w, i, h, vary, up, cv, elev, desert, isForest, snowy, near, city, lod, bridges } = c;
@@ -1173,6 +1267,8 @@ function planMountains(c) {
     const jx = (h(1) - 0.5) * 0.4, jy = (h(2) - 0.5) * 0.16;
     up("mesa", "mesa", vary(4, NV_MESA), jx, 0.3 + jy, 0.9 + h(5) * 0.25);
     if (h(6) < 0.5) up("mesa", "butte", vary(7, NV_MESA), jx + (h(8) < 0.5 ? -0.62 : 0.64), 0.52 + (h(9) - 0.5) * 0.1, 0.62 + h(10) * 0.2);
+  } else if (c.au) {
+    planMountainsAU(c, hf);
   } else {
     const style = mtnStyle(c, plateau);
     const basin = desert && !snowy && inGreatBasin(w, i);
@@ -1196,6 +1292,10 @@ function planMountains(c) {
       up("mtn", style, vary(24 + d, NV_MTN), bx + (h(27 + d) - 0.5) * 0.2, by + 0.2 + (h(30 + d) - 0.5) * 0.1, (0.55 + h(33 + d) * 0.2) * hf);
     }
   }
+  // AU tropical savanna ranges keep their lone tree at mid zoom (STYLE_AU.md §3.3: every wooded grassland hex).
+  if (c.au && !near && !city && lod === "mid" && cv === ART.SPINIFEX && c.zone === ZONE.TROPICAL && auTreeCover(w, i) >= 5) {
+    up("tree", "euc", vary(48, 6), (h(40) - 0.5) * 1.1, 0.62 + h(42) * 0.12, 0.8);
+  }
   if (!near || city) return;
   // Foothills: a stand of trees or some sage and boulders at the foot of the range.
   const foot = (k) => [(h(40 + k) - 0.5) * 1.2, 0.6 + h(42 + k) * 0.14];
@@ -1203,9 +1303,12 @@ function planMountains(c) {
     if (isForest) {
       const kind = cv === ART.FOREST_OPEN ? "eucopen" : tropical(w, i) ? "rain" : "eucdense";
       for (let k = 0, n = 1 + (h(44) < 0.5); k < n; k++) up("clump", kind, vary(45 + k, 8), ...foot(k), 0.5 + h(47 + k) * 0.15);
-    } else if (desert) {
+    } else if (c.arid) {
       up(cv === ART.MALLEE ? "mallee" : "spinifex", "", vary(45, 6), ...foot(0), 0.9);
       if (h(46) < 0.6) up("rocks", "red", vary(47, 6), ...foot(1), 0.85);
+    } else if (desert || cv === ART.SPINIFEX) {
+      up(cv === ART.MALLEE ? "mallee" : "tuft", cv === ART.MALLEE ? "" : "tussock", vary(45, 6), ...foot(0), 0.9);
+      if (h(46) < 0.5) up("rocks", "", vary(47, 6), ...foot(1), 0.85);
     }
   } else if (isForest) {
     const kind = snowy ? "conifsnow" : cv === ART.DECIDUOUS ? "mixed" : "conif";
@@ -1216,19 +1319,131 @@ function planMountains(c) {
   }
 }
 
-function mtnStyle({ alpine, cv, desert, snowy, isForest, au }, plateau) {
+function mtnStyle({ alpine, cv, desert, snowy, isForest, au, arid, zone }, plateau) {
   if (au) {
-    // Australia: red-ochre ranges in the arid zone (MacDonnell, Flinders, Hamersley), eucalypt-clad ranges elsewhere
-    // (Great Dividing Range, Tasmania). Only the snow thresholds (never reached outside the Alps) add snow.
-    if (alpine) return snowy ? "peak" : desert ? "ochre" : "rock";
-    if (desert) return "ochre";
-    if (isForest || cv === ART.SAVANNA || cv === ART.WHEATBELT || cv === ART.WETLAND_AU) return snowy ? "greensnow" : "greeneuc";
-    return snowy ? "rocksnow" : "rock";
+    // Australia (STYLE_AU.md §3.4–3.5): red-ochre ranges only on arid covers outside the temperate zone (MacDonnell,
+    // Flinders, Hamersley); eucalypt-clad or grey-rock ranges elsewhere (Great Dividing Range, Snowy Mountains,
+    // Tasmania), with a light snow dusting (never the full alpine cap) on the Alps and the Tasmanian highlands.
+    const green = isForest || cv === ART.SAVANNA || cv === ART.WHEATBELT || cv === ART.WETLAND_AU || (cv === ART.SPINIFEX && zone === ZONE.TEMPERATE);
+    if (snowy) return green ? "eucdust" : "rockdust";
+    if (arid) return "ochre";
+    return green ? "greeneuc" : "rock";
   }
   if (alpine) return snowy ? "peak" : "arid";
   if (desert) return snowy ? "rocksnow" : plateau ? "desert" : "arid";
   if (isForest || cv === ART.GRASS || cv === ART.PASTURE || cv === ART.CROP || cv === ART.WETLAND) return snowy ? "greensnow" : "green";
   return snowy ? "rocksnow" : "rock";
+}
+
+/** AU mountains: a main massif, 0–2 more strung along the local ridge axis, and bridges only toward mountain
+ *  neighbours that lie along that axis, so ranges read as chains running the way the real ones do. */
+function planMountainsAU(c, hf) {
+  const { w, i, h, vary, up, lod, bridges } = c;
+  const style = mtnStyle(c, false);
+  const axis = ridgeAxisAU(w, i);
+  const jx = (h(1) - 0.5) * 0.3, jy = (h(2) - 0.5) * 0.16;
+  up("mtn", style, vary(4, NV_MTN), jx, 0.24 + jy, (0.8 + h(5) * 0.3) * hf);
+  const extra = lod === "far" ? 0 : h(8) < 0.3 ? 0 : h(8) < 0.78 ? 1 : 2;
+  const side = h(9) < 0.5 ? -1 : 1;
+  for (let k = 0; k < extra; k++) {
+    const t = (k ? -side : side) * (0.5 + h(10 + k) * 0.18);
+    up("mtn", style, vary(16 + k, NV_MTN), jx + axis[0] * t, 0.24 + jy + axis[1] * t * 0.8, (0.5 + h(14 + k) * 0.22) * hf);
+  }
+  for (let d = 0; d < (bridges ? 3 : 0); d++) {
+    const j = w.grid.neighbour(i, d);
+    if (j < 0 || w.water[j] || w.relief[j] < 2 || h(20 + d) > 0.85 || !alongAxis(axis, d)) continue;
+    const [bx, by] = BRIDGE[d];
+    up("mtn", style, vary(24 + d, NV_MTN), bx + (h(27 + d) - 0.5) * 0.2, by + 0.2 + (h(30 + d) - 0.5) * 0.1, (0.55 + h(33 + d) * 0.2) * hf);
+  }
+}
+
+/** True when bridge direction d (0 E, 1 SE, 2 SW) runs within ~53° of the ridge axis. */
+function alongAxis(axis, d) {
+  const [bx, by] = BRIDGE[d];
+  const l = Math.hypot(bx, by);
+  return Math.abs((bx * axis[0] + by * axis[1]) / l) >= 0.6;
+}
+
+// AU ridge axis per cell (STYLE_AU.md §3.5, task T7): the major axis of the relief ≥ 1 cells within 2 rings (PCA of
+// their centres, mountains counted twice), when that cloud is clearly elongated; else across the smoothed elevation
+// gradient; else the NNE trend of the Great Dividing Range. Unit vector in map km (x east, y south). Cached per world.
+const ridgeAxes = new WeakMap();
+function ridgeAxisAU(w, i) {
+  let t = ridgeAxes.get(w);
+  if (!t) ridgeAxes.set(w, (t = new Float32Array(w.grid.size * 2).fill(NaN)));
+  if (Number.isNaN(t[2 * i])) {
+    const [ax, ay] = computeRidgeAxis(w, i);
+    t[2 * i] = ax;
+    t[2 * i + 1] = ay;
+  }
+  return [t[2 * i], t[2 * i + 1]];
+}
+
+function computeRidgeAxis(w, i) {
+  const { grid } = w;
+  const seen = new Set([i]);
+  let ring = [i];
+  const pts = [];
+  const take = (c) => {
+    if (w.water[c] || w.relief[c] < 1) return;
+    const wt = w.relief[c] >= 2 ? 2 : 1;
+    pts.push([grid.cx(c), grid.cy(c), wt]);
+  };
+  take(i);
+  for (let r = 0; r < 2; r++) {
+    const next = [];
+    for (const c of ring) {
+      for (let d = 0; d < 6; d++) {
+        const j = grid.neighbour(c, d);
+        if (j < 0 || seen.has(j)) continue;
+        seen.add(j);
+        next.push(j);
+        take(j);
+      }
+    }
+    ring = next;
+  }
+  let sw = 0, mx = 0, my = 0;
+  for (const [x, y, wt] of pts) { sw += wt; mx += x * wt; my += y * wt; }
+  if (pts.length >= 4) {
+    mx /= sw; my /= sw;
+    let vxx = 0, vyy = 0, vxy = 0;
+    for (const [x, y, wt] of pts) { vxx += wt * (x - mx) ** 2; vyy += wt * (y - my) ** 2; vxy += wt * (x - mx) * (y - my); }
+    const tr = vxx + vyy, det = vxx * vyy - vxy * vxy;
+    const disc = Math.sqrt(Math.max(0, (tr * tr) / 4 - det));
+    const l1 = tr / 2 + disc, l2 = Math.max(tr / 2 - disc, 1e-6);
+    if (l1 / l2 > 1.5) {
+      const ang = 0.5 * Math.atan2(2 * vxy, vxx - vyy);
+      return normAxis(Math.cos(ang), Math.sin(ang));
+    }
+  }
+  // Fallback: across the elevation gradient (smoothed over the cell and its ring).
+  const e = w.raw.elev;
+  const grad = (c) => {
+    const z = e[c];
+    const E = (d) => {
+      const j = grid.neighbour(c, d);
+      return j < 0 || w.water[j] ? z : e[j];
+    };
+    return [(E(0) - E(3)) / (2 * grid.W), (E(1) + E(2) - E(4) - E(5)) / (6 * grid.R)];
+  };
+  let [gx, gy] = grad(i);
+  for (let d = 0; d < 6; d++) {
+    const j = grid.neighbour(i, d);
+    if (j < 0 || w.water[j]) continue;
+    const [qx, qy] = grad(j);
+    gx += qx * 0.5;
+    gy += qy * 0.5;
+  }
+  if (Math.hypot(gx, gy) > 0.5) return normAxis(-gy, gx);
+  return normAxis(0.34, -0.94); // NNE
+}
+
+/** Unit axis with a fixed sign (pointing east, or north when it runs exactly north–south). */
+function normAxis(x, y) {
+  const l = Math.hypot(x, y) || 1;
+  x /= l; y /= l;
+  return x < -1e-6 || (Math.abs(x) <= 1e-6 && y > 0) ? [-x, -y] : [x, y];
 }
 
 /** Hills: forest ridges, plateau buttes, or 1–3 cover-tinted mounds plus bridges. Returns the spots on top. */
@@ -1250,16 +1465,27 @@ function planHills(c) {
     tops.push([px - 0.04 * f, py - 0.17 * f, py, 0.34 * f]);
   };
   const jx = (h(1) - 0.5) * 0.5, jy = (h(2) - 0.5) * 0.22;
-  mound(vary(4, NV_HILL), jx, 0.22 + jy, 0.85 + h(5) * 0.3);
   const extra = lod === "far" ? 0 : h(8) < 0.35 ? 0 : h(8) < 0.8 ? 1 : 2;
   const side = h(9) < 0.5 ? -1 : 1;
-  for (let k = 0; k < extra; k++) {
-    const sd = k ? -side : side;
-    mound(vary(16 + k, NV_HILL), jx * 0.4 + sd * (0.46 + h(10 + k) * 0.16), k ? 0.5 + (h(12 + k) - 0.5) * 0.1 : -0.06 + (h(12 + k) - 0.5) * 0.12, 0.55 + h(14 + k) * 0.25);
+  const axis = c.au ? ridgeAxisAU(w, i) : null;
+  if (axis) {
+    // AU: the mounds string along the local ridge axis (STYLE_AU.md §3.5); sprites stay upright.
+    mound(vary(4, NV_HILL), jx * 0.5, 0.2 + jy * 0.5, 0.85 + h(5) * 0.3);
+    for (let k = 0; k < extra; k++) {
+      const t = (k ? -side : side) * (0.48 + h(10 + k) * 0.16);
+      mound(vary(16 + k, NV_HILL), jx * 0.5 + axis[0] * t, 0.2 + axis[1] * t * 0.8 + (h(12 + k) - 0.5) * 0.06, 0.55 + h(14 + k) * 0.25);
+    }
+  } else {
+    mound(vary(4, NV_HILL), jx, 0.22 + jy, 0.85 + h(5) * 0.3);
+    for (let k = 0; k < extra; k++) {
+      const sd = k ? -side : side;
+      mound(vary(16 + k, NV_HILL), jx * 0.4 + sd * (0.46 + h(10 + k) * 0.16), k ? 0.5 + (h(12 + k) - 0.5) * 0.1 : -0.06 + (h(12 + k) - 0.5) * 0.12, 0.55 + h(14 + k) * 0.25);
+    }
   }
   for (let d = 0; d < (bridges ? 3 : 0); d++) {
     const j = w.grid.neighbour(i, d);
     if (j < 0 || w.water[j] || w.relief[j] < 1 || h(20 + d) > 0.65) continue;
+    if (axis && !alongAxis(axis, d)) continue;
     const [bx, by] = BRIDGE[d];
     const py = by + 0.15 + (h(30 + d) - 0.5) * 0.1;
     up("hill", tone, vary(24 + d, NV_HILL), bx + (h(27 + d) - 0.5) * 0.2, py, 0.5 + h(33 + d) * 0.2, py);
@@ -1277,9 +1503,10 @@ function planWoodedHills(c) {
   const conif = cv === ART.EVERGREEN || (!isForest && (cv === ART.SCRUB || elev > 1500));
   const mixed = cv === ART.MIXED;
   const auKind = c.au ? (cv === ART.FOREST_CLOSED && tropical(w, i) ? "rain" : "euc") : null; // AU: eucalypts
-  const base = coverColor(w, i) || [96, 120, 64];
-  const tone = `${cv}.${mix(base, [134, 124, 78], 0.5).map((q) => q | 0).join(".")}`;
-  const ang = RIDGE_ANG[ridgeAngle(w, i)] + (h(7) - 0.5) * 0.35; // ±10° of tilt per cell
+  const base = artCoverColor(w, i) || [96, 120, 64];
+  const tone = `${hillKind(w, i, cv)}.${mix(base, [134, 124, 78], 0.5).map((q) => q | 0).join(".")}`;
+  // AU: the local ridge axis from the data (ridgeAxisAU); US: the bucketed Appalachian-biased direction.
+  const ang = (c.au ? Math.atan2(...ridgeAxisAU(w, i).reverse()) : RIDGE_ANG[ridgeAngle(w, i)]) + (h(7) - 0.5) * 0.35; // ±10° of tilt per cell
   const ux = Math.cos(ang), uy = Math.sin(ang);
   const n = lod === "far" ? 1 : h(8) < 0.28 ? 1 : h(8) < 0.8 ? 2 : 3;
   const spread = 0.62 + h(9) * 0.3;
@@ -1361,10 +1588,15 @@ function ridgeAngle(w, i) {
   return best;
 }
 
+/** The kind a hill's palette is pulled by (hillPalette): temperate AU grassland is pasture, not dry spinifex. */
+function hillKind(w, i, cv) {
+  return isAU(w) && cv === ART.SPINIFEX && zoneOf(w, i) === ZONE.TEMPERATE ? ART.SAVANNA : cv;
+}
+
 /** Hill tint key: the cover's own colour, so hills sit naturally on their tile. */
 function hillTone(w, i, cv) {
-  const c = coverColor(w, i) || (cv === ART.NONE ? [138, 136, 110] : [150, 160, 100]);
-  return `${cv}.${c.map((v) => v | 0).join(".")}`;
+  const c = artCoverColor(w, i) || (cv === ART.NONE ? [138, 136, 110] : [150, 160, 100]);
+  return `${hillKind(w, i, cv)}.${c.map((v) => v | 0).join(".")}`;
 }
 
 // --- sprite registry ----------------------------------------------------------------------------------------------
@@ -1397,14 +1629,14 @@ const SPRITES = {
   spinifex: { box: { x0: -0.3, y0: -0.18, x1: 0.36, y1: 0.08 }, paint: paintSpinifex },
   termite: { box: { x0: -0.1, y0: -0.36, x1: 0.2, y1: 0.06 }, paint: paintTermite },
   silos: { box: { x0: -0.3, y0: -0.44, x1: 0.44, y1: 0.09 }, paint: paintSilos },
-  saltpan: { box: HEX_BOX, paint: paintSaltPan },
-  dunes: { box: HEX_BOX, paint: paintLinearDunes },
   gibber: { box: HEX_BOX, paint: paintGibber },
   mangrove: { box: HEX_BOX, paint: paintMangrove },
+  fence: { box: HEX_BOX, paint: paintFence },
 };
 
 const TUFT_GREEN = ["#3f5a22", "#6f9238", "#a8c660"];
 const TUFT_GOLD = ["#7a5f22", "#c39a42", "#ecd07a"]; // savanna and open-forest grass, cured gold
+const TUFT_TUSSOCK = ["#8f9450", "#c8c088", "#e2dcae"]; // temperate tussock grass (STYLE_AU.md §2.2), pale straw-green
 const DUNE_PALE = ["#f2e1b0", "#d3b37a", "#a27c4a", "#c29d66"]; // lit crest, lit foot, slip face, slip foot
 const DUNE_RED = ["#e79a62", "#c4683a", "#8a3e1e", "#a85530"];
 
@@ -1779,6 +2011,9 @@ const MTN = {
   greeneuc: { lit: "#a29a80", lit2: "#66784c", sh: "#4c5443", sh2: "#2c3828", line: "#1c2318", snow: 0, h: 0.8, trees: "euc" },
   ochre: { lit: "#d79a66", lit2: "#b06a40", sh: "#7a3f26", sh2: "#55291a", line: "#30160c", snow: 0, h: 0.74, sage: true },
   greensnow: { lit: "#aaa49a", lit2: "#6f7b52", sh: "#55574d", sh2: "#30392a", line: "#1f2219", snow: 0.36, h: 1.02, trees: true },
+  // AU snow dusting (STYLE_AU.md §3.4): the upper third only, white #f2f4f6 with blue-grey shade #c8d2dc.
+  eucdust: { lit: "#a29a80", lit2: "#66784c", sh: "#4c5443", sh2: "#2c3828", line: "#1c2318", snow: 0.33, h: 0.84, trees: "euc", snowLit: "#f2f4f6", snowSh: "#c8d2dc" },
+  rockdust: { lit: "#b9a990", lit2: "#8d7d68", sh: "#5f5246", sh2: "#43392f", line: "#2a2119", snow: 0.33, h: 0.9, snowLit: "#f2f4f6", snowSh: "#c8d2dc" },
 };
 const HAZE = [150, 170, 190];
 
@@ -1919,7 +2154,7 @@ function drawPeak(g, p, S, r, px) {
     }
     cap.lineTo(sx - p.wl - 0.2, y0);
     cap.closePath();
-    for (const [face, color] of [[lit, "#f6f9fc"], [shd, "#aebfd4"]]) {
+    for (const [face, color] of [[lit, S.snowLit || "#f6f9fc"], [shd, S.snowSh || "#aebfd4"]]) {
       g.save();
       poly(g, face);
       g.clip();
@@ -2370,7 +2605,7 @@ function paintTuft(g, upx, v, kind) {
     g.quadraticCurveTo(bx + lean * 0.25, -hh * 0.6, bx + lean, -hh);
     g.quadraticCurveTo(bx + lean * 0.25 + wd * 0.6, -hh * 0.55, bx + wd, 0);
     g.closePath();
-    g.fillStyle = (kind === "gold" ? TUFT_GOLD : TUFT_GREEN)[k < n * 0.4 ? 0 : k < n * 0.75 ? 1 : 2];
+    g.fillStyle = (kind === "gold" ? TUFT_GOLD : kind === "tussock" ? TUFT_TUSSOCK : TUFT_GREEN)[k < n * 0.4 ? 0 : k < n * 0.75 ? 1 : 2];
     g.fill();
     tips.push([bx + lean, -hh]);
   }
@@ -3104,76 +3339,415 @@ function paintSilos(g, upx, v) {
   }
 }
 
-/** Salt lake (Kati Thanda–Lake Eyre, Torrens, Gairdner, Mackay): a white-to-pale-pink crust, faint shoreline rings,
- *  pink brine or a shallow sheet of water in some variants, a polygon crackle up close. Feathered so cells merge. */
-function paintSaltPan(g, upx, v) {
-  const r = rng(v * 331 + 53);
+/** A post-and-wire fence line across a temperate paddock (STYLE_AU.md §2.2: `#8a7a5a` at 40%), with a short
+ *  return at one end. Ground art, feathered so it fades out before the hex edge. */
+function paintFence(g, upx, v) {
+  const r = rng(v * 389 + 71);
   const px = 1 / upx;
-  hexClip(g, 1);
-  // Crust: one flat tone close to the tile colour, so neighbouring pan hexes join into one lake bed (STYLE_AU.md).
-  g.fillStyle = "#ede4dc";
-  g.fillRect(-1.1, -1.1, 2.2, 2.2);
-  for (let k = 0; k < 6; k++) {
-    blobPath(g, (r() - 0.5) * 1.3, (r() - 0.5) * 1.4, 0.16 + r() * 0.2, 0.1 + r() * 0.12, r);
-    g.fillStyle = k % 2 ? "rgba(255,255,255,.5)" : "rgba(214,184,176,.22)";
-    g.fill();
-  }
-  // Brine: pink (Lake Hart / Hillier style) or a thin grey-blue sheet after rain.
-  if (v % 4 < 2) {
-    blobPath(g, (r() - 0.5) * 0.5, (r() - 0.5) * 0.4, 0.2 + r() * 0.14, 0.12 + r() * 0.07, r, 10, 0.4);
-    g.fillStyle = v % 4 === 0 ? "rgba(232,160,170,.4)" : "rgba(150,180,196,.38)";
-    g.fill();
-  }
-  // (No per-hex shoreline rings: strand lines belong on the lake's outer edge only; see STYLE_AU.md task T1.)
-  // Polygon crackle up close.
-  if (upx > 30) {
-    g.strokeStyle = "rgba(160,135,125,.35)";
-    g.lineWidth = Math.max(px, 0.004);
-    g.beginPath();
-    for (let k = 0; k < 26; k++) {
-      let x = (r() - 0.5) * 1.6, y = (r() - 0.5) * 1.8;
-      g.moveTo(x, y);
-      for (let n = 0; n < 3; n++) g.lineTo((x += (r() - 0.5) * 0.14), (y += (r() - 0.5) * 0.14));
+  const ang = (r() - 0.5) * 0.5 + (v % 2 ? Math.PI / 2 : 0);
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  const off = (r() - 0.5) * 0.5;
+  const x0 = -uy * off - ux * 0.9, y0 = ux * off - uy * 0.9, x1 = -uy * off + ux * 0.9, y1 = ux * off + uy * 0.9;
+  g.strokeStyle = "rgba(138,122,90,.4)";
+  g.lineWidth = Math.max(px, 0.012);
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.lineTo(x1, y1);
+  const t = 0.3 + r() * 0.4, bx = x0 + (x1 - x0) * t, by = y0 + (y1 - y0) * t;
+  g.moveTo(bx, by);
+  g.lineTo(bx - uy * 0.5, by + ux * 0.5);
+  g.stroke();
+  if (upx > 40) {
+    g.fillStyle = "rgba(110,94,66,.5)";
+    for (let k = 0; k <= 18; k++) {
+      const x = x0 + ((x1 - x0) * k) / 18, y = y0 + ((y1 - y0) * k) / 18;
+      g.fillRect(x - px, y - 0.02, 2 * px, 0.02);
     }
-    g.stroke();
   }
-  featherHex(g, 0.82, 1.06);
+  featherHex(g, 0.55, 0.95);
 }
 
-/** Linear dune field (Simpson, Great Sandy, Great Victoria): parallel NNW–SSE red sand ridges, lit on the west, with
- *  paler clay corridors between them. */
-function paintLinearDunes(g, upx, v) {
-  const r = rng(v * 347 + 59);
-  const px = 1 / upx;
-  hexClip(g, 1);
-  g.fillStyle = "rgba(205,160,110,.18)"; // interdune clay corridors
-  g.fillRect(-1.1, -1.1, 2.2, 2.2);
-  const ang = -1.38 + (r() - 0.5) * 0.12; // near vertical, leaning NNW
-  const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
-  const gap = 0.2 + r() * 0.04;
-  for (let o = -1.1 + r() * gap; o < 1.1; o += gap) {
-    const pts = [];
-    for (let t = -1.3; t <= 1.3; t += 0.1) {
-      const wob = Math.sin(t * 5 + o * 7 + v) * 0.018;
-      pts.push([nx * (o + wob) + ux * t, ny * (o + wob) + uy * t]);
+// --- AU salt lakes: one lake bed per connected group of salt-pan cells (STYLE_AU.md §3.1, task T1) -----------------
+//
+// The salt-pan cells of a world are grouped into connected lakes. Each lake's outline is traced along the cell edges
+// that face other ground, smoothed (Chaikin through the edge midpoints, as the water shore in water.js) and pushed
+// 10–25% of a hex into the pan with a slow wobble, so the bed is lobed and never shows a hex edge; a lone cell is a
+// pan of about 55–70% of its hex. Drawn as: the neighbouring ground (colour and texture) in the cut-away margins of
+// the salt cells, one flat crust with the salt texture, one brine patch per lake, strand lines (old shorelines) just
+// inside the outer edge and a soft rim. Every salt cell is covered by the one shape, so there are no inner seams.
+
+const saltGeoms = new WeakMap();
+
+function isSaltCell(w, i) {
+  return !w.water[i] && kindOf(w, i) === ART.SALT_PAN && w.relief[i] < 2;
+}
+
+/** {loops: [{x, y}] smoothed, inset outlines; strands: [[{x, y}]] offset lines; brine: [{x, y, rx, ry, col}];
+ *  wedges: [{i, d, j}] the salt-cell edges facing other ground; bbox; pan: Path2D; outside: Path2D (even-odd)}. */
+function saltGeom(w) {
+  let G = saltGeoms.get(w);
+  if (G) return G;
+  const { grid } = w;
+  const K = grid.corners, R = grid.R, n = grid.size;
+  const comp = new Int32Array(n).fill(-1);
+  const comps = [];
+  for (let i = 0; i < n; i++) {
+    if (comp[i] >= 0 || !isSaltCell(w, i)) continue;
+    const cells = [i];
+    comp[i] = comps.length;
+    for (let k = 0; k < cells.length; k++) {
+      for (let d = 0; d < 6; d++) {
+        const j = grid.neighbour(cells[k], d);
+        if (j >= 0 && comp[j] < 0 && isSaltCell(w, j)) { comp[j] = comps.length; cells.push(j); }
+      }
     }
-    const wd = 0.045 + r() * 0.02;
-    // Body: lit west flank, shaded east flank.
-    for (const [side, col] of [[-1, "rgba(240,160,100,.75)"], [1, "rgba(140,62,30,.6)"]]) {
-      g.beginPath();
-      pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
-      for (let k = pts.length - 1; k >= 0; k--) g.lineTo(pts[k][0] + nx * side * wd, pts[k][1] + ny * side * wd);
-      g.closePath();
-      g.fillStyle = col;
-      g.fill();
-    }
-    g.beginPath();
-    pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.strokeStyle = "rgba(255,214,170,.7)";
-    g.lineWidth = Math.max(px, 0.008);
-    g.stroke();
+    comps.push(cells);
   }
-  featherHex(g, 0.62, 1.0);
+  G = { loops: [], strands: [], brine: [], wedges: [], bbox: [Infinity, Infinity, -Infinity, -Infinity], pan: null, outside: null };
+  const key = (x, y) => `${Math.round(x * 16)},${Math.round(y * 16)}`;
+  comps.forEach((cells, ci) => {
+    // Boundary edges, corner d → d + 1 (clockwise on screen): the pan is on the right of the direction of travel.
+    const ex0 = [], ey0 = [], ex1 = [], ey1 = [];
+    const out = new Map();
+    for (const i of cells) {
+      const x = grid.cx(i), y = grid.cy(i);
+      for (let d = 0; d < 6; d++) {
+        const j = grid.neighbour(i, d);
+        if (j >= 0 && comp[j] === ci) continue;
+        if (j >= 0) G.wedges.push({ i, d, j });
+        const a = K[d], b = K[(d + 1) % 6];
+        out.set(key(x + a[0], y + a[1]), ex0.length);
+        ex0.push(x + a[0]); ey0.push(y + a[1]); ex1.push(x + b[0]); ey1.push(y + b[1]);
+      }
+    }
+    const lone = cells.length === 1;
+    const seed = cells[0];
+    const used = new Uint8Array(ex0.length);
+    for (let e0 = 0; e0 < ex0.length; e0++) {
+      if (used[e0]) continue;
+      const es = [];
+      for (let e = e0; e != null && !used[e]; e = out.get(key(ex1[e], ey1[e]))) { used[e] = 1; es.push(e); }
+      if (es.length < 3) continue;
+      let xs = es.map((e) => (ex0[e] + ex1[e]) / 2), ys = es.map((e) => (ey0[e] + ey1[e]) / 2);
+      for (let it = 0; it < 3; it++) {
+        const m = xs.length, nx = new Array(2 * m), ny = new Array(2 * m);
+        for (let k = 0; k < m; k++) {
+          const k1 = (k + 1) % m;
+          nx[2 * k] = 0.75 * xs[k] + 0.25 * xs[k1]; ny[2 * k] = 0.75 * ys[k] + 0.25 * ys[k1];
+          nx[2 * k + 1] = 0.25 * xs[k] + 0.75 * xs[k1]; ny[2 * k + 1] = 0.25 * ys[k] + 0.75 * ys[k1];
+        }
+        xs = nx; ys = ny;
+      }
+      const m = xs.length;
+      // Inward normals (right of travel, y down) and the arc length, for a wobble that is smooth along the shore.
+      const nX = new Float64Array(m), nY = new Float64Array(m), arc = new Float64Array(m);
+      for (let k = 0; k < m; k++) {
+        const a = (k + m - 1) % m, b = (k + 1) % m;
+        const tx = xs[b] - xs[a], ty = ys[b] - ys[a], tl = Math.hypot(tx, ty) || 1;
+        nX[k] = -ty / tl; nY[k] = tx / tl;
+        if (k) arc[k] = arc[k - 1] + Math.hypot(xs[k] - xs[k - 1], ys[k] - ys[k - 1]);
+      }
+      const total = arc[m - 1] + Math.hypot(xs[0] - xs[m - 1], ys[0] - ys[m - 1]);
+      // Wobble: two sines with a whole number of periods around the loop, so it closes without a step.
+      const p1 = Math.max(2, Math.round(total / (R * 2.2))), p2 = Math.max(3, Math.round(total / (R * 0.9)));
+      const f1 = hash01(seed, 901) * TAU, f2 = hash01(seed, 902) * TAU;
+      const [lo, amp] = lone ? [0.02, 0.15] : [0.1, 0.15]; // inset as a share of R (a lone pan: ~55–70% of its hex)
+      const inset = (k, extra = 0) => {
+        const u = (arc[k] / total) * TAU;
+        const wob = 0.5 + 0.32 * Math.sin(p1 * u + f1) + 0.18 * Math.sin(p2 * u + f2);
+        return R * (lo + amp * Math.max(0, Math.min(1, wob)) + extra);
+      };
+      const ring = (extra) => {
+        const pts = [];
+        for (let k = 0; k < m; k++) {
+          const d = inset(k, extra);
+          pts.push({ x: xs[k] + nX[k] * d, y: ys[k] + nY[k] * d });
+        }
+        return pts;
+      };
+      const loop = ring(0);
+      G.loops.push(loop);
+      for (const p of loop) {
+        G.bbox[0] = Math.min(G.bbox[0], p.x); G.bbox[1] = Math.min(G.bbox[1], p.y);
+        G.bbox[2] = Math.max(G.bbox[2], p.x); G.bbox[3] = Math.max(G.bbox[3], p.y);
+      }
+      G.strands.push(ring(lone ? 0.07 : 0.09));
+      if (!lone) G.strands.push(ring(0.19));
+    }
+    // One brine patch per lake, on the cell nearest the lake's centre: pink (Lake Hart, Hillier style) or a thin
+    // grey-blue sheet after rain.
+    let mx = 0, my = 0;
+    for (const i of cells) { mx += grid.cx(i); my += grid.cy(i); }
+    mx /= cells.length; my /= cells.length;
+    let best = cells[0];
+    for (const i of cells) if (Math.hypot(grid.cx(i) - mx, grid.cy(i) - my) < Math.hypot(grid.cx(best) - mx, grid.cy(best) - my)) best = i;
+    const sz = R * (lone ? 0.22 : 0.26 + 0.1 * Math.sqrt(cells.length));
+    G.brine.push({
+      x: (grid.cx(best) + mx) / 2, y: (grid.cy(best) + my) / 2, rx: sz, ry: sz * 0.62, seed: best,
+      col: hash01(best, 903) < 0.5 ? "rgba(232,160,170,.4)" : "rgba(150,180,196,.38)",
+    });
+  });
+  const trace = (P, pts) => {
+    pts.forEach((p, k) => (k ? P.lineTo(p.x, p.y) : P.moveTo(p.x, p.y)));
+    P.closePath();
+  };
+  G.pan = new Path2D();
+  for (const L of G.loops) trace(G.pan, L);
+  // The complement of the pan (for clipping the cut-away margins): a big rectangle plus every loop, even-odd.
+  G.outside = new Path2D();
+  G.outside.rect(-1e5, -1e5, 2e5, 2e5);
+  for (const L of G.loops) trace(G.outside, L);
+  saltGeoms.set(w, G);
+  return G;
+}
+
+function drawSaltPans(ctx, w, s, dpr, lod) {
+  const G = saltGeom(w);
+  if (!G.loops.length) return;
+  const vis = visibleBounds(ctx);
+  const b = G.bbox, R = w.grid.R;
+  if (vis && (b[0] > vis.x1 + R || b[1] > vis.y1 + R || b[2] < vis.x0 - R || b[3] < vis.y0 - R)) return;
+  const { grid } = w, K = grid.corners;
+  const px = 1 / s;
+  ctx.save();
+  // 1. The cut-away margins of the salt cells take the neighbouring ground: its tile colour, then its texture.
+  ctx.save();
+  ctx.clip(G.outside, "evenodd");
+  const byColour = new Map(), byFam = new Map();
+  for (const { i, d, j } of G.wedges) {
+    const x = grid.cx(i), y = grid.cy(i), a = K[d], bb = K[(d + 1) % 6];
+    const wedge = (map, k) => {
+      let P = map.get(k);
+      if (!P) map.set(k, (P = new Path2D()));
+      P.moveTo(x, y);
+      P.lineTo(x + a[0] * 1.03, y + a[1] * 1.03);
+      P.lineTo(x + bb[0] * 1.03, y + bb[1] * 1.03);
+      P.closePath();
+    };
+    // Toward water the margin is shore ground, not water: take the colour of a land neighbour that is not salt.
+    let col = w.colors[j];
+    if (w.water[j]) {
+      let k = -1;
+      for (let d2 = 0; d2 < 6 && k < 0; d2++) {
+        const q = grid.neighbour(i, d2);
+        if (q >= 0 && !w.water[q] && !isSaltCell(w, q)) k = q;
+      }
+      if (k < 0) continue;
+      col = w.colors[k];
+    }
+    wedge(byColour, col);
+    if (!w.water[j] && w.raw.owner[j] !== FOREIGN) {
+      wedge(byFam, texFamily(w, j));
+      if (isDuneCell(w, j)) wedge(byFam, "|dunes"); // the dune field runs on up to the lake shore
+    }
+  }
+  for (const [col, P] of byColour) { ctx.fillStyle = col; ctx.fill(P); }
+  if (Rpx_ok(w, s)) {
+    for (const [fam, P] of byFam) {
+      ctx.fillStyle = fam === "|dunes" ? dunePattern(ctx, s, dpr, lod) : texPattern(ctx, fam, s, dpr, lod);
+      ctx.fill(P);
+    }
+  }
+  ctx.restore();
+  // 2. One crust over the whole lake bed.
+  ctx.clip(G.pan, "nonzero");
+  ctx.fillStyle = "#ede4dc";
+  ctx.fill(G.pan);
+  if (Rpx_ok(w, s)) {
+    ctx.fillStyle = texPattern(ctx, "salt", s, dpr, lod);
+    ctx.fill(G.pan);
+  }
+  // 3. One brine patch per lake.
+  for (const br of G.brine) {
+    // A smooth blob: quadratic curves through the midpoints of a jittered ring of points.
+    const r = rng(br.seed * 17 + 5);
+    const n = 9, P = [];
+    for (let k = 0; k < n; k++) {
+      const t = (k / n) * TAU, f = 1 + (r() - 0.5) * 0.5;
+      P.push([br.x + Math.cos(t) * br.rx * f, br.y + Math.sin(t) * br.ry * f]);
+    }
+    const mid = (k) => [(P[k % n][0] + P[(k + 1) % n][0]) / 2, (P[k % n][1] + P[(k + 1) % n][1]) / 2];
+    ctx.beginPath();
+    ctx.moveTo(...mid(0));
+    for (let k = 1; k <= n; k++) ctx.quadraticCurveTo(P[k % n][0], P[k % n][1], ...mid(k));
+    ctx.closePath();
+    ctx.fillStyle = br.col;
+    ctx.fill();
+  }
+  // 4. Strand lines: old shorelines just inside the outer edge (pale ridge over a faint darker line).
+  if (w.grid.R * s >= 10) {
+    ctx.lineJoin = "round";
+    for (const pts of G.strands) {
+      const P = new Path2D();
+      pts.forEach((p, k) => (k ? P.lineTo(p.x, p.y) : P.moveTo(p.x, p.y)));
+      P.closePath();
+      ctx.strokeStyle = "rgba(160,138,125,.35)";
+      ctx.lineWidth = Math.max(px, R * 0.018);
+      ctx.stroke(P);
+      ctx.strokeStyle = "rgba(255,255,255,.45)";
+      ctx.lineWidth = Math.max(px * 0.8, R * 0.01);
+      ctx.translate(-px * 0.8, -px * 0.8);
+      ctx.stroke(P);
+      ctx.translate(px * 0.8, px * 0.8);
+    }
+  }
+  // 5. A soft rim along the lobed edge (inside the bed: clipped), so the lake reads against pale ground.
+  ctx.strokeStyle = "rgba(150,122,100,.55)";
+  ctx.lineWidth = Math.max(px * 2.2, R * 0.05);
+  ctx.stroke(G.pan);
+  ctx.restore();
+}
+
+/** Textures are drawn from GLYPHS_MIN_RPX up (drawTerrainGlyphs); below it the salt bed is flat colour. */
+const Rpx_ok = (w, s) => w.grid.R * s > GLYPHS_MIN_RPX;
+
+// --- AU dune fields (task T8) --------------------------------------------------------------------------------------
+//
+// Linear dunes (Simpson, Great Sandy, Great Victoria) are one world-anchored pattern of parallel NNW–SSE ridges, so
+// the stripes run on across hex edges. A red-desert cell is a dune cell when the slowly varying dune/gibber noise says
+// dunes and at least 2 of its 6 neighbours could be dunes too (no lone striped "sticker" hexes); the pattern feathers
+// about 15% of a hex into the land around a dune field in two steps.
+
+const DUNE_T = 80; // km per pattern tile (16 ridges, ~5 km apart)
+const DUNE_ANG = -0.19; // rad: the tile's vertical ridges turned to run NNW–SSE
+const DUNE_ALPHA = { far: 0.75, mid: 0.9, near: 1, close: 1 };
+const duneCache = new WeakMap();
+
+/** Smooth value noise (0..1) over ~`km` km, for region-sized choices with organic edges. */
+function regionNoise(w, i, km, salt) {
+  const x = w.grid.cx(i) / km, y = w.grid.cy(i) / km;
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  const v = (a, b) => hash01(a * 7919 + b * 104729, salt);
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const top = v(x0, y0) + (v(x0 + 1, y0) - v(x0, y0)) * sx;
+  const bot = v(x0, y0 + 1) + (v(x0 + 1, y0 + 1) - v(x0, y0 + 1)) * sx;
+  return top + (bot - top) * sy;
+}
+
+// The stony (gibber) deserts: Sturt Stony Desert, and the tablelands round Oodnadatta and Coober Pedy. Every other
+// bare red desert (Simpson, Strzelecki, Great Sandy, Great Victoria, Tanami) is dune country.
+const GIBBER_BOXES = [[139, 141.6, -29.6, -26], [133.8, 136.6, -30.2, -27.3]]; // lon0, lon1, lat0, lat1
+function gibberCountry(w, i) {
+  if (!w.zones) return regionNoise(w, i, 260, 501) >= 0.62; // synthetic worlds: a slowly varying choice
+  const lon = w.zones.lon[i], lat = w.zones.lat[i];
+  return GIBBER_BOXES.some(([a, b, c, d]) => lon > a && lon < b && lat > c && lat < d);
+}
+
+const duneCandidate = (w, i) => !w.water[i] && kindOf(w, i) === ART.RED_DESERT && w.relief[i] === 0 && !gibberCountry(w, i);
+
+/** Red-desert neighbours of cell i. */
+function redNeighbours(w, i) {
+  let k = 0;
+  for (let d = 0; d < 6; d++) {
+    const j = w.grid.neighbour(i, d);
+    if (j >= 0 && !w.water[j] && kindOf(w, j) === ART.RED_DESERT) k++;
+  }
+  return k;
+}
+
+function isDuneCell(w, i) {
+  let m = duneCache.get(w);
+  if (!m) duneCache.set(w, (m = new Int8Array(w.grid.size).fill(-1)));
+  if (m[i] < 0) {
+    let ok = isAU(w) && duneCandidate(w, i);
+    if (ok) {
+      let k = 0;
+      for (let d = 0; d < 6; d++) {
+        const j = w.grid.neighbour(i, d);
+        if (j >= 0 && duneCandidate(w, j)) k++;
+      }
+      ok = k >= 2;
+    }
+    m[i] = ok ? 1 : 0;
+  }
+  return m[i] === 1;
+}
+
+function drawDuneFields(ctx, cells, w, s, dpr, lod) {
+  const { grid } = w, K = grid.corners, R = grid.R;
+  const core = [], rim1 = new Path2D(), rim2 = new Path2D();
+  let nRim = 0;
+  for (const i of cells) {
+    if (!isDuneCell(w, i) || w.raw.owner[i] === FOREIGN) continue;
+    core.push(i);
+    const x = grid.cx(i), y = grid.cy(i);
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbour(i, d);
+      if (j < 0 || w.water[j] || isDuneCell(w, j)) continue;
+      // Two strips beyond the edge, into the neighbour (0–7.5% and 7.5–15% of the hex width).
+      const a = K[d], b = K[(d + 1) % 6];
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ml = Math.hypot(mx, my);
+      const ox = mx / ml, oy = my / ml, step = grid.W * 0.075;
+      for (const [P, t0, t1] of [[rim1, 0, step], [rim2, step, 2 * step]]) {
+        P.moveTo(x + a[0] + ox * t0, y + a[1] + oy * t0);
+        P.lineTo(x + b[0] + ox * t0, y + b[1] + oy * t0);
+        P.lineTo(x + b[0] + ox * t1, y + b[1] + oy * t1);
+        P.lineTo(x + a[0] + ox * t1, y + a[1] + oy * t1);
+        P.closePath();
+      }
+      nRim++;
+    }
+  }
+  if (!core.length) return;
+  ctx.fillStyle = dunePattern(ctx, s, dpr, lod);
+  ctx.fill(hexRunsPath(grid, core));
+  if (nRim) {
+    ctx.globalAlpha = 0.55;
+    ctx.fill(rim1);
+    ctx.globalAlpha = 0.25;
+    ctx.fill(rim2);
+    ctx.globalAlpha = 1;
+  }
+}
+
+/** The world-anchored dune pattern at this zoom (tile pixels at the power-of-two zoom bucket, capped in size). */
+function dunePattern(ctx, s, dpr, lod) {
+  let sb = 2 ** Math.round(Math.log2(s));
+  while (DUNE_T * sb * dpr > FIELD_TILE_MAX_PX && sb > 1 / 64) sb /= 2;
+  const dpx = sb * dpr;
+  const base = DUNE_ALPHA[lod] ?? 1;
+  const pat = makePattern(ctx, `terrain-dunes@${base}`, DUNE_T * sb, dpr, bakedAlpha(base, (g, size) => {
+    g.scale(size / DUNE_T, size / DUNE_T);
+    paintDuneTile(g, dpx);
+  }));
+  pat.setTransform(new DOMMatrix().rotateSelf(DUNE_ANG / RAD).scaleSelf(1 / dpx));
+  return pat;
+}
+
+/** One seamless tile of linear dunes (km; dpx = device px per km): pale clay corridors, red sand ridges lit on the
+ *  west flank and shaded on the east, a bright crest line. Ridges wobble with whole periods so the tile wraps. */
+function paintDuneTile(g, dpx) {
+  const r = rng(6151);
+  const T = DUNE_T, px = 1 / dpx;
+  g.fillStyle = "rgba(205,160,110,.18)"; // interdune clay corridors
+  g.fillRect(0, 0, T, T);
+  const N = 16, gap = T / N;
+  for (let k = 0; k < N; k++) {
+    const x0 = (k + 0.5) * gap + (r() - 0.5) * gap * 0.35;
+    const a1 = 0.5 + r() * 0.9, ph1 = r() * TAU, a2 = 0.25 + r() * 0.35, ph2 = r() * TAU;
+    const wd = 0.9 + r() * 0.5;
+    const pts = [];
+    for (let y = -2; y <= T + 2; y += 1) {
+      const u = (y / T) * TAU;
+      pts.push([x0 + a1 * Math.sin(2 * u + ph1) + a2 * Math.sin(5 * u + ph2), y]);
+    }
+    for (const dx of [-T, 0, T]) {
+      if (x0 + dx < -4 || x0 + dx > T + 4) continue;
+      for (const [side, col] of [[-1, "rgba(240,160,100,.75)"], [1, "rgba(140,62,30,.6)"]]) {
+        g.beginPath();
+        pts.forEach(([x, y], q) => (q ? g.lineTo(x + dx, y) : g.moveTo(x + dx, y)));
+        for (let q = pts.length - 1; q >= 0; q--) g.lineTo(pts[q][0] + dx + side * wd, pts[q][1]);
+        g.closePath();
+        g.fillStyle = col;
+        g.fill();
+      }
+      g.beginPath();
+      pts.forEach(([x, y], q) => (q ? g.lineTo(x + dx, y) : g.moveTo(x + dx, y)));
+      g.strokeStyle = "rgba(255,214,170,.7)";
+      g.lineWidth = Math.max(px, 0.2);
+      g.stroke();
+    }
+  }
 }
 
 /** Gibber plain (Sturt Stony Desert): a pavement of dark, wind-polished stones on pale ochre, cut by a dry creek

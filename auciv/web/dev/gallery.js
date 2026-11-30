@@ -113,6 +113,7 @@ function synthWorld(cols, rows, cell, { rivers = [], states = 2, region = REGION
       world.relief[i] = d.water ? 0 : d.relief ?? 0;
       world.cover[i] = d.water ? 0 : d.cover ?? 0;
       world.elev[i] = d.elev ?? 200;
+      if (d.elevMax != null) (world.elev_max ??= new Array(n).fill(null))[i] = d.elevMax;
       for (const [k, v] of Object.entries(d.pct || {})) world.pct[k][i] = v;
     }
   }
@@ -407,6 +408,70 @@ function renderSceneAU() {
   }
 }
 
+// --- 2c. AU specimens (STYLE_AU.md tasks T1, T3, T5) -----------------------------------------------------------------
+
+// Small synthetic AU worlds, each placed at a real latitude, drawn by drawStatic at every zoom tier.
+const SPECIMENS_AU = [
+  {
+    name: "Salt lakes", note: "a 3-hex lake bed and a lone pan on dune country and spinifex (28.5°S)", lon: 137.3, lat: -28.5, cols: 9, rows: 6,
+    cell: (c, r) => {
+      const A = COVER_AU;
+      if ((r === 2 && (c === 2 || c === 3)) || (r === 3 && c === 2)) return { cover: A.SALT_PAN, elev: -12 };
+      if (r === 3 && c === 6) return { cover: A.SALT_PAN, elev: 40 };
+      if (c <= 4) return { cover: A.BARREN, elev: 40 };
+      return { cover: A.GRASSLAND, pct: { grass: 80 }, elev: 120 };
+    },
+  },
+  {
+    name: "Grassland: tropical tussock savanna", note: "15°S, woody cover 3–30%", lon: 133, lat: -15, cols: 6, rows: 4,
+    cell: (c, r) => ({ cover: COVER_AU.GRASSLAND, pct: { grass: 80, forest: [3, 6, 12, 18, 25, 30][c] }, elev: 150, relief: r === 3 && c > 3 ? 1 : 0 }),
+  },
+  {
+    name: "Grassland: temperate pasture and tussock", note: "Monaro, 36.5°S", lon: 149, lat: -36.5, cols: 6, rows: 4,
+    cell: (c, r) => ({ cover: COVER_AU.GRASSLAND, pct: { grass: 85 }, elev: 900, relief: r === 3 && c > 3 ? 1 : 0 }),
+  },
+  {
+    name: "Grassland: arid hummock spinifex", note: "24°S", lon: 128, lat: -24, cols: 6, rows: 4,
+    cell: (c, r) => ({ cover: COVER_AU.GRASSLAND, pct: { grass: 85 }, elev: 450, relief: r === 3 && c > 3 ? 1 : 0 }),
+  },
+  {
+    name: "Alps: snow dusting", note: "36.4°S; left columns sample 1,900 m (dusted), right columns 1,300 m (bare)", lon: 148.3, lat: -36.4, cols: 6, rows: 4,
+    cell: (c) => ({ cover: c % 3 === 2 ? COVER_AU.GRASSLAND : COVER_AU.FOREST_OPEN, pct: { forest: c % 3 === 2 ? 10 : 60 }, relief: 2, elev: 1300, elevMax: c < 3 ? 1900 : 1300 }),
+  },
+];
+
+function renderSpecimensAU() {
+  const sec = section("specimens-au", "AU specimens",
+    "The M0 art fixes (docs/STYLE_AU.md §7): salt lakes drawn as one lobed bed per lake (T1), the three regional art " +
+    "variants of the one grassland class (T3) and the snow dusting on the Alps (T5). Each specimen is a small synthetic " +
+    "world at a real latitude, drawn by <code>render/map.js drawStatic()</code>; the edge cells are sea so coasts show.");
+  const W = Math.sqrt(3) * R, H = 1.5 * R;
+  const worlds = SPECIMENS_AU.map((sp) => {
+    const world = synthWorld(sp.cols, sp.rows, (c, r) => {
+      if (c === 0 || r === 0 || c === sp.cols - 1 || r === sp.rows - 1) return { owner: -1, water: 2, elev: -30 };
+      return { owner: 0, relief: 0, ...sp.cell(c - 1, r - 1) };
+    }, { region: REGION.AU, projection: auProjection(sp.lon, sp.lat, (sp.cols * W) / 2, (sp.rows * H) / 2) });
+    const w = prepareWorld(world, []);
+    applyLens(w, null);
+    return { sp, w };
+  });
+  for (const Rpx of TIERS) {
+    const s = Rpx / R;
+    const tier = tierBlock(sec, tierName(Rpx), Rpx <= GLYPHS_MIN_RPX ? "glyphs are off at this size (salt lakes are still drawn)" : "");
+    for (const { sp, w } of worlds) {
+      const cap = document.createElement("div");
+      cap.className = "muted";
+      cap.style.margin = "6px 0 2px";
+      cap.textContent = `${sp.name} · ${sp.note}`;
+      tier.appendChild(cap);
+      const vp = { x0: 0, y0: 0, x1: w.raw.width, y1: w.raw.height };
+      const cssW = Math.ceil(vp.x1 * s), cssH = Math.ceil(vp.y1 * s);
+      const ctx = makeCanvas(tier, cssW, cssH);
+      drawStatic(ctx, { ...vp, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: false });
+    }
+  }
+}
+
 // --- 3. city tiles ------------------------------------------------------------------------------------------------
 
 function renderCities() {
@@ -575,6 +640,11 @@ async function renderBanners() {
     return;
   }
   const big = cities.filter((c) => c.population >= 1e5 && c.cell != null);
+  if (big.length < 2) {
+    // The AU cities arrive in M1 (data/cities.json is empty until then).
+    sec.insertAdjacentHTML("beforeend", "<p>No cities with 100,000+ people in data/cities.json yet, so no banner specimens.</p>");
+    return;
+  }
   const byLen = [...big].sort((a, b) => a.name.length - b.name.length);
   const pick = [
     { c: byLen[0], note: "short name" },
@@ -838,7 +908,7 @@ async function renderAll() {
   const main = document.getElementById("gallery");
   main.innerHTML = '<p class="muted" id="status">Rendering…</p>';
   const t0 = performance.now();
-  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderBanners];
+  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderBanners];
   for (const step of steps) {
     try {
       await step();

@@ -11,7 +11,8 @@
        TODO(host): auciv has no published address yet. When it does, add
          <link rel="canonical" href="https://HOST/auciv/"> and <meta property="og:url" content="https://HOST/auciv/">,
        make og:image and twitter:image absolute (https://HOST/auciv/og-image.png), and set SITE_URL in js/app/share.js.
-       og-image.png must be a 1200x630 render of the AU home view (the committed file is still the US one). -->
+       og-image.png is a 1200x630 render of the AU home view (render/snapshot.js renderToCanvas, no banners);
+       re-render it when the map's look changes. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="auciv">
   <meta property="og:title" content="Australia as a strategy-game map">

@@ -1,7 +1,9 @@
 // Derived, render-ready data computed once from world.json (+ lens colours on demand).
 // Works with world.json v2 (water / relief / cover / pct / tables) and falls back to v1 (`terrain` codes).
 import { makeGrid, hash01 } from "./hex.js";
-import { V1_TERRAIN, resolveTables, elevColor, OCEAN_DEEP, worldRegion, coverArtTable, coverIdByKey } from "./terrain.js";
+import {
+  V1_TERRAIN, resolveTables, elevColor, OCEAN_DEEP, worldRegion, coverArtTable, coverIdByKey, REGION, auZones, AU_GRASS_VARIANT, ZONE,
+} from "./terrain.js";
 import { css, mix, shade, desaturate, rampColor, parseHex, STATE_PALETTE } from "./color.js";
 
 export const WATER = -1;
@@ -120,9 +122,13 @@ export function prepareWorld(world, cities, extras = {}) {
     grid, water, relief, cover, pct, tables, shadeK, stateColor, bands,
     stateLines, nationLines, coastLines, foreignCoast, cityByCell, coverRGB: null, stateLabels: null,
     resources: null, terrainColors: null, colors: null, rgb: null, dim: null,
+    // AU only: per-cell lon/lat and climate zone for the regional art ({lon, lat, tropic, zone}, terrain.js auZones).
+    zones: region === REGION.AU ? auZones(world, grid) : null,
   };
   prepared.coverRGB = tables.cover.reduce((a, t) => ((a[t.id] = t.color ? parseHex(t.color) : null), a), []);
   prepared.waterRGB = tables.water.reduce((a, t) => ((a[t.id] = t.color ? parseHex(t.color) : null), a), []);
+  prepared.grassId = region === REGION.AU ? coverIdByKey(tables.cover, "grassland") : -1;
+  prepared.grassVariant = { tropical: parseHex(AU_GRASS_VARIANT.tropical), temperate: parseHex(AU_GRASS_VARIANT.temperate) };
   prepared.terrainColors = terrainColors(prepared);
   prepared.stateLabels = computeStateLabels(prepared);
   prepared.resources = prepareResources(extras.resources);
@@ -133,16 +139,26 @@ export const isCapital = (city) => (city.capital != null ? !!city.capital : city
 
 // --- tile colours ---------------------------------------------------------------------------------------------
 
+/** Tile colour of cover `id` in cell i: the table colour, except AU grassland, which takes its regional art variant
+ *  (STYLE_AU.md §3.3: tropical tussock north of 20°S, blended over 19–21°S; temperate pasture; arid spinifex). */
+function coverRGBAt(w, i, id) {
+  const c = w.coverRGB[id];
+  if (id !== w.grassId || !c || !w.zones) return c;
+  if (w.zones.zone[i] === ZONE.TEMPERATE) return w.grassVariant.temperate;
+  const t = w.zones.tropic[i];
+  return t > 0 ? mix(c, w.grassVariant.tropical, t) : c;
+}
+
 function landRGB(w, i) {
   const { elev } = w.raw;
   const cv = w.cover[i];
-  let c = cv > 0 && w.coverRGB[cv] ? w.coverRGB[cv] : elevColor(elev[i]);
+  let c = cv > 0 && w.coverRGB[cv] ? coverRGBAt(w, i, cv) : elevColor(elev[i]);
   if (cv > 0 && w.pct) {
     // Blend a little of the cell's mixture, so a farm cell with 40% forest reads greener than a pure one.
     let tot = 0, r = 0, g = 0, b = 0;
     for (const [key, id] of w.pctCover) {
       const p = w.pct[key]?.[i] || 0;
-      const col = w.coverRGB[id];
+      const col = coverRGBAt(w, i, id);
       if (!p || !col) continue;
       tot += p; r += col[0] * p; g += col[1] * p; b += col[2] * p;
     }
@@ -177,8 +193,44 @@ function terrainRGB(w, i) {
 /** Terrain-view colour ([r, g, b]) of every cell. Recompute (and re-apply the lens) after changing the cell
  *  arrays or w.shadeK of a prepared world, e.g. in the art gallery's synthetic worlds. */
 export function terrainColors(w) {
+  if (w.region === REGION.AU) return terrainColorsAU(w);
   const rgb = [];
   for (let i = 0; i < w.grid.size; i++) rgb.push(terrainRGB(w, i));
+  return rgb;
+}
+
+// AU land tiles are calmer than the US ones (STYLE_AU.md T9): the per-cell hash jitter is ±2% (US ±4%), and one
+// neighbour-average pass blends each land cell with its same-cover neighbours (the cell 60%, those neighbours 40%
+// between them), so neighbouring hexes of one cover no longer read as a quilt. Relief shading survives at 60%.
+const AU_JITTER = 0.04;
+function terrainColorsAU(w) {
+  const { grid, cover, water } = w;
+  const owner = w.raw.owner;
+  const n = grid.size;
+  const base = new Array(n);
+  for (let i = 0; i < n; i++) {
+    if (water[i]) base[i] = terrainRGB(w, i);
+    else base[i] = shade(landRGB(w, i), (hash01(i, 7) - 0.5) * AU_JITTER + w.shadeK[i]);
+  }
+  const rgb = new Array(n);
+  for (let i = 0; i < n; i++) {
+    if (water[i]) { rgb[i] = base[i]; continue; }
+    let c = base[i];
+    let k = 0, r = 0, g = 0, b = 0;
+    let m = 0, r2 = 0, g2 = 0, b2 = 0;
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbour(i, d);
+      if (j < 0 || water[j] || (owner[j] === FOREIGN) !== (owner[i] === FOREIGN)) continue;
+      const q = base[j];
+      r2 += q[0]; g2 += q[1]; b2 += q[2]; m++;
+      if (cover[j] !== cover[i]) continue;
+      r += q[0]; g += q[1]; b += q[2]; k++;
+    }
+    if (k) c = mix(c, [r / k, g / k, b / k], 0.4);
+    else if (m) c = mix(c, [r2 / m, g2 / m, b2 / m], 0.25); // a lone hex of its cover: softened, still distinct
+    if (owner[i] === FOREIGN) c = mix(shade(desaturate(c, 0.6), -0.3), [70, 82, 96], 0.25); // fog of war
+    rgb[i] = c;
+  }
   return rgb;
 }
 
@@ -320,12 +372,21 @@ function computeStateLabels(w) {
       return pick;
     };
     let pick = bestFit(name);
+    // AU (STYLE_AU.md §3.2): a tall, narrow two-word territory (NORTHERN / TERRITORY) may stack in two lines when
+    // that sets it clearly larger than one rotated line.
+    const words = name.split(" ");
+    if (w.region === REGION.AU && words.length === 2 && vyy > 2.6 * vxx) { // tall and narrow (NT: ~3.1, WA: ~2.1)
+      const two = fitTwoLines(w, s, a, words, Math.min(0.62 * across(0), 0.4 * depth, 150));
+      if (two.size > pick.size * 1.15) pick = { ...two, text: name, lines: words, angle: 0 };
+    }
     // Names that cannot be set at a readable size fall back to the postal code (capped, so it stays modest).
     if (pick.size < 18 && states[s].abbr) {
       pick = bestFit(states[s].abbr);
       pick.size = Math.min(pick.size, 40);
     }
-    labels.push({ state: s, text: pick.text, x: pick.x, y: pick.y, angle: pick.angle, size: pick.size, depth: dist[a] });
+    const lbl = { state: s, text: pick.text, x: pick.x, y: pick.y, angle: pick.angle, size: pick.size, depth: dist[a] };
+    if (pick.lines) lbl.lines = pick.lines;
+    labels.push(lbl);
   }
   return labels;
 }
@@ -350,7 +411,7 @@ function labelEm(text) {
 // Fit `text` on a baseline through hex `a` at angle `ang`, staying inside state `s`: walk the baseline (and
 // two parallel lines at ± half the cap height) both ways until the state ends, re-centre on the free run and
 // size the text to ~92% of it. Iterates because the cap height depends on the size.
-function fitAlong(w, s, a, ang, text, cap) {
+function fitAlong(w, s, a, ang, text, cap, at = null) {
   const { grid } = w, owner = w.raw.owner;
   const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
   const em = labelEm(text);
@@ -364,7 +425,7 @@ function fitAlong(w, s, a, ang, text, cap) {
     while (t < 4000 && inside(x + ux * (t + step) * dir, y + uy * (t + step) * dir)) t += step;
     return t;
   };
-  let x = grid.cx(a), y = grid.cy(a), size = cap;
+  let x = at ? at[0] : grid.cx(a), y = at ? at[1] : grid.cy(a), size = cap;
   for (let it = 0; it < 4; it++) {
     const h = 0.36 * size; // half the cap height of a serif capital
     let lo = Infinity, hi = Infinity;
@@ -382,11 +443,27 @@ function fitAlong(w, s, a, ang, text, cap) {
   return { x, y, size };
 }
 
+// Two horizontal lines stacked about anchor hex `a` (baselines 1.12 sizes apart, matching map.js): each line is fitted
+// on its own baseline, the size is the smaller of the two, and the block is centred between them. Iterates because
+// the line offsets depend on the size.
+function fitTwoLines(w, s, a, lines, cap) {
+  const { grid } = w;
+  const x0 = grid.cx(a), y0 = grid.cy(a);
+  let size = cap, x = x0;
+  for (let it = 0; it < 4; it++) {
+    const fits = lines.map((t, k) => fitAlong(w, s, a, 0, t, cap, [x0, y0 + (k - 0.5) * 1.12 * size]));
+    size = Math.min(cap, ...fits.map((f) => f.size));
+    x = fits.reduce((p, f) => p + f.x, 0) / fits.length;
+  }
+  return { x, y: y0, size };
+}
+
 
 // --- resources ------------------------------------------------------------------------------------------------
 
-// resources.json → {types, typeById, byCell: Map<cell, items sorted best-first>, norm: Map<item, 0..1>}.
-// Null if not loaded. Priority: energy > minerals > agriculture, then the biggest site (value relative to the
+// resources.json → {types, typeById, byCell: Map<cell, items sorted best-first>, norm: Map<item, 0..1>, count}.
+// Null if not loaded or when no site maps to a cell (AU until M3), so `w.resources` alone says whether there are
+// resources to show (main.js also checks w.resources?.count). Priority: energy > minerals > agriculture, then the biggest site (value relative to the
 // largest site of the same type, so MW and tonnes compare), then the type order in resources.json.
 export const RESOURCE_CATEGORY_RANK = { energy: 0, mineral: 1, agri: 2 };
 
@@ -408,6 +485,7 @@ function prepareResources(res) {
     if (!byCell.has(it.cell)) byCell.set(it.cell, []);
     byCell.get(it.cell).push(it);
   }
+  if (!byCell.size) return null;
   const key = (it) => typeById.get(it.type);
   for (const list of byCell.values()) {
     list.sort((a, b) => key(a).cat - key(b).cat || norm.get(b) - norm.get(a) || key(a).rank - key(b).rank);
