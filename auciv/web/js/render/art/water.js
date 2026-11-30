@@ -32,6 +32,7 @@
 import { hash01 } from "../../hex.js";
 import { lodFor, atLeast } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite } from "./sprites.js";
+import { newCanvas } from "../canvasLoss.js";
 
 export const WATER_OCEAN = 1, WATER_COAST = 2, WATER_LAKE = 3;
 
@@ -84,15 +85,6 @@ function blendWaterTiles(ctx, w, cells, Rpx) {
   }
 }
 
-const newCanvas = (wd, ht) => {
-  if (typeof document !== "undefined") {
-    const cv = document.createElement("canvas");
-    cv.width = wd;
-    cv.height = ht;
-    return cv;
-  }
-  return new OffscreenCanvas(wd, ht);
-};
 
 // --- ocean texture -------------------------------------------------------------------------------------------------
 // Two screen-space patterns with sizes that don't share a small common multiple (128 and 211 css px), so the
@@ -100,6 +92,10 @@ const newCanvas = (wd, ht) => {
 
 const WAVE_TILE = 128, MOTTLE_TILE = 211;
 let patterns = null; // {ctx, dpr, waves, mottle}
+/** Forget the ocean patterns (their tiles are canvases, which a context loss blanks). */
+export function clearWaterPatterns() {
+  patterns = null;
+}
 
 function makeWaveTile(dpr) {
   const size = WAVE_TILE;

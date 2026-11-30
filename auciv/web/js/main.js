@@ -20,6 +20,7 @@ import { installExtensions } from "./ext/index.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
 import { setLocale, L, dataAbsent } from "./app/locale.js";
+import { watchCanvas, onCanvasLoss, isLost } from "./render/canvasLoss.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
@@ -47,6 +48,11 @@ const snapshotModule = import("./render/snapshot.js").catch(() => null);
 const PANEL_W = 394; // city panel width + margins (css #city-panel)
 const TOPBAR_H = 40;
 const CACHE_MARGIN = 160; // css px of map rendered beyond each edge of the viewport, so short pans are a blit
+// The static cache is the viewport plus that margin, at device resolution. On big hi-dpi screens the margin shrinks so
+// the cache stays under MAX_CACHE_PX (~80 MB of RGBA) and MAX_CACHE_SIDE per side: one huge canvas per open tab is
+// what tips Chrome into dropping canvas backing stores under memory pressure.
+const MAX_CACHE_PX = 20e6;
+const MAX_CACHE_SIDE = 8192;
 const PAN_LEAD = 0.6; // a pan that runs off the cache re-renders it shifted this share of the margin ahead
 const DOUBLE_MS = 260;
 const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
@@ -94,7 +100,7 @@ async function main() {
   let animTimer = 0;
   let lastCamSig = "";
   let lastUrlCamSig = "";
-  const perf = { static: [], frame: [], warm: [] }; // ms per static render / frame / idle warm-up strip
+  const perf = { static: [], frame: [], warm: [], recoveries: [] }; // ms per static render / frame / idle warm-up strip
 
   const minimap = new Minimap(document.getElementById("minimap"), w, cam, (x, y) => {
     userMoved = true;
@@ -111,8 +117,8 @@ async function main() {
   // --- static layer cache ----------------------------------------------------------------------------------------
   // Tiles, glyphs, rivers, borders, labels and resources are rendered into an offscreen canvas covering the view
   // plus a margin. Panning blits it; zooming blits it scaled and re-renders once the camera settles.
-  const cache = { cv: document.createElement("canvas"), key: null, vp: null, hits: { resources: [] } };
-  const cctx = cache.cv.getContext("2d");
+  const cache = { cv: watchCanvas(document.createElement("canvas")), key: null, vp: null, hits: { resources: [] } };
+  let cctx = cache.cv.getContext("2d");
   // Each registered layer's id, visibility and own sig() are part of the key, so toggling or restyling a layer
   // re-renders the cache (and nothing else does).
   const layersSig = () => staticLayers.map((l) => {
@@ -135,11 +141,12 @@ async function main() {
     const t0 = performance.now();
     const s = cam.scale;
     const v = cam.view();
-    const m = CACHE_MARGIN / s;
+    const margin = cacheMargin();
+    const m = margin / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
     const vp = {
       x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr,
-      cssW: cam.w + 2 * CACHE_MARGIN, cssH: cam.h + 2 * CACHE_MARGIN,
+      cssW: cam.w + 2 * margin, cssH: cam.h + 2 * margin,
     };
     const W = Math.ceil(vp.cssW * dpr), H = Math.ceil(vp.cssH * dpr);
     if (cache.cv.width !== W || cache.cv.height !== H) {
@@ -155,6 +162,46 @@ async function main() {
     cache.vp = vp;
     cache.key = cacheKey();
     record(perf.static, performance.now() - t0);
+  }
+
+  // CACHE_MARGIN, or less when the cache would pass MAX_CACHE_PX / MAX_CACHE_SIDE (css px, >= 0).
+  function cacheMargin() {
+    const a = dpr * dpr, sw = cam.w + cam.h;
+    // (w + 2m)(h + 2m)·dpr² <= MAX_CACHE_PX  <=>  4m² + 2m(w + h) + wh - MAX/dpr² <= 0
+    const byArea = (-sw + Math.sqrt(Math.max(0, sw * sw - 4 * (cam.w * cam.h - MAX_CACHE_PX / a)))) / 4;
+    const bySide = (MAX_CACHE_SIDE / dpr - Math.max(cam.w, cam.h)) / 2;
+    return Math.max(0, Math.floor(Math.min(CACHE_MARGIN, byArea, bySide)));
+  }
+
+  // --- canvas loss recovery ------------------------------------------------------------------------------------
+  // A 2D canvas can lose its backing store (GPU reset, memory pressure, back/forward cache); it comes back blank.
+  // Every canvas the map keeps is watched (render/canvasLoss.js): on loss or restore, drop the sprite caches, swap
+  // in a fresh static cache and minimap thumbnail, and redraw. Lifecycle events run the same check, since a loss
+  // can happen while the page is hidden or frozen.
+  function freshCanvas(w0 = 1, h0 = 1) {
+    const cv = watchCanvas(document.createElement("canvas"));
+    cv.width = w0;
+    cv.height = h0;
+    return cv;
+  }
+  function recoverCanvases(reason = "manual") {
+    perf.recoveries.push({ reason, t: Math.round(performance.now()) });
+    if (perf.recoveries.length > 20) perf.recoveries.shift();
+    if (typeof mapRender.resetRenderCaches === "function") mapRender.resetRenderCaches();
+    cache.cv = freshCanvas();
+    cctx = cache.cv.getContext("2d");
+    cache.key = null;
+    warm.cv = null;
+    warm.jobs = [];
+    if (minimap.base) minimap.base = freshCanvas(minimap.base.width, minimap.base.height);
+    invalidateHighlight();
+    minimap.rebuild(); // repaints the thumbnail and the minimap canvas (a no-op while that one is still lost)
+    requestDraw();
+  }
+  // True when a canvas the map draws with or blits from has lost its context.
+  const anyCanvasLost = () => isLost(ctx) || isLost(cctx) || isLost(minimap.canvas) || isLost(minimap.base);
+  function checkCanvases(reason) {
+    if (anyCanvasLost()) recoverCanvases(reason);
   }
 
   // --- sprite warm-up ----------------------------------------------------------------------------------------
@@ -216,6 +263,9 @@ async function main() {
   }
 
   function draw(moving) {
+    // The visible canvas is gone until it fires "contextrestored" (which recovers and redraws).
+    if (isLost(ctx)) return;
+    if (isLost(cctx) || isLost(minimap.base)) recoverCanvases("draw");
     const t0 = performance.now();
     const v = cam.view();
     const c = cache.vp;
@@ -1166,7 +1216,21 @@ async function main() {
   });
   window.addEventListener("blur", () => { held.clear(); updatePan(); });
   window.addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", () => !document.hidden && resize());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    checkCanvases("visible");
+    resize();
+  });
+  // Back from the back/forward cache: canvases may have been discarded while frozen, so rebuild unconditionally.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    recoverCanvases("pageshow");
+    resize();
+  });
+  watchCanvas(canvas);
+  watchCanvas(minimap.canvas);
+  watchCanvas(minimap.base);
+  onCanvasLoss(({ lost, restored }) => recoverCanvases(lost ? (restored ? "lost+restored" : "lost") : "restored"));
 
   // --- extension API ---------------------------------------------------------------------------------------------
   // The `app` object handed to ext/*/install(app) and exposed as window.__app. See the README of this API in
@@ -1211,6 +1275,8 @@ async function main() {
     // drawing
     requestDraw,
     invalidate() { cache.key = null; invalidateHighlight(); requestDraw(); },
+    // Rebuild every offscreen canvas and redraw (what a canvas context loss triggers; also handy from the console).
+    recoverCanvases: () => recoverCanvases("app"),
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");
       const k = overlays.findIndex((x) => x.id === o.id && o.id != null);

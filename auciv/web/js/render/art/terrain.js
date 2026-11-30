@@ -169,10 +169,15 @@ export function drawGroundShapes(ctx, w, { s } = {}) {
 // so while the map pans at one zoom the static layer re-renders without re-planning the cells it has seen. A few
 // zooms are kept (main.js warms sprites for the next zoom steps in idle time, which plans those too), least
 // recently used first out, each capped at PLAN_CACHE_CELLS cells. Plans hold their sprites, so a palette change
-// that clears the sprite cache (sprites.js clearSprites, unused today) would also need to clear this one.
+// that clears the sprite cache (sprites.js clearSprites; render/map.js resetRenderCaches after a context loss) must
+// also clear this one (clearTerrainPlans).
 const NONE = [];
 const PLAN_CACHE_ZOOMS = 3, PLAN_CACHE_CELLS = 40000;
-const planCaches = new WeakMap(); // world → Map<zoom key, Map<cell, {g, u}>> (Map order = recency)
+let planCaches = new WeakMap(); // world → Map<zoom key, Map<cell, {g, u}>> (Map order = recency)
+/** Forget every stamp plan (they hold sprites; call with sprites.js clearSprites). */
+export function clearTerrainPlans() {
+  planCaches = new WeakMap();
+}
 function planCache(w, key) {
   let byKey = planCaches.get(w);
   if (!byKey) planCaches.set(w, (byKey = new Map()));

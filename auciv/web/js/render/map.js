@@ -17,8 +17,25 @@ import { drawTerrainGlyphs, drawGroundShapes, GLYPHS_MIN_RPX } from "./art/terra
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
+import { clearSprites } from "./art/sprites.js";
+import { clearTerrainPlans } from "./art/terrain.js";
+import { clearCitySprites } from "./art/city.js";
+import { clearWaterPatterns } from "./art/water.js";
+import { clearIconCache } from "../icons.js";
+import { clearBannerSprites } from "./banners.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
+
+/** Drop every cached sprite, pattern and stamp plan the renderer keeps in offscreen canvases (they are blank after
+ *  a canvas context loss). The next render repaints what it needs. See render/canvasLoss.js. */
+export function resetRenderCaches() {
+  clearSprites();
+  clearTerrainPlans();
+  clearCitySprites();
+  clearWaterPatterns();
+  clearIconCache();
+  clearBannerSprites();
+}
 export { cityIsDot } from "./art/city.js";
 
 /**
