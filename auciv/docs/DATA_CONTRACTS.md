@@ -2,6 +2,10 @@
 
 ## AU changelog
 
+* 2026-12-01 world.json (AU): salt_pan uses Natural Earth **1:10m** salt lakes (`ne_10m_lakes` +
+  `ne_10m_lakes_australia`; adds Amadeus, Carnegie, Lefroy …) instead of 1:50m, and its DEA test counts only the
+  cell's DEA points inside the lake polygon (Barlee failed on shoreline grass); a salt lake ≥ 1,000 km² that wins
+  no cell claims its best one. Permanent lakes stay 1:50m. Shape unchanged; salt_pan cells 17 → 45.
 * 2026-12-01 world.json (AU): relief hills threshold 85 m → **50 m** elevation standard deviation (mountains
   unchanged: 200 m std or 1,000 m mean). Hills 306 → 683 home hexes; Hamersley 12 → 35 of 70, MacDonnell
   6 → 16 of 27; Nullarbor and Barkly stay flat. Shape unchanged; `tables.relief[].rule` text follows.
@@ -163,9 +167,14 @@ and `pipeline check` validates each file against the region named there.
   NLCD water is). A cell is **urban** when 93 is ≥ 30% of its land samples. Codes outside the table count as land but
   join no group.
 * **salt_pan (6)**: a land cell (owner ≥ 0) whose centre, or at least 4 of its 7 sample points, lies inside a Natural
-  Earth 1:50m **salt lake** polygon (featurecla "Alkaline Lake": Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome,
-  Mackay, Disappointment, Barlee …), and whose largest DEA group in this salt test is **bare (94, 95, 96, 97)** or
-  **water (98–104)**. For this test only, 95/96 (natural surface, sparsely / very sparsely vegetated: how DEA classes
+  Earth **1:10m salt lake** polygon (featurecla "Alkaline Lake" in `ne_10m_lakes` plus its Australian supplement
+  `ne_10m_lakes_australia`: Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome, Mackay, Disappointment, Amadeus,
+  Carnegie, Barlee, Lefroy …), and whose largest DEA group in this salt test is **bare (94, 95, 96, 97)** or
+  **water (98–104)**. The test counts only the cell's DEA points (2 km lattice) that lie **inside the salt-lake
+  polygon** (all its points if none do), so a narrow lake's shoreline vegetation does not outvote its bed.
+  **Big-lake claim:** a salt lake of at least 1,000 km² that straddles hexes so that none of the cells it reaches
+  gets cover 6 (Lake Amadeus, Lake Carey) gives cover 6 to the land cell holding most of its DEA points, if the same
+  DEA test passes on that cell's in-lake points (the salt-lake counterpart of the ACT's claimed hex). For this test only, 95/96 (natural surface, sparsely / very sparsely vegetated: how DEA classes
   most dry salt-lake beds) count as bare, and the groups are forest (27–29), scrub (30, 31 only), grassland, cropland,
   wetland, bare (94–97) and water. Everywhere else 95/96 stay in scrub (cover 4 and `pct.shrub`).
   Salt-lake polygons count as land of the state containing them when ownership is decided.
