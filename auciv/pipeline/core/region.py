@@ -7,13 +7,22 @@ A region fixes everything about the map's geometry that is not data:
 * `bbox`: the lon/lat box the map must cover, or None to fit the map to the boundary outlines (the US behaviour);
 * `margin_km` around the fitted extent (fogged neighbours) and the hex radius.
 
-The active region is `AUCIV_REGION` (env), default "us" until the Australian sources land.
+The active region is chosen, first match wins, by:
+
+1. `select(key)`: the CLI's `--region au|us` (pipeline/__main__.py calls it before any builder is imported);
+2. env `AUCIV_REGION`;
+3. the committed default `[tool.auciv] region` in auciv/pyproject.toml (currently "au");
+4. "us".
+
+Builders read the region at import time (REQUIRES differ per region), so select it before importing pipeline.build.
 """
 
 from __future__ import annotations
 
 import os
+import tomllib
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from .geo import R_EARTH_KM, MapProjection
 
@@ -93,9 +102,45 @@ AU = Region(
 
 REGIONS = {r.key: r for r in (US, AU)}
 
+PYPROJECT = Path(__file__).resolve().parents[2] / "pyproject.toml"
+_selected: str | None = None  # set by select() (the CLI's --region)
+
+
+def _lookup(key: str, origin: str) -> Region:
+    k = key.strip().lower()
+    if k not in REGIONS:
+        raise ValueError(f"{origin}={key!r}: expected one of {sorted(REGIONS)}")
+    return REGIONS[k]
+
+
+def default_key(pyproject: Path = PYPROJECT) -> str:
+    """The committed default region: `[tool.auciv] region` in pyproject.toml, else "us"."""
+    try:
+        with open(pyproject, "rb") as f:
+            return str(tomllib.load(f).get("tool", {}).get("auciv", {}).get("region") or "us")
+    except (OSError, tomllib.TOMLDecodeError):
+        return "us"
+
+
+def select(key: str | None) -> None:
+    """Pin the active region for this process (None clears the pin)."""
+    global _selected
+    _selected = None if key is None else _lookup(key, "--region").key
+
+
+def select_from_argv(argv: list[str]) -> None:
+    """Apply `--region X` / `--region=X` from a command line, if present (before argparse runs)."""
+    for k, a in enumerate(argv):
+        if a == "--region" and k + 1 < len(argv):
+            select(argv[k + 1])
+        elif a.startswith("--region="):
+            select(a.split("=", 1)[1])
+
 
 def active() -> Region:
-    key = os.environ.get("AUCIV_REGION", "us").strip().lower() or "us"
-    if key not in REGIONS:
-        raise ValueError(f"AUCIV_REGION={key!r}: expected one of {sorted(REGIONS)}")
-    return REGIONS[key]
+    if _selected is not None:
+        return REGIONS[_selected]
+    env = os.environ.get("AUCIV_REGION", "").strip()
+    if env:
+        return _lookup(env, "AUCIV_REGION")
+    return _lookup(default_key(), "pyproject [tool.auciv] region")

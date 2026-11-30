@@ -35,6 +35,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 
 REQUIRES = ["bls_qcew", "ipeds", "_world", "cities.json", "world.json"]
 PRODUCES = ["districts.json"]
+REGIONS = {"us"}  # US data only; the AU build writes placeholders (build/au_placeholders.py)
 
 MIN_LQ = 1.25
 MIN_JOBS = 1000

@@ -1,7 +1,7 @@
 """sources.json – the Almanac's bibliography, generated from the registry + manifests.
 
 Each source cites only the raw files its latest process() used (interim "files"),
-or every manifest entry if it did not say.
+or every manifest entry if it did not say. Only the sources the active region's builders read are listed.
 """
 
 from ..core.fetch import read_manifest
@@ -14,8 +14,13 @@ RUN_LAST = True
 
 
 def build() -> None:
+    from . import region_sources  # the registry is complete by the time builders run
+
+    wanted = set(region_sources())
     out = []
     for s in SOURCES:
+        if s.id not in wanted:
+            continue
         try:
             payload = load_interim_payload(s.id)
         except FileNotFoundError:

@@ -46,6 +46,13 @@ COVER_KEYS = [
     "pasture", "cropland", "wetland", "urban", "barren", "ice",
 ]
 PCT_KEYS = ["forest", "crop", "pasture", "grass", "shrub", "wetland", "developed"]
+# Australia (world.json "region": "au"; docs/DATA_CONTRACTS.md "Australian region (AU)")
+AU_COVER_KEYS = [
+    "none", "forest_closed", "forest_open", "woodland", "scrub", "grassland",
+    "salt_pan", "cropland", "wetland", "urban", "barren", "ice",
+]
+AU_PCT_KEYS = ["forest", "crop", "grass", "shrub", "wetland", "developed"]
+REGION_KEYS = {"us": (COVER_KEYS, PCT_KEYS), "au": (AU_COVER_KEYS, AU_PCT_KEYS)}
 YIELD_KEYS = ["food", "production", "gold", "science", "culture"]
 LENS_FORMATS = {"int", "usd", "pct", "float", "minutes", "years", "category"}
 LENS_SCALES = {"log", "linear"}
@@ -161,6 +168,11 @@ def check_world(r: Report, w) -> dict | None:
         r.fail(f"world.json grid: bad values {g}")
         return None
     n = g["cols"] * g["rows"]
+    region = w.get("region", "us")
+    if region not in REGION_KEYS:
+        r.fail(f"world.json region: {region!r} is not one of {sorted(REGION_KEYS)}")
+        region = "us"
+    cover_keys, pct_keys = REGION_KEYS[region]
     need_keys(r, "world.json", w, ["width", "height", "margin", "owner", "county", "elev", "water", "relief", "cover", "pct", "tables", "states", "counties", "rivers"])
     for k in ("width", "height", "margin"):
         if k in w and not is_num(w[k]):
@@ -193,7 +205,7 @@ def check_world(r: Report, w) -> dict | None:
     if "relief" in w:
         ok &= check_cells(r, "world.json relief", w["relief"], n, 0, 3)
     if "cover" in w:
-        ok &= check_cells(r, "world.json cover", w["cover"], n, 0, len(COVER_KEYS) - 1)
+        ok &= check_cells(r, "world.json cover", w["cover"], n, 0, len(cover_keys) - 1)
     owner_ok = isinstance(owner, list) and len(owner) == n and all(is_int(v) for v in owner)
 
     if owner_ok and isinstance(water, list) and len(water) == n:
@@ -213,16 +225,16 @@ def check_world(r: Report, w) -> dict | None:
 
     pct = w.get("pct")
     if "pct" in w:
-        if need_keys(r, "world.json pct", pct, PCT_KEYS):
-            for k in PCT_KEYS:
+        if need_keys(r, "world.json pct", pct, pct_keys):
+            for k in pct_keys:
                 ok &= check_cells(r, f"world.json pct.{k}", pct[k], n, 0, 100)
-            if owner_ok and all(isinstance(pct[k], list) and len(pct[k]) == n for k in PCT_KEYS):
-                over = [i for i in range(n) if sum(pct[k][i] or 0 for k in PCT_KEYS if is_num(pct[k][i])) > 100 + len(PCT_KEYS)]
-                outside = [i for i in range(n) if owner[i] < 0 and any(pct[k][i] for k in PCT_KEYS)]
+            if owner_ok and all(isinstance(pct[k], list) and len(pct[k]) == n for k in pct_keys):
+                over = [i for i in range(n) if sum(pct[k][i] or 0 for k in pct_keys if is_num(pct[k][i])) > 100 + len(pct_keys)]
+                outside = [i for i in range(n) if owner[i] < 0 and any(pct[k][i] for k in pct_keys)]
                 if over:
                     r.fail(f"world.json pct: {len(over)} cells sum above 100% (cells {_sample(over)})")
                 if outside:
-                    r.fail(f"world.json pct: {len(outside)} non-US cells have non-zero land-cover shares (must be 0)")
+                    r.fail(f"world.json pct: {len(outside)} cells off the home country have non-zero land-cover shares (must be 0)")
 
     tables = w.get("tables")
     if "tables" in w and need_keys(r, "world.json tables", tables, ["water", "relief", "cover"]):
@@ -230,8 +242,8 @@ def check_world(r: Report, w) -> dict | None:
             got = sorted(e.get("id") for e in tables[t] if isinstance(e, dict))
             if got != list(ids) or not all("name" in e for e in tables[t]):
                 r.fail(f"world.json tables.{t}: expected ids {list(ids)} with names, got {got}")
-        bad = [e for e in tables["cover"] if not isinstance(e, dict) or not is_int(e.get("id")) or not 0 <= e["id"] < len(COVER_KEYS)
-               or e.get("key") != COVER_KEYS[e["id"]] or "name" not in e or (e["id"] and not COLOR.match(str(e.get("color", ""))))]
+        bad = [e for e in tables["cover"] if not isinstance(e, dict) or not is_int(e.get("id")) or not 0 <= e["id"] < len(cover_keys)
+               or e.get("key") != cover_keys[e["id"]] or "name" not in e or (e["id"] and not COLOR.match(str(e.get("color", ""))))]
         if bad:
             r.fail(f"world.json tables.cover: {len(bad)} entries don't match the fixed cover ids/keys or lack name/color: {_sample(bad, 2)}")
 
@@ -245,7 +257,7 @@ def check_world(r: Report, w) -> dict | None:
         r.ok(f"world.json: {g['cols']}×{g['rows']} grid, {len(states)} states, {len(counties)} counties, {len(rivers)} rivers")
     return {
         "n": n, "grid": g, "owner": owner if owner_ok else None, "states": states, "counties": counties,
-        "width": w.get("width"), "height": w.get("height"), "rivers": rivers,
+        "width": w.get("width"), "height": w.get("height"), "rivers": rivers, "region": region, "pct_keys": pct_keys,
     }
 
 
@@ -302,6 +314,9 @@ def check_growth(r: Report, docs: dict) -> None:
 
 
 def check_cities(r: Report, cities, ctx: dict | None, yield_keys=YIELD_KEYS) -> None:
+    if cities == [] and ctx and ctx.get("region") == "au":
+        r.note("cities.json: empty (Australia, M0: cities arrive in M1)")
+        return
     if not isinstance(cities, list) or not cities:
         r.fail("cities.json: expected a non-empty list")
         return
@@ -417,10 +432,11 @@ def check_states(r: Report, states, ctx: dict | None, yield_keys=YIELD_KEYS) -> 
         if lab is not None and not (isinstance(lab, dict) and all(is_num(lab.get(k)) for k in ("x", "y", "angle", "size"))):
             r.fail(f"{what}: label must be {{x, y, angle, size}} numbers")
         land = s.get("land", "missing")
-        if land is not None and not (isinstance(land, dict) and set(land) == set(PCT_KEYS)
+        pct_keys = ctx["pct_keys"] if ctx else PCT_KEYS
+        if land is not None and not (isinstance(land, dict) and set(land) == set(pct_keys)
                                      and all(is_num(v) and 0 <= v <= 1 for v in land.values())
-                                     and sum(land.values()) <= 1 + 0.01 * len(PCT_KEYS)):
-            r.fail(f"{what}: land must be null or {{{', '.join(PCT_KEYS)}}} 0..1 fractions, got {land!r}"[:240])
+                                     and sum(land.values()) <= 1 + 0.01 * len(pct_keys)):
+            r.fail(f"{what}: land must be null or {{{', '.join(pct_keys)}}} 0..1 fractions, got {land!r}"[:240])
         _check_energy(r, what, s.get("energy", "missing"))
         if r.count("FAIL") - fails_before > 20:
             r.fail("states.json: too many errors, stopping")
@@ -891,6 +907,33 @@ def quality_counties(r: Report, ctx: dict, world_interim: dict | None, county_po
         r.ok("county coverage: every unsampled county's centre is on a US land cell")
 
 
+def quality_au_world(r: Report, ctx: dict, w: dict) -> None:
+    """Australia: every state owns hexes, no county leftovers, a land-cover summary and the relief mix."""
+    owner = ctx["owner"]
+    if not owner:
+        return
+    n_states = len(ctx["states"])
+    per_state = Counter(o for o in owner if o >= 0)
+    empty = [ctx["states"][s].get("abbr") for s in range(n_states) if not per_state[s]]
+    (r.fail if empty else r.ok)(f"AU states with hexes: {n_states - len(empty)} of {n_states}" + (f" (none: {empty})" if empty else ""))
+    if any(c != -1 for c in w.get("county") or []) or w.get("counties"):
+        r.fail("world.json: AU county must be -1 everywhere and counties [] until M2")
+    home = [i for i, o in enumerate(owner) if o >= 0]
+    cover = w.get("cover") or []
+    if len(cover) == ctx["n"] and home:
+        keys = REGION_KEYS["au"][0]
+        mix = Counter(cover[i] for i in home)
+        r.note("AU cover mix: " + ", ".join(f"{keys[k]} {v}" for k, v in sorted(mix.items())))
+        if mix[0] > 0.02 * len(home):
+            r.warn(f"AU cover: {mix[0]} of {len(home)} Australian hexes have no land-cover samples")
+        if mix[11]:
+            r.fail(f"AU cover: {mix[11]} hexes use the reserved ice id")
+    relief = w.get("relief") or []
+    if len(relief) == ctx["n"] and home:
+        mix = Counter(relief[i] for i in home)
+        r.note(f"AU relief mix: flat {mix[0]}, hills {mix[1]}, mountains {mix[2]}, peaks {mix[3]}")
+
+
 def quality_lens_nulls(r: Report, ctx: dict, lenses: dict) -> None:
     if not ctx["owner"]:
         return
@@ -1010,7 +1053,11 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     if isinstance(docs["lenses.json"], dict):
         ratio = quality_density(r, ctx, docs["lenses.json"], samples, county_pop)
         quality_lens_nulls(r, ctx, docs["lenses.json"])
-    quality_counties(r, ctx, world_interim, county_pop, gaz.get("data") if gaz else None, ratio)
+    if ctx["region"] == "au":
+        r.note("county coverage: Australia has no small areas yet (county = -1, counties = []; SA2/LGA in M2)")
+        quality_au_world(r, ctx, docs["world.json"])
+    else:
+        quality_counties(r, ctx, world_interim, county_pop, gaz.get("data") if gaz else None, ratio)
     if isinstance(docs["cities.json"], list):
         cities = [c for c in docs["cities.json"] if isinstance(c, dict)]
         quality_cities(r, ctx, cities)
