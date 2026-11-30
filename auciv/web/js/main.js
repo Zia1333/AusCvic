@@ -19,10 +19,13 @@ import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./rend
 import { installExtensions } from "./ext/index.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
+import { setLocale, L, dataAbsent } from "./app/locale.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
 async function loadJSON(name, optional = false) {
+  // A file the region's build never writes (app/locale.js absentData) is not requested at all: no 404 in the console.
+  if (optional && dataAbsent(name)) return null;
   try {
     const r = await fetch(`data/${name}.json`);
     if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
@@ -54,10 +57,13 @@ async function main() {
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
     loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
   ]);
-  const lensFile = lenses && Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
+  setLocale(world);
+  const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
   const w = prepareWorld(world, cities, { resources });
+  // Resources exist only when resources.json maps at least one site (AU has none until M3).
+  const hasResources = !!w.resources?.count;
   const state = {
-    cities, lens: null, band: null, hoverCell: -1, selectedCity: null, selectedState: null, showResources: !!w.resources,
+    cities, lens: null, band: null, hoverCell: -1, selectedCity: null, selectedState: null, showResources: hasResources,
     highlight: null, // {cells?, cities?, states?, resources?, dimOthers?, color?} (render/overlays.js)
     resourceFilter: null, // {types?: Set<typeId>, minValue?: number}
   };
@@ -96,8 +102,11 @@ async function main() {
     requestDraw();
     url.schedule();
   });
-  const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states });
-  const help = initHelp();
+  const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states, cities, hasResources });
+  const help = initHelp({
+    cities: cities.length > 0, lenses: lensFile.lenses.length > 0, resources: hasResources,
+    stateNoun: L().stateNoun, statesNoun: L().statesNoun,
+  });
 
   // --- static layer cache ----------------------------------------------------------------------------------------
   // Tiles, glyphs, rivers, borders, labels and resources are rendered into an offscreen canvas covering the view
@@ -533,16 +542,17 @@ async function main() {
   const stateName = (idx) => states?.[idx]?.name || w.raw.states[idx]?.name || "State";
 
   function describeCanvas() {
-    const parts = ["Hex map of the contiguous United States", state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
+    const parts = [`Hex map of ${L().mapName}`, state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
     if (state.selectedCity) parts.push(`${state.selectedCity.name} selected`);
     else if (state.selectedState != null) parts.push(`${stateName(state.selectedState)} selected`);
     canvas.setAttribute("aria-label", parts.join(", "));
   }
 
   const panelCtx = () => ({
-    w, nation, states, cities,
+    w, nation, states, cities, sources: sources || [],
     onClose: () => clearSelection(),
-    onPedia: () => pedia.open("Yields"),
+    // AU state panels hold land cover and borders but no yields yet: their Almanac page is States.
+    onPedia: () => pedia.open(L().region === "au" && state.selectedState != null ? "States" : "Yields"),
     onState: (idx) => selectState(idx, { fly: true }),
     onCity: (city) => selectCity(city, { fly: true }),
   });
@@ -594,12 +604,19 @@ async function main() {
   installSheetSwipe(() => clearSelection());
 
   // --- URL state -------------------------------------------------------------------------------------------------
-  // #state= accepts a FIPS code ("48", "6"), a postal code ("TX", "tx") or a name ("Texas"). Links keep the form
-  // they were opened with; the app itself writes FIPS.
+  // #state= accepts the state's code from world.json `fips` (US FIPS "48", or "6" for "06"; AU ABS STE code "1"…"8"),
+  // a postal code ("TX", "nsw") or a name ("Texas", "New_South_Wales"). Links keep the form they were opened with;
+  // the app itself writes `fips`. A code is tried as written, then zero-padded (US FIPS are two digits), then unpadded.
   function stateFromHash(ref) {
     const t = String(ref ?? "").trim();
     if (!t) return -1;
-    if (/^\d{1,2}$/.test(t)) return stateIndex(w, t.padStart(2, "0"));
+    if (/^\d{1,2}$/.test(t)) {
+      for (const code of [t, t.padStart(2, "0"), String(Number(t))]) {
+        const k = stateIndex(w, code);
+        if (k >= 0) return k;
+      }
+      return -1;
+    }
     const k = stateIndex(w, t.toUpperCase());
     if (k >= 0) return k;
     const name = t.toLowerCase().replace(/[_+]/g, " ");
@@ -660,7 +677,12 @@ async function main() {
     if (b) b.innerHTML = html;
     return b;
   };
-  setBtn("btn-share", `${icon("share", "🔗", { size: 15 })}<span class="lbl">Share</span>`);
+  const brandEl = document.querySelector("#topbar .brand");
+  if (brandEl) {
+    brandEl.title = L().brand;
+    brandEl.querySelector(".brand-text").textContent = L().brand;
+  }
+  setBtn("btn-share",`${icon("share", "🔗", { size: 15 })}<span class="lbl">Share</span>`);
   setBtn("btn-help", icon("help", "?", { size: 15 }));
   setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">Almanac</span>`);
   const searchIc = document.querySelector(".search-ic");
@@ -669,7 +691,12 @@ async function main() {
 
   const search = initSearch({
     cities,
-    states: w.raw.states.map((s, i) => ({ name: states?.[i]?.name || s.name, abbr: s.abbr, population: states?.[i]?.population })),
+    states: w.raw.states.map((s, i) => {
+      const name = states?.[i]?.name || s.name;
+      return { name, abbr: s.abbr, population: states?.[i]?.population, kind: L().stateKind(name) };
+    }),
+    // Without cities (AU until M1) the box searches states and territories only, and says so.
+    placeholder: L().searchPlaceholder(cities.length > 0),
     onPick(r) {
       if (r.kind === "city") selectCity(r.city, { fly: true });
       else selectState(r.index, { fly: true });
@@ -777,8 +804,17 @@ async function main() {
     lens: state.lens,
     formatValue: (lens, t) => formatLensValue(lens, lensValueAt(lens, t)),
     selection: state.selectedCity ? { kind: "city", name: state.selectedCity.name }
-      : state.selectedState != null ? { kind: "state", name: stateName(state.selectedState) } : null,
+      : state.selectedState != null ? { kind: "state", name: stateName(state.selectedState), label: L().stateKind(stateName(state.selectedState)) } : null,
+    brand: L().brand,
+    credit: shareCredit,
   });
+  // "Data: ABS, Geoscience Australia, NOAA, Natural Earth": the publishers in sources.json, shortened.
+  const PUBLISHER_SHORT = { "Australian Bureau of Statistics": "ABS", "U.S. Census Bureau": "Census" };
+  const shareCredit = (() => {
+    const names = [...new Set((sources || []).map((s) => String(s.publisher || "").replace(/\s*\(.*\)\s*$/, "").trim()).filter(Boolean))]
+      .map((p) => PUBLISHER_SHORT[p] || p.replace(/^NOAA .*/, "NOAA"));
+    return names.length ? `Data: ${names.join(", ")}` : "";
+  })();
   const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const share = initShare({
     button: document.getElementById("btn-share"),
@@ -786,7 +822,7 @@ async function main() {
     beforeCopy: () => url.flush(),
     fileName: () => {
       const sel = shareInfo().selection;
-      return `united-states-${state.lens?.id || "terrain"}${sel ? "-" + slug(sel.name) : ""}.png`;
+      return `${L().slug}-${state.lens?.id || "terrain"}${sel ? "-" + slug(sel.name) : ""}.png`;
     },
     onToast: toast,
   });
@@ -818,7 +854,7 @@ async function main() {
   // --- resources toggle + minimap toggle -------------------------------------------------------------------------
   const resBtn = document.getElementById("btn-res");
   if (resBtn) {
-    resBtn.hidden = !w.resources;
+    resBtn.hidden = !hasResources;
     resBtn.innerHTML = `${icon("resources", "⛏️", { size: 15 })}<span>Resources</span>`;
     const sync = () => {
       resBtn.classList.toggle("active", state.showResources);
@@ -1122,7 +1158,7 @@ async function main() {
       const all = [null, ...lensFile.lenses];
       const step = e.shiftKey ? -1 : 1;
       setLens(all[(all.indexOf(state.lens) + step + all.length) % all.length]);
-    } else if (k === "r" && w.resources) resBtn?.click();
+    } else if (k === "r" && hasResources) resBtn?.click();
   });
   window.addEventListener("keyup", (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1202,7 +1238,7 @@ async function main() {
     highlightBounds: (h = state.highlight) => highlightBounds(w, h),
     setResourceFilter(f) { state.resourceFilter = f || null; requestDraw(); },
     setShowResources(on) {
-      if (!!on !== state.showResources && w.resources) resBtn?.click();
+      if (!!on !== state.showResources && hasResources) resBtn?.click();
     },
     // selection, lenses, camera
     selectCity(city, { fly = true } = {}) {

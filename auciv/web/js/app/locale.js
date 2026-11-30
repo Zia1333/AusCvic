@@ -1,0 +1,99 @@
+// Region wording for the DOM UI: the country's name, what its states are called, the land-cover shares' labels and
+// which optional data files the region's build never writes. One profile per map region (world.json `region`,
+// read with terrain.js worldRegion: "us" = usaciv's lower 48, "au" = Australia). Call setLocale(world) once at load;
+// everything else reads L().
+//
+// Text here is wording only. Every number and vintage still comes from the data files (nation.json, states.json,
+// sources.json, world.json tables), never from this module.
+import { worldRegion, REGION } from "../terrain.js";
+
+const PROFILES = {
+  [REGION.US]: {
+    region: REGION.US,
+    country: "United States", // "Share of the United States", panel and report rows
+    short: "U.S.", // comparisons: "U.S. 4.1%", "× the U.S. share"
+    cmp: "US", // the compact tag on panel stat rows: "▲ US $80K"
+    growthSource: "Census population estimates",
+    brand: "United States", // top bar
+    slug: "united-states", // share-image file names
+    mapName: "the contiguous United States",
+    statesLabel: "States", // search sub-label, ranking headers
+    stateNoun: "state", // "Click land: open that state"
+    statesNoun: "states", // "Ranks are among the 49 mapped states"
+    stateCode: "FIPS", // the label in front of a state's fips in its panel
+    stateKind: () => "State",
+    searchPlaceholder: (hasCities) => (hasCities ? "Search cities & states" : "Search states"),
+    // Optional data files (docs/DATA_CONTRACTS.md, "Optional map-layer files") the region's build does not write.
+    absentData: [],
+  },
+  [REGION.AU]: {
+    region: REGION.AU,
+    country: "Australia",
+    short: "Australia",
+    cmp: "AU",
+    growthSource: "population estimates",
+    brand: "Australia",
+    slug: "australia",
+    mapName: "mainland Australia and Tasmania",
+    statesLabel: "States & territories",
+    stateNoun: "state or territory",
+    statesNoun: "states and territories",
+    stateCode: "ABS STE", // world.json `fips` holds the ASGS 2021 STE code in AU
+    // The ABS names say which are territories (Northern Territory, Australian Capital Territory).
+    stateKind: (name) => (/\bTerritory$/.test(String(name || "")) ? "Territory" : "State"),
+    searchPlaceholder: (hasCities) => (hasCities ? "Search cities & states" : "Search states & territories"),
+    // DATA_CONTRACTS.md "Other files in AU (M0)": counties.json and every optional map-layer file are not written in
+    // AU, so the app does not request them (no 404s). Drop a name here when the AU pipeline starts writing it.
+    absentData: ["counties", "citizens", "districts", "infrastructure", "trade", "military", "wonders", "disasters"],
+  },
+};
+
+let current = PROFILES[REGION.US];
+
+/** Pick the profile for a world.json (call once, before any panel renders). */
+export function setLocale(world) {
+  current = PROFILES[worldRegion(world)] || PROFILES[REGION.US];
+  return current;
+}
+
+/** The active profile. */
+export const L = () => current;
+
+/** True when the region's build never writes data/<name>.json (so it must not be fetched). */
+export const dataAbsent = (name) => current.absentData.includes(String(name));
+
+// --- land-cover shares (world.json `pct`, states.json `land`) ------------------------------------------------------
+// The shares' keys differ by region (AU has no `pasture`), so readers take the keys from the data and only the
+// wording and chart colours from here. A key the data has but this table lacks still shows, under its own name.
+const PCT_ORDER = ["forest", "crop", "pasture", "grass", "shrub", "wetland", "developed"];
+const PCT_LABEL = {
+  [REGION.US]: { forest: "Forest", crop: "Cropland", pasture: "Pasture & hay", grass: "Grassland", shrub: "Scrub & desert", wetland: "Wetland", developed: "Built-up" },
+  // AU: DEA Land Cover groups (world.json tables.cover rules): forest = closed + open forest + woodland (27–29);
+  // crop = cultivated (1–18, which includes sown pasture and plantations); grass = tussock and hummock grassland;
+  // shrub = sparse woody and sparsely vegetated ground (mallee, mulga, saltbush); developed = artificial surface.
+  [REGION.AU]: { forest: "Forest & woodland", crop: "Cropland", grass: "Grassland & spinifex", shrub: "Scrub & mallee", wetland: "Wetland & mangrove", developed: "Built-up" },
+};
+const PCT_COLOR = {
+  [REGION.US]: { forest: "#3f7a3a", crop: "#d2c457", pasture: "#93b852", grass: "#b9b06a", shrub: "#c9a874", wetland: "#4f9a86", developed: "#9a8f9e" },
+  // Chart colours, kept apart from each other (the map's own cover colours for crop and grass are near-identical).
+  [REGION.AU]: { forest: "#4a7a3c", crop: "#e0c95a", grass: "#c08a48", shrub: "#93704f", wetland: "#4f8f7a", developed: "#9a8f9e" },
+};
+// The land-cover class (world.json tables.cover key) whose map colour and icon stand for each share.
+const PCT_COVER = {
+  [REGION.US]: { forest: "forest_mixed", crop: "cropland", pasture: "pasture", grass: "grassland", shrub: "scrub", wetland: "wetland", developed: "urban" },
+  [REGION.AU]: { forest: "forest_open", crop: "cropland", grass: "grassland", shrub: "scrub", wetland: "wetland", developed: "urban" },
+};
+
+/** The share keys present in a world.json `pct` (or a states.json `land`) object, in a stable order. */
+export function landKeys(pct) {
+  if (!pct || typeof pct !== "object") return [];
+  const have = Object.keys(pct);
+  return [...PCT_ORDER.filter((k) => have.includes(k)), ...have.filter((k) => !PCT_ORDER.includes(k)).sort()];
+}
+export const landLabel = (k) => PCT_LABEL[current.region]?.[k] || PCT_LABEL[REGION.US][k] || k;
+export const landColor = (k) => PCT_COLOR[current.region]?.[k] || "#8a8170";
+export const landCover = (k) => PCT_COVER[current.region]?.[k] || null;
+
+/** The source id the land-cover shares come from (sources.json), and the bare-ground wording for "other". */
+export const landSource = () => (current.region === REGION.AU ? "dea_land_cover" : "nlcd");
+export const landOtherLabel = () => (current.region === REGION.AU ? "Other (bare ground, rock, sand and dry lake beds)" : "Other (barren rock, sand, ice)");

@@ -27,13 +27,25 @@ export const INDUSTRY = {
 };
 export const industryIcon = (k) => `i-${k === "government" ? "public_admin" : k}`;
 
-// Land-use groups shown as a hex's "tile yield" (world.json pct keys → group). Cover ids give the map colour.
+// Land-use groups shown as a hex's "tile yield" (world.json pct keys → group; a key the build lacks, such as AU's
+// absent `pasture`, simply adds nothing). `cover` lists land-cover keys (world.json tables.cover[].key) whose map
+// colour the group borrows, first match in the build's table wins (US forest_mixed, AU forest_open, ...).
 export const LAND = [
-  { key: "built", label: "Built-up", icon: "l-developed", cover: 9, keys: ["developed"] },
-  { key: "farm", label: "Farmland", icon: "l-farmland", cover: 7, keys: ["crop", "pasture"] },
-  { key: "forest", label: "Forest", icon: "l-forest", cover: 3, keys: ["forest"] },
-  { key: "open", label: "Open land", icon: null, cover: 4, keys: ["grass", "shrub", "wetland"] },
+  { key: "built", label: "Built-up", icon: "l-developed", cover: ["urban"], keys: ["developed"] },
+  { key: "farm", label: "Farmland", icon: "l-farmland", cover: ["cropland"], keys: ["crop", "pasture"] },
+  { key: "forest", label: "Forest", icon: "l-forest", cover: ["forest_mixed", "forest_open"], keys: ["forest"] },
+  { key: "open", label: "Open land", icon: null, cover: ["scrub"], keys: ["grass", "shrub", "wetland"] },
 ];
+
+/** The map colour ([r, g, b] or null) of a LAND group in this build: from world.json tables.cover by key. */
+export function landGroupRGB(w, g) {
+  const table = w?.tables?.cover || [];
+  for (const key of g.cover) {
+    const t = table.find((x) => x.key === key);
+    if (t && w.coverRGB?.[t.id]) return w.coverRGB[t.id];
+  }
+  return null;
+}
 
 const sum = (o) => Object.values(o || {}).reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0);
 const HEX_AREA = (R) => (3 * Math.sqrt(3) / 2) * R * R; // km² of one hex

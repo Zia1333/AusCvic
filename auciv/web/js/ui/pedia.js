@@ -3,8 +3,17 @@ import { resolveTables } from "../terrain.js";
 import { esc } from "../format.js";
 import { parseHex, luminance } from "../color.js";
 import { icon, glyph } from "./icon.js";
+import { L } from "../app/locale.js";
 
-const COVER_ICON = { forest_deciduous: "l-forest", forest_evergreen: "l-forest", forest_mixed: "l-forest", cropland: "l-farmland", pasture: "l-farmland", urban: "l-developed" };
+// Land-cover key (world.json tables.cover[].key, US or AU) → a small icon beside its row.
+const COVER_ICON = {
+  forest_deciduous: "l-forest", forest_evergreen: "l-forest", forest_mixed: "l-forest", pasture: "l-farmland",
+  forest_closed: "l-forest", forest_open: "l-forest", woodland: "l-forest",
+  cropland: "l-farmland", urban: "l-developed",
+};
+// "-18" → "18°S", "132" → "132°E" (world.json projection parameters).
+const lat = (v) => `${Math.abs(v)}°${v < 0 ? "S" : "N"}`;
+const lon = (v) => `${Math.abs(v)}°${v < 0 ? "W" : "E"}`;
 // Glyph colour that reads on a resource medallion (dark on light faces such as nuclear yellow or silver).
 const inkOn = (hex) => {
   try { return /^#[0-9a-f]{6}$/i.test(hex || "") && luminance(parseHex(hex)) > 0.4 ? "#1c1710" : "#f8f0d8"; } catch { return "#f8f0d8"; }
@@ -17,11 +26,119 @@ export function initPedia(data) {
   const nav = document.getElementById("pedia-nav");
   const body = document.getElementById("pedia-body");
   const srcName = (id) => data.sources?.find((s) => s.id === id)?.title || id || "";
-  let restoreFocus = null;
-
   const h2 = (ic, fb, text) => `<h2>${icon(ic, fb, { size: 24 })}<span>${esc(text)}</span></h2>`;
 
-  const pages = {
+  // Same page names in every region (links such as pedia.open("Yields") and the advisors' "Sources" rely on them).
+  const pages = L().region === "au" ? auPages(data, { h2, srcName }) : usPages(data, { h2, srcName });
+  pages.Sources = () => sourcesPage(data, h2);
+  return mountPedia(pages, { modal, card, nav, body });
+}
+
+// --- Australia ------------------------------------------------------------------------------------------------------
+// Every fact here comes from the data files: world.json (grid, projection, states, tables with their rules and notes),
+// sources.json (titles, vintages, descriptions), nation.json / lenses.json / resources.json (pending notes), and
+// docs/DATA_CONTRACTS.md ("Australian region (AU)") for the fixed rules they implement.
+function auPages(data, { h2, srcName }) {
+  const { world, nation } = data;
+  const g = world.grid, p = world.projection || {};
+  const src = (id) => data.sources?.find((s) => s.id === id) || null;
+  const ste = src("abs_ste_2021"), dea = src("dea_land_cover"), etopo = src("etopo_au"), ne = src("natural_earth_au");
+  const cite = (s) => (s ? `<i>${esc(s.title)}</i>${s.vintage ? ` <span class="muted">(${esc(s.vintage)})</span>` : ""}` : "");
+  const t = data.w?.tables || resolveTables(world.tables, "au");
+  const notes = world.tables?.notes || {};
+  const nStates = world.states.length;
+  const hasCities = (data.cities || []).length > 0;
+  const hasLenses = (data.lenses?.lenses || []).length > 0;
+  const hasStats = Number.isFinite(nation.nation?.population);
+  const pending = nation.vintage ? esc(nation.vintage) : "a later data build";
+  const row = (x) => `<tr><td class="nm">${x.color ? `<span class="swatch" style="background:${esc(x.color)}"></span>` : ""}${
+    COVER_ICON[x.key] ? icon(COVER_ICON[x.key], "", { size: 15 }) + " " : ""}<b>${esc(x.name)}</b></td><td>${esc(x.rule || "")}</td></tr>`;
+
+  return {
+    "About this map": () => `
+      ${h2("pedia", "📖", "About this map")}
+      <p>This is the real Australia, drawn like a strategy game. Nothing is invented: every tile and number comes from
+      public data, listed under <i>Sources</i>.</p>
+      <h4>How it's built</h4>
+      <p>Mainland Australia and Tasmania are projected with ${esc(p.name || "an Albers equal-area projection")}${p.crs ? ` (${esc(p.crs)}
+      parameters: standard parallels ${lat(p.lat1)} and ${lat(p.lat2)}, central meridian ${lon(p.lon0)})` : ""}, so every hex covers the
+      same area, and cut into ${g.cols}×${g.rows} hexes, each ${g.radius * 2} km corner to corner. Each hex belongs to the state or
+      territory under most of its 7 sample points. Terrain comes from the elevation samples inside each hex, land cover from
+      the satellite land-cover map.</p>
+      <p>The ${nStates} states and territories are mapped. Offshore islands and the external territories (Christmas Island,
+      the Cocos (Keeling) Islands, Norfolk Island, Lord Howe and Macquarie Islands) are not mapped yet.</p>
+      <h4>What's here so far</h4>
+      <p>This build has the map itself: terrain, land cover, rivers, lakes and the state and territory borders, from
+      ${cite(ste)} and ${cite(dea)}, among others. ${hasStats ? "" : `Population, yields and the other statistics are not in it yet: they come with ${pending}.`}
+      ${hasCities ? "" : "Cities (Greater Capital City areas and Significant Urban Areas) arrive in milestone M1, lenses in M2 and resources in M3."}</p>
+      <h4>Controls</h4>
+      <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click ${hasCities ? "a city or " : ""}a state or
+      territory to open it · / or ⌘K to search${hasLenses ? " · L to cycle lenses" : ""}${data.hasResources ? " · R to show or hide resources" : ""}
+      · ? for all shortcuts · Esc to close.</p>
+      <p>The address bar always holds a link to what you're looking at (selection and view); use <i>Share</i> to copy it
+      or to download a picture.</p>
+      <h4>Credits</h4>
+      <p>auciv is an Australian fork of <a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a> by
+      Andrej Karpathy, used under the MIT licence; its code, art direction and controls are carried over. The data and its
+      licences are listed under <i>Sources</i>.</p>`,
+    Yields: () => `
+      ${h2("y-production", "⚙️", "Yields")}
+      <p>Civilization's yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}</p>
+      <table>${nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
+      <p class="muted">Each yield's definition, its Australian source and its caveats are added here when the figures arrive.</p>`,
+    States: () => `
+      ${h2("terrain", "🗺️", "States & territories")}
+      <p>The map has Australia's ${nStates} states and territories, from ${cite(ste)}. Click any land hex${hasCities ? " without a city" : ""}
+      to open one. Each has its ABS state code (STE), which links use: <code>#state=1</code> and <code>#state=NSW</code> open the same panel.</p>
+      <table>${world.states.map((s) => `<tr><td class="num">${esc(s.fips)}</td><td><b>${esc(s.name)}</b></td><td class="muted">${esc(s.abbr)}</td></tr>`).join("")}</table>
+      <h4>Borders</h4>
+      <p>A hex belongs to the state or territory under most of its 7 sample points (centre + 6). The Australian Capital
+      Territory is too small to win a hex that way, so it takes the land hex holding most of its sample points.
+      <b>Jervis Bay Territory</b> (part of the ABS "Other Territories") is counted with New South Wales; the rest of Other
+      Territories, the external territories, is not mapped. Salt lakes count as land of the state that contains them.</p>
+      <h4>Numbers</h4>
+      <p>${hasStats
+        ? `A state's numbers are its own totals and medians (${esc(nation.vintage)}), not the sum of its cities. <b>Ranks</b> ("#3 of ${nStates}") compare the ${nStates} states and territories; 1 is the largest.`
+        : `State statistics are not in this build yet: they come with ${pending}. Ranks will then compare the ${nStates} states and territories ("#3 of ${nStates}"; 1 is the largest).`}
+      Each panel already shows the state's <b>land cover</b>: the mean of its hexes' shares from ${cite(dea)}.</p>`,
+    Terrain: () => `
+      ${h2("terrain", "🗺️", "Terrain")}
+      <p>Each hex averages the elevation samples inside it, from ${cite(etopo)}. Relief comes from the mean elevation and
+      roughness (standard deviation) of those samples; shading comes from elevation differences with neighbouring hexes,
+      lit from the north-west.</p>
+      ${notes.relief ? `<p class="muted">${esc(notes.relief)}</p>` : ""}
+      <h4>Relief</h4>
+      <p>The thresholds are lower than usaciv's, tuned to Australia's flatter land: with the US ones the continent would have
+      only a few dozen mountain hexes.</p>
+      <table>${t.relief.map(row).join("")}</table>
+      <h4>${icon("l-forest", "🌲", { size: 16 })} Land cover</h4>
+      <p>The base colour of each hex is its dominant land-cover group from ${cite(dea)}: the largest group among the land
+      samples inside it. Small symbols show the mix: trees scale with the forest share.</p>
+      ${notes.cover ? `<p class="muted">${esc(notes.cover)}</p>` : ""}
+      <table>${t.cover.filter((x) => x.id > 0 && x.key !== "ice").map(row).join("")}</table>
+      <p class="muted">Salt lakes are always land, never blue water, so Kati Thanda–Lake Eyre reads as a salt pan; a hex at a
+      lake's edge that is mostly vegetated keeps its ordinary cover. Only permanent lakes and reservoirs are drawn as water.</p>
+      <h4>${icon("r-hydro", "💧", { size: 16 })} Water</h4>
+      <table>${t.water.filter((x) => x.id > 0).map(row).join("")}</table>
+      ${notes.water ? `<p class="muted">${esc(notes.water)}</p>` : ""}
+      <h4>Beyond the borders</h4>
+      <p class="muted">Neighbouring land (Papua New Guinea, Indonesia and Timor-Leste, and the Solomon Islands where they reach
+      the map's edge; from ${ne ? esc(ne.title) : "Natural Earth"}) is drawn under a light fog: it is shown for context and not
+      mapped in detail.</p>`,
+    Lenses: () => hasLenses ? usPages(data, { h2, srcName }).Lenses() : `
+      ${h2("layers", "▤", "Lenses")}
+      <p>Lenses recolour the map by one measure for small areas (ABS SA2s). ${esc(data.lenses?.vintage || "None in this build yet")}.</p>
+      <p class="muted">They come in a later milestone, each with its source, scale and caveats listed here.</p>`,
+    Resources: () => data.hasResources ? usPages(data, { h2, srcName }).Resources() : `
+      ${h2("resources", "⛏️", "Resources")}
+      <p>${esc(data.resources?.summary?.note || "No resources in this build yet.")}</p>
+      <p class="muted">Mines, power stations and gas fields come in a later milestone, each type with its published threshold.</p>`,
+  };
+}
+
+// --- United States (usaciv) -----------------------------------------------------------------------------------------
+function usPages(data, { h2, srcName }) {
+  return {
     "About this map": () => `
       ${h2("pedia", "📖", "About this map")}
       <p>This is the real United States, drawn like a strategy game. Nothing is invented: every tile, city and
@@ -116,16 +233,23 @@ export function initPedia(data) {
           <td>${esc(t.description || "")}<br><span class="muted">Source: ${esc(srcName(t.source))}</span></td>
           <td class="num">${count.get(t.id) || 0}</td></tr>`).join("")}</table>`).join("")}`;
     },
-    Sources: () => `
+  };
+}
+
+// --- shared -----------------------------------------------------------------------------------------------------------
+function sourcesPage(data, h2) {
+  return `
       ${h2("pedia", "📖", "Sources")}
       ${data.sources.map((s) => `
         <h4>${esc(s.title)}</h4>
         <p>${esc(s.description)}<br>
         <span class="muted">${esc(s.publisher)} · ${esc(s.license)}${s.vintage ? " · " + esc(s.vintage) : ""} ·
         <a href="${esc(s.homepage)}" target="_blank" rel="noopener">homepage</a></span></p>
-        <table>${(s.files || []).map((f) => `<tr><td><code>${esc(f.url)}</code></td><td class="muted" style="white-space:nowrap">${esc((f.retrieved || "").slice(0, 10))}<br>${((f.bytes || 0) / 1e6).toFixed(1)} MB</td></tr>`).join("")}</table>`).join("")}`,
-  };
+        <table>${(s.files || []).map((f) => `<tr><td><code>${esc(f.url)}</code></td><td class="muted" style="white-space:nowrap">${esc((f.retrieved || "").slice(0, 10))}<br>${((f.bytes || 0) / 1e6).toFixed(1)} MB</td></tr>`).join("")}</table>`).join("")}`;
+}
 
+function mountPedia(pages, { modal, card, nav, body }) {
+  let restoreFocus = null;
   const show = (name) => {
     if (!pages[name]) name = "About this map";
     body.innerHTML = pages[name]();
