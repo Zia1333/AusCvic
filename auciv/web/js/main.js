@@ -417,7 +417,8 @@ async function main() {
   function updateMinScale(fs = fitScale()) {
     const base = fs * (isPortraitPhone() ? 0.9 : 0.6);
     const d = dockState();
-    const docked = d.open ? fitIn(visibleArea(false, d), 0.08) * 0.9 : Infinity;
+    // Phones: the dock is a bottom sheet, and fitting the country above it would zoom out past the home view.
+    const docked = d.open && !isMobile() ? fitIn(visibleArea(false, d), 0.08) * 0.9 : Infinity;
     cam.minScale = Math.min(base, docked);
   }
   // Centre and scale of the home view.
@@ -490,7 +491,7 @@ async function main() {
       if (now.open) {
         const h = homeView();
         const fit = fitIn(a, 0.08);
-        const s = cam.clampScale(Math.min(h.s, fit));
+        const s = cam.clampScale(isMobile() ? h.s : Math.min(h.s, fit)); // phones: never below the home fit
         const cx = (landBox.x0 + landBox.x1) / 2, cy = (landBox.y0 + landBox.y1) / 2;
         cam.flyTo(cx - (acx - cam.w / 2) / s, cy - (acy - cam.h / 2) / s, s, 450);
         userMoved = true;
