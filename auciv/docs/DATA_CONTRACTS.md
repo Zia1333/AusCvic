@@ -1,7 +1,16 @@
 # Data contracts (v2)
 
+## AU changelog
+
+* 2026-11-30 world.json: + optional `projection` {name, crs, sphere_km, lat1, lat2, lat0, lon0, min_x, max_y, margin}
+  (the map's Albers parameters and origin, so the browser can turn map km back into lon/lat). `_world.projection` gains
+  `lat1, lat2, lat0, lon0` (defaults = US). The map region is chosen by env `AUCIV_REGION` (`us` default; `au` = EPSG:3577
+  parameters, grid 120×121 at 25 km). Old readers are unaffected.
+
 The pipeline (Python) and the browser (web/js) agree on these files in `web/data/`. Change a contract here first, then on
-both sides. All coordinates are **map km**: Albers equal-area, origin top-left, y **down** (see `pipeline/core/geo.py`).
+both sides. All coordinates are **map km**: Albers equal-area on a sphere (R 6371.0088 km), origin top-left, y **down**
+(see `pipeline/core/geo.py`). The Albers parameters come from the map region (`pipeline/core/region.py`): US lower-48
+(29.5/45.5/37.5/−96) or Australian Albers (EPSG:3577 parameters −18/−36/0/132), and are written to world.json `projection`.
 Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + col` (pointy-top, odd-r layout, see
 `pipeline/core/hexgrid.py` ⇄ `web/js/hex.js`). `null` always means "no data". Never write `0` as a stand-in for "unknown".
 
@@ -12,7 +21,8 @@ Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + co
   `data/raw/<id>/` that this processing actually used; the Almanac cites only those).
 * **Builders** (`pipeline/build/*.py`) are discovered automatically: a module with `REQUIRES`, `PRODUCES` and `build()`.
   They run in dependency order. Interims made by builders start with `_`. Helpers without `build()` (e.g. `yields.py`) are fine.
-* The **`_world` interim** (made by `world`) holds: `grid`, `projection` (`MapProjection` kwargs), `owner`, `county`,
+* The **`_world` interim** (made by `world`) holds: `grid`, `projection` (`MapProjection` kwargs: `min_x, max_y, margin`
+  plus the Albers `lat1, lat2, lat0, lon0`, which default to the US values when absent), `owner`, `county`,
   `county_samples` (7 county indices per US cell, `[]` for other cells; sample 0 = centre), `states` (fips list, same order as
   world.json states), `counties` (geoid list), `water`, `cover`, `pct` (same as world.json). Builders that need to know whether a
   cell is land must use `owner[cell] >= 0`.
@@ -44,6 +54,13 @@ Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + co
   "version": 2,
   "grid": {"radius": 25, "cols": 117, "rows": 90},
   "width": 5002.0, "height": 3301.7, "margin": 200,
+  "projection": {    // optional: older files lack it, and readers then fall back to the US constants shown here
+    "name": "Albers equal-area (USGS lower-48 parameters)",
+    "crs": "EPSG:5070",                                    // the raster CRS whose parameters the map uses (AU: "EPSG:3577")
+    "sphere_km": 6371.0088,                                // map km are spherical Albers with this radius
+    "lat1": 29.5, "lat2": 45.5, "lat0": 37.5, "lon0": -96, // AU: -18, -36, 0, 132
+    "min_x": -2350.1, "max_y": 1559.2, "margin": 200       // map x = albers_x - min_x + margin; map y = max_y - albers_y + margin
+  },                                                       // inverse: south of the equator n < 0, use atan2(sign(n)·x, sign(n)·(rho0 - y))
   "owner":  [int],   // -1 water, -2 foreign land (Canada, Mexico, the Caribbean), >=0 index into states
   "county": [int],   // index into counties, -1 if none
   "elev":   [int],   // metres. Land: mean of land samples only. Water: mean of the hex's ETOPO samples below sea
