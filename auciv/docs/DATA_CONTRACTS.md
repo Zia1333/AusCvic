@@ -2,6 +2,9 @@
 
 ## AU changelog
 
+* 2026-11-30 world.json (AU): fixed `tables.cover[].color` per AU key (renderer palette); salt-lake hexes are
+  always land (never `water` 3); "Cover ids (fixed)" lists both regions; AU `pct` keys unchanged (only `forest` and
+  `wetland` match cover keys).
 * 2026-11-30 **AU region (M0 world)**, see "Australian region (AU)" below. Region selection: `--region au|us` on the
   CLI, else env `AUCIV_REGION`, else the committed default `[tool.auciv] region` in `pyproject.toml` (now **`au`**).
   world.json: + optional `region` (`"us"`|`"au"`, absent = `"us"`); AU cover table (ids 1–11, keys `forest_closed`,
@@ -94,8 +97,13 @@ Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + co
 }
 ```
 
-Cover ids (fixed): 0 none · 1 forest_deciduous · 2 forest_evergreen · 3 forest_mixed · 4 scrub (scrub & desert) ·
-5 grassland · 6 pasture · 7 cropland · 8 wetland · 9 urban · 10 barren · 11 ice.
+Cover ids (fixed) per region; the art keys off `tables.cover[].key`, so readers should too:
+* region `us`: 0 none · 1 forest_deciduous · 2 forest_evergreen · 3 forest_mixed · 4 scrub (scrub & desert) ·
+  5 grassland · 6 pasture · 7 cropland · 8 wetland · 9 urban · 10 barren · 11 ice.
+* region `au`: 0 none · 1 forest_closed · 2 forest_open · 3 woodland · 4 scrub · 5 grassland · 6 salt_pan ·
+  7 cropland · 8 wetland · 9 urban · 10 barren · 11 ice (reserved, unused). Details in "Australian region (AU)".
+
+The rest of this paragraph describes the US (NLCD) rules.
 Dominant cover per cell = the largest group among its land samples. A cell is **urban** if NLCD 22+23+24 (developed
 low/med/high) ≥ 30% of land samples. NLCD 21 (developed open space) counts toward grassland.
 The cover ids above are the **US** table; the Australian table follows.
@@ -125,20 +133,22 @@ and `pipeline check` validates each file against the region named there.
   arrive in M2.
 * `tables.cover` entries carry `dea` (DEA Land Cover level-4 codes) instead of `nlcd`. Cover ids (fixed, AU):
 
-  | id | key | name | DEA level 4 |
-  |---|---|---|---|
-  | 0 | none | None | water, foreign land, or no DEA land pixels |
-  | 1 | forest_closed | Closed forest | 27 |
-  | 2 | forest_open | Open forest | 28 |
-  | 3 | woodland | Savanna woodland | 29 |
-  | 4 | scrub | Scrub & mallee | 30, 31, 95, 96 |
-  | 5 | grassland | Grassland & spinifex | 21, 32–36 |
-  | 6 | salt_pan | Salt lake | rule below |
-  | 7 | cropland | Cropland | 1–18 (includes plantations and orchards) |
-  | 8 | wetland | Wetland & mangrove | 55–92 |
-  | 9 | urban | Urban | 93 (≥ 30% of land samples) |
-  | 10 | barren | Bare ground | 94, 97 |
-  | 11 | ice | (reserved, unused in AU) | — |
+  | id | key | name | colour | DEA level 4 |
+  |---|---|---|---|---|
+  | 0 | none | None | — | water, foreign land, or no DEA land pixels |
+  | 1 | forest_closed | Closed forest | #30573a | 27 |
+  | 2 | forest_open | Open forest | #66814b | 28 |
+  | 3 | woodland | Savanna woodland | #aaa052 | 29 |
+  | 4 | scrub | Scrub & mallee | #b08458 | 30, 31, 95, 96 |
+  | 5 | grassland | Grassland & spinifex | #c6a45c | 21, 32–36 |
+  | 6 | salt_pan | Salt lake | #e6ddd3 | rule below |
+  | 7 | cropland | Cropland | #c9b25a | 1–18 (includes plantations and orchards) |
+  | 8 | wetland | Wetland & mangrove | #4f7f68 | 55–92 |
+  | 9 | urban | Urban | #8c8780 | 93 (≥ 30% of land samples) |
+  | 10 | barren | Bare ground | #c06d3e | 94, 97 |
+  | 11 | ice | (reserved, unused in AU) | #e8eef2 | — |
+
+  `tables.cover[].key` and `.color` are exactly as above (the AU terrain art keys off `key`).
 
   Dominant cover = the largest of the groups forest (27–29: then the largest of 27/28/29 picks id 1/2/3), scrub,
   grassland, cropland, wetland, barren among the cell's land samples (DEA water 98–104 and nodata 255 are ignored, as
@@ -148,10 +158,15 @@ and `pipeline check` validates each file against the region named there.
   Earth 1:50m **salt lake** polygon (featurecla "Alkaline Lake": Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome,
   Mackay, Disappointment, Barlee …), and whose dominant DEA class group, counting water as a group, is bare (94, 97)
   or water (98–104). Salt-lake polygons count as land of the state containing them when ownership is decided.
-  Permanent lakes and reservoirs (other featurecla) stay water (`water = 3`) as in the US.
+  **Precedence:** a hex in a salt lake is always a land cell (`owner` ≥ 0, `water` 0), never water class 3 (lake),
+  so Kati Thanda–Lake Eyre never draws as blue water. It gets cover 6 when the DEA test above passes, else its
+  ordinary dominant cover (with 2025 DEA data most salt-lake beds are classed 95/96 "sparsely vegetated", so only the
+  wet part of Lake Eyre North passes; see the M0 report). Only permanent lakes and reservoirs (other featurecla, e.g.
+  Lake Argyle) stay water (`water = 3`) as in the US.
 * `pct` keys (AU): `forest` (27–29), `crop` (1–18), `grass` (21, 32–36), `shrub` (30, 31, 95, 96), `wetland` (55–92),
   `developed` (93). **No `pasture` key** (DEA does not separate pasture from native grassland). Same 0..100 ints of
-  the cell's land samples; 0 on non-AU cells.
+  the cell's land samples; 0 on non-AU cells. Of these keys only `forest` (read by the art as the forest share) and
+  `wetland` coincide with AU cover keys; no other `pct` keys are added (no `woodland` or `salt_pan` share).
 * `relief`: same ids and rules, AU thresholds (Australia's highest point is 2,228 m): hills = elevation standard
   deviation ≥ 85 m; mountains = standard deviation ≥ 200 m or mean ≥ 1,000 m (US: 260 m / 2,300 m, which left only
   33 Australian mountain hexes); peaks = mean ≥ 2,700 m, so none. The rule text is also in `tables.relief[].rule`.
