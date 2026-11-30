@@ -1,14 +1,31 @@
 // Derived, render-ready data computed once from world.json (+ lens colours on demand).
 // Works with world.json v2 (water / relief / cover / pct / tables) and falls back to v1 (`terrain` codes).
 import { makeGrid, hash01 } from "./hex.js";
-import { V1_TERRAIN, resolveTables, elevColor, OCEAN_DEEP } from "./terrain.js";
+import { V1_TERRAIN, resolveTables, elevColor, OCEAN_DEEP, worldRegion, coverArtTable, coverIdByKey } from "./terrain.js";
 import { css, mix, shade, desaturate, rampColor, parseHex, STATE_PALETTE } from "./color.js";
 
 export const WATER = -1;
 export const FOREIGN = -2;
 
-// pct group → the cover id whose colour represents it (for blending mixed cells).
-const PCT_COVER = { forest: 3, crop: 7, pasture: 6, grass: 5, shrub: 4, wetland: 8, developed: 9 };
+// pct group → the cover keys whose colour represents it (for blending mixed cells), first match in the cover table
+// wins. US: forest_mixed, cropland, pasture, ... AU: forest_open, cropland, grassland, ... A pct key not listed here
+// is looked up as a cover key itself (e.g. an AU `salt_pan` share).
+const PCT_COVER_KEYS = {
+  forest: ["forest_mixed", "forest_open"], crop: ["cropland"], pasture: ["pasture", "grassland"], grass: ["grassland"],
+  shrub: ["scrub"], wetland: ["wetland"], developed: ["urban"],
+};
+
+/** [[pct key, cover id], ...] in a fixed order (the listed groups first), for the cover table and pct present. */
+function pctCoverPairs(pct, coverTable) {
+  if (!pct) return [];
+  const keys = [...Object.keys(PCT_COVER_KEYS), ...Object.keys(pct).filter((k) => !(k in PCT_COVER_KEYS))];
+  const out = [];
+  for (const k of keys) {
+    const id = coverIdByKey(coverTable, ...(PCT_COVER_KEYS[k] || [k]));
+    if (id > 0) out.push([k, id]);
+  }
+  return out;
+}
 
 export function prepareWorld(world, cities, extras = {}) {
   const grid = makeGrid(world.grid);
@@ -21,7 +38,8 @@ export function prepareWorld(world, cities, extras = {}) {
   const relief = Array.isArray(world.relief) ? world.relief : (world.terrain || []).map((t) => V1_TERRAIN[t]?.relief || 0);
   const cover = Array.isArray(world.cover) ? world.cover : new Array(n).fill(0);
   const pct = world.pct && typeof world.pct === "object" ? world.pct : null;
-  const tables = resolveTables(world.tables);
+  const region = worldRegion(world);
+  const tables = resolveTables(world.tables, region);
 
   // Hill-shading: light from the north-west, from neighbour elevation differences (m per km).
   const shadeK = new Float32Array(n);
@@ -80,7 +98,7 @@ export function prepareWorld(world, cities, extras = {}) {
       else coastLines.push(...seg);
     }
   }
-  // Foreign coasts too (for foam around Canada / Mexico).
+  // Foreign coasts too (for foam around the fogged neighbours: Canada / Mexico, or PNG / Indonesia / NZ).
   const foreignCoast = [];
   for (let i = 0; i < n; i++) {
     if (owner[i] !== FOREIGN) continue;
@@ -98,7 +116,8 @@ export function prepareWorld(world, cities, extras = {}) {
   for (const c of cities) if (c.cell != null && !cityByCell.has(c.cell)) cityByCell.set(c.cell, c);
 
   const prepared = {
-    raw: world, version: v2 ? 2 : 1, grid, water, relief, cover, pct, tables, shadeK, stateColor, bands,
+    raw: world, version: v2 ? 2 : 1, region, coverArt: coverArtTable(tables.cover, region), pctCover: pctCoverPairs(pct, tables.cover),
+    grid, water, relief, cover, pct, tables, shadeK, stateColor, bands,
     stateLines, nationLines, coastLines, foreignCoast, cityByCell, coverRGB: null, stateLabels: null,
     resources: null, terrainColors: null, colors: null, rgb: null, dim: null,
   };
@@ -121,7 +140,7 @@ function landRGB(w, i) {
   if (cv > 0 && w.pct) {
     // Blend a little of the cell's mixture, so a farm cell with 40% forest reads greener than a pure one.
     let tot = 0, r = 0, g = 0, b = 0;
-    for (const [key, id] of Object.entries(PCT_COVER)) {
+    for (const [key, id] of w.pctCover) {
       const p = w.pct[key]?.[i] || 0;
       const col = w.coverRGB[id];
       if (!p || !col) continue;

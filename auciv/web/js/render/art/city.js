@@ -42,7 +42,7 @@
 import { hash01 } from "../../hex.js";
 import { css, mix, shade } from "../../color.js";
 import { isCapital } from "../../world.js";
-import { COVER } from "../../terrain.js";
+import { ART } from "../../terrain.js";
 import { lodFor } from "./lod.js";
 import { rng } from "./sprites.js";
 
@@ -64,7 +64,8 @@ export function metroSpill(w) {
     const cand = [];
     for (let d = 0; d < 6; d++) {
       const j = grid.neighbour(cell, d);
-      if (j < 0 || w.water[j] || w.cityByCell.has(j) || out.has(j) || w.cover[j] !== COVER.URBAN) continue;
+      const art = w.coverArt ? w.coverArt[w.cover[j]] : w.cover[j];
+      if (j < 0 || w.water[j] || w.cityByCell.has(j) || out.has(j) || art !== ART.URBAN) continue;
       cand.push([j, dev ? dev[j] || 0 : 50]);
     }
     cand.sort((a, b) => b[1] - a[1]);
