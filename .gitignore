@@ -9,3 +9,6 @@ reference/
 __pycache__/
 *.pyc
 .venv/
+
+# Agent worktrees (temporary, one per parallel agent)
+.claude/worktrees/
