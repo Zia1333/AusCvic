@@ -2,6 +2,8 @@
 
 ## AU changelog
 
+* 2026-11-30 world.json (AU): salt_pan test widened: DEA 95/96 count as bare (with 94, 97) for the salt-lake test
+  only, since DEA classes most dry salt-lake beds as sparsely vegetated. Shape unchanged; more hexes get cover 6.
 * 2026-11-30 world.json (AU): fixed `tables.cover[].color` per AU key (renderer palette); salt-lake hexes are
   always land (never `water` 3); "Cover ids (fixed)" lists both regions; AU `pct` keys unchanged (only `forest` and
   `wetland` match cover keys).
@@ -156,13 +158,15 @@ and `pipeline check` validates each file against the region named there.
   join no group.
 * **salt_pan (6)**: a land cell (owner ≥ 0) whose centre, or at least 4 of its 7 sample points, lies inside a Natural
   Earth 1:50m **salt lake** polygon (featurecla "Alkaline Lake": Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome,
-  Mackay, Disappointment, Barlee …), and whose dominant DEA class group, counting water as a group, is bare (94, 97)
-  or water (98–104). Salt-lake polygons count as land of the state containing them when ownership is decided.
+  Mackay, Disappointment, Barlee …), and whose largest DEA group in this salt test is **bare (94, 95, 96, 97)** or
+  **water (98–104)**. For this test only, 95/96 (natural surface, sparsely / very sparsely vegetated: how DEA classes
+  most dry salt-lake beds) count as bare, and the groups are forest (27–29), scrub (30, 31 only), grassland, cropland,
+  wetland, bare (94–97) and water. Everywhere else 95/96 stay in scrub (cover 4 and `pct.shrub`).
+  Salt-lake polygons count as land of the state containing them when ownership is decided.
   **Precedence:** a hex in a salt lake is always a land cell (`owner` ≥ 0, `water` 0), never water class 3 (lake),
   so Kati Thanda–Lake Eyre never draws as blue water. It gets cover 6 when the DEA test above passes, else its
-  ordinary dominant cover (with 2025 DEA data most salt-lake beds are classed 95/96 "sparsely vegetated", so only the
-  wet part of Lake Eyre North passes; see the M0 report). Only permanent lakes and reservoirs (other featurecla, e.g.
-  Lake Argyle) stay water (`water = 3`) as in the US.
+  ordinary dominant cover (a mostly vegetated hex at a lake's edge). Only permanent lakes and reservoirs (other
+  featurecla, e.g. Lake Argyle) stay water (`water = 3`) as in the US.
 * `pct` keys (AU): `forest` (27–29), `crop` (1–18), `grass` (21, 32–36), `shrub` (30, 31, 95, 96), `wetland` (55–92),
   `developed` (93). **No `pasture` key** (DEA does not separate pasture from native grassland). Same 0..100 ints of
   the cell's land samples; 0 on non-AU cells. Of these keys only `forest` (read by the art as the forest share) and
