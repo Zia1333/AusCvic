@@ -74,10 +74,12 @@ LAND_MIN_ALT_M = -100  # ETOPO samples below this inside a land hex are treated 
 # Relief thresholds (metres) per region. Australia is old and worn (Kosciuszko 2,228 m): peaks stay unreachable, and
 # the US mountain thresholds left only 33 of 4,748 Australian land hexes as mountains (Snowy Mountains, Victorian Alps,
 # western Tasmania), so AU mountains start at a 200 m spread or a 1,000 m mean, which adds New England, the Barrington
-# Tops, the Blue Mountains plateau edge, the Monaro and the Wet Tropics ranges.
+# Tops, the Blue Mountains plateau edge, the Monaro and the Wet Tropics ranges. AU hills start at a 50 m spread: at the
+# ~9 km ETOPO sampling the Hamersley and MacDonnell Ranges give 50–120 m (median 53 and 67), so the US 85 m left 58 of
+# 70 Hamersley hexes flat, while the Nullarbor and Barkly plateaus stay under 35 m (90th percentile).
 RELIEF_THRESHOLDS = {
     "us": {"hills_std": 85, "mountains_std": 260, "mountains_mean": 2300, "peaks_mean": 2700},
-    "au": {"hills_std": 85, "mountains_std": 200, "mountains_mean": 1000, "peaks_mean": 2700},
+    "au": {"hills_std": 50, "mountains_std": 200, "mountains_mean": 1000, "peaks_mean": 2700},
 }
 RELIEF = RELIEF_THRESHOLDS[REGION.key]
 

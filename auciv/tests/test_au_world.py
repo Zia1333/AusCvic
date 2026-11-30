@@ -196,6 +196,25 @@ class AuCoverTest(unittest.TestCase):
         self.assertEqual({cid: (key, color) for cid, key, _, color, _, _ in AU_COVER}, want)
         self.assertEqual([k for _, k, *_ in AU_COVER], check.AU_COVER_KEYS[1:])
 
+    def test_au_relief_thresholds(self):
+        """AU relief: hills from a 50 m spread (worn ranges at ~9 km sampling), plateaus stay flat; US unchanged."""
+        from pipeline.build.world import FLAT, HILLS, MOUNTAINS, RELIEF_THRESHOLDS, classify_relief, relief_table
+
+        au, us = RELIEF_THRESHOLDS["au"], RELIEF_THRESHOLDS["us"]
+        self.assertEqual((au["hills_std"], au["mountains_std"], au["mountains_mean"]), (50, 200, 1000))
+        self.assertEqual((us["hills_std"], us["mountains_std"], us["mountains_mean"]), (85, 260, 2300))
+        # Per-hex (mean, std) samples from the 2026-12-01 build.
+        self.assertEqual(classify_relief(587, 104, au), HILLS)   # Hamersley, 117.6°E 22.1°S
+        self.assertEqual(classify_relief(645, 61, au), HILLS)    # Hamersley, 117.4°E 22.4°S (flat under 85 m)
+        self.assertEqual(classify_relief(633, 67, au), HILLS)    # MacDonnell median
+        self.assertEqual(classify_relief(138, 8, au), FLAT)      # Nullarbor median
+        self.assertEqual(classify_relief(239, 33, au), FLAT)     # Barkly 90th percentile
+        self.assertEqual(classify_relief(422, 15, au), FLAT)     # Fortescue Marsh
+        self.assertEqual(classify_relief(738, 253, au), MOUNTAINS)  # New England 90th percentile
+        self.assertEqual(classify_relief(1050, 30, au), MOUNTAINS)  # high plateau by mean
+        self.assertEqual(classify_relief(645, 61, us), FLAT)     # the US rule is untouched
+        self.assertIn("≥ 50 m", relief_table(au, au=True)[1]["rule"])
+
     def test_cover_palette_separation(self):
         """STYLE_AU T4: every pair of used AU cover colours (ice is reserved) is at least CIE76 ΔE 14 apart."""
         from pipeline.build.world import AU_COVER
