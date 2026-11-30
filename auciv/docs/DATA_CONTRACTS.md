@@ -116,7 +116,9 @@ and `pipeline check` validates each file against the region named there.
   `{"fips": "1", "abbr": "NSW", "name": "New South Wales"}`, `"2" VIC Victoria`, `"3" QLD Queensland`,
   `"4" SA South Australia`, `"5" WA Western Australia`, `"6" TAS Tasmania`, `"7" NT Northern Territory`,
   `"8" ACT Australian Capital Territory`. **Jervis Bay Territory** (STE 9) is folded into NSW (`"1"`) for ownership;
-  the rest of STE 9 (Other Territories) is outside the map. `owner` ≥ 0 indexes this list.
+  the rest of STE 9 (Other Territories) is outside the map. `owner` ≥ 0 indexes this list. Every AU state owns at
+  least one hex: a territory that wins none by the 7-point majority (the ACT, about 1.5 hexes of area) takes the land
+  hex holding most of its sample points (never another state's only hex).
 * `owner -2` (foreign land, fogged): Natural Earth countries other than Australia and its external territories, i.e.
   Papua New Guinea, Indonesia, Timor-Leste (and the Solomon Islands where they reach the margin).
 * `county`: every cell `-1`; `counties`: `[]`; `_world.county_samples`: `[]` for every cell. Small areas (SA2/LGA)
@@ -150,7 +152,9 @@ and `pipeline check` validates each file against the region named there.
 * `pct` keys (AU): `forest` (27–29), `crop` (1–18), `grass` (21, 32–36), `shrub` (30, 31, 95, 96), `wetland` (55–92),
   `developed` (93). **No `pasture` key** (DEA does not separate pasture from native grassland). Same 0..100 ints of
   the cell's land samples; 0 on non-AU cells.
-* `relief`: same ids; the AU thresholds (Australia's highest point is 2,228 m) are in `tables.relief[].rule`.
+* `relief`: same ids and rules, AU thresholds (Australia's highest point is 2,228 m): hills = elevation standard
+  deviation ≥ 85 m; mountains = standard deviation ≥ 200 m or mean ≥ 1,000 m (US: 260 m / 2,300 m, which left only
+  33 Australian mountain hexes); peaks = mean ≥ 2,700 m, so none. The rule text is also in `tables.relief[].rule`.
 * Land-cover year: DEA Land Cover (Landsat C3) calendar year 2025 (`time=2025-01-01`), level 4, resampled by DEA's WCS
   to 0.02° (~2 km).
 
