@@ -2,6 +2,9 @@
 
 ## AU changelog
 
+* 2026-12-01 world.json (AU): `tables.cover[].color` takes the STYLE_AU §2.1 (T4) palette: forest_open #5f7d45,
+  woodland #88924a, scrub #a8805a, grassland #cc8d4c, salt_pan #ece6dc, cropland #e0c870, barren #b9562f (forest_closed,
+  wetland, urban, ice unchanged). Shape unchanged.
 * 2026-11-30 world.json (AU): salt_pan test widened: DEA 95/96 count as bare (with 94, 97) for the salt-lake test
   only, since DEA classes most dry salt-lake beds as sparsely vegetated. Shape unchanged; more hexes get cover 6.
 * 2026-11-30 world.json (AU): fixed `tables.cover[].color` per AU key (renderer palette); salt-lake hexes are
@@ -139,15 +142,15 @@ and `pipeline check` validates each file against the region named there.
   |---|---|---|---|---|
   | 0 | none | None | — | water, foreign land, or no DEA land pixels |
   | 1 | forest_closed | Closed forest | #30573a | 27 |
-  | 2 | forest_open | Open forest | #66814b | 28 |
-  | 3 | woodland | Savanna woodland | #aaa052 | 29 |
-  | 4 | scrub | Scrub & mallee | #b08458 | 30, 31, 95, 96 |
-  | 5 | grassland | Grassland & spinifex | #c6a45c | 21, 32–36 |
-  | 6 | salt_pan | Salt lake | #e6ddd3 | rule below |
-  | 7 | cropland | Cropland | #c9b25a | 1–18 (includes plantations and orchards) |
+  | 2 | forest_open | Open forest | #5f7d45 | 28 |
+  | 3 | woodland | Savanna woodland | #88924a | 29 |
+  | 4 | scrub | Scrub & mallee | #a8805a | 30, 31, 95, 96 |
+  | 5 | grassland | Grassland & spinifex | #cc8d4c | 21, 32–36 |
+  | 6 | salt_pan | Salt lake | #ece6dc | rule below |
+  | 7 | cropland | Cropland | #e0c870 | 1–18 (includes plantations and orchards) |
   | 8 | wetland | Wetland & mangrove | #4f7f68 | 55–92 |
   | 9 | urban | Urban | #8c8780 | 93 (≥ 30% of land samples) |
-  | 10 | barren | Bare ground | #c06d3e | 94, 97 |
+  | 10 | barren | Bare ground | #b9562f | 94, 97 |
   | 11 | ice | (reserved, unused in AU) | #e8eef2 | — |
 
   `tables.cover[].key` and `.color` are exactly as above (the AU terrain art keys off `key`).
