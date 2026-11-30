@@ -83,7 +83,7 @@ function auPages(data, { h2, srcName }) {
       licences are listed under <i>Sources</i>.</p>`,
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}
-      <p>Civilization's yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}</p>
+      <p>Strategy-game yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}</p>
       <table>${nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
       <p class="muted">Each yield's definition, its Australian source and its caveats are added here when the figures arrive.</p>`,
     States: () => `
@@ -156,7 +156,7 @@ function usPages(data, { h2, srcName }) {
       or to download a picture.</p>`,
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}
-      <p>Civilization's yields mapped onto real measures. Job-based yields count <i>residents</i> employed in an industry
+      <p>Strategy-game yields mapped onto real measures. Job-based yields count <i>residents</i> employed in an industry
       (where workers live, not where they work). <b>Gold is GDP</b>: output per year, counted where the work is done.</p>
       <table>${data.nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
       <h4>Amenities &amp; housing</h4>
