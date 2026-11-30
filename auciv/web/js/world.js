@@ -461,8 +461,9 @@ function fitTwoLines(w, s, a, lines, cap) {
 
 // --- resources ------------------------------------------------------------------------------------------------
 
-// resources.json → {types, typeById, byCell: Map<cell, items sorted best-first>, norm: Map<item, 0..1>}.
-// Null if not loaded. Priority: energy > minerals > agriculture, then the biggest site (value relative to the
+// resources.json → {types, typeById, byCell: Map<cell, items sorted best-first>, norm: Map<item, 0..1>, count}.
+// Null if not loaded or when no site maps to a cell (AU until M3), so `w.resources` alone says whether there are
+// resources to show (main.js also checks w.resources?.count). Priority: energy > minerals > agriculture, then the biggest site (value relative to the
 // largest site of the same type, so MW and tonnes compare), then the type order in resources.json.
 export const RESOURCE_CATEGORY_RANK = { energy: 0, mineral: 1, agri: 2 };
 
@@ -484,6 +485,7 @@ function prepareResources(res) {
     if (!byCell.has(it.cell)) byCell.set(it.cell, []);
     byCell.get(it.cell).push(it);
   }
+  if (!byCell.size) return null;
   const key = (it) => typeById.get(it.type);
   for (const list of byCell.values()) {
     list.sort((a, b) => key(a).cat - key(b).cat || norm.get(b) - norm.get(a) || key(a).rank - key(b).rank);
