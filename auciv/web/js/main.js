@@ -366,16 +366,52 @@ async function main() {
     if (!Number.isFinite(x0)) return { x0: HOME_M, y0: HOME_M, x1: world.width - HOME_M, y1: world.height - HOME_M };
     return { x0: x0 - g.R, y0: y0 - g.R, x1: x1 + g.R, y1: y1 + g.R };
   })();
-  // Portrait phones: the whole country would be a thin strip between big bands of fog, so start closer in.
   const isPortraitPhone = () => cam.w <= 700 && cam.h > cam.w * 1.15;
-  const PORTRAIT_ZOOM = 1.3; // the country fills the width (Maine and Washington crop a little; banners stay on screen)
+  // Phones: Australia is about as tall as it is wide, so a portrait screen is width-bound. The whole land (Steep
+  // Point to Cape Byron, Cape York to Tasmania) is framed edge to edge with a small margin, inside the safe area and
+  // between the top bar and the lens dock as they are actually laid out. City banners are not drawn at this zoom,
+  // so the desktop's wide banner margins are not needed. (usaciv zooms 1.3x past the fit and crops both coasts.)
+  const PHONE_PAD = 10;
   // The scale that frames the whole land in the visible area (URL zoom levels are relative to it).
   const fitIn = (a, padFrac = 0.1) => {
-    const padX = Math.min(HOME_PAD_X, (a.x1 - a.x0) * padFrac);
-    const s = Math.min((a.x1 - a.x0 - 2 * padX) / (landBox.x1 - landBox.x0), (a.y1 - a.y0 - 2 * HOME_PAD_Y) / (landBox.y1 - landBox.y0));
+    const phone = isMobile();
+    const padX = phone ? PHONE_PAD : Math.min(HOME_PAD_X, (a.x1 - a.x0) * padFrac);
+    const padY = phone ? PHONE_PAD : HOME_PAD_Y;
+    const s = Math.min((a.x1 - a.x0 - 2 * padX) / (landBox.x1 - landBox.x0), (a.y1 - a.y0 - 2 * padY) / (landBox.y1 - landBox.y0));
     return s > 0 && Number.isFinite(s) ? s : cam.scale || 1;
   };
-  const fitScale = () => fitIn(visibleArea(false, false));
+  // Safe-area insets (notch, rounded corners, home indicator) in css px, from env() via a hidden probe element.
+  let insetProbe = null;
+  function safeInsets() {
+    if (!insetProbe) {
+      insetProbe = document.createElement("div");
+      insetProbe.setAttribute("aria-hidden", "true");
+      insetProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+        "padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+      document.body.appendChild(insetProbe);
+    }
+    const cs = getComputedStyle(insetProbe);
+    const px = (v) => parseFloat(v) || 0;
+    return { t: px(cs.paddingTop), r: px(cs.paddingRight), b: px(cs.paddingBottom), l: px(cs.paddingLeft) };
+  }
+  // The area the home view frames: the visible area without docks or panels, minus the safe-area insets and, on
+  // phones, whatever the top bar and the bottom lens dock really cover (both grow with the safe area).
+  function homeArea() {
+    const a = { ...visibleArea(false, false) };
+    const ins = safeInsets();
+    a.x0 = Math.max(a.x0, ins.l);
+    a.x1 = Math.min(a.x1, cam.w - ins.r);
+    a.y0 = Math.max(a.y0, ins.t);
+    a.y1 = Math.min(a.y1, cam.h - ins.b);
+    if (isMobile()) {
+      const top = document.getElementById("topbar")?.getBoundingClientRect();
+      if (top && top.height > 0) a.y0 = Math.max(ins.t, top.bottom);
+      const dr = document.querySelector(".lens-dock")?.getBoundingClientRect();
+      if (dr && dr.height > 0 && dr.top > a.y0 + 100) a.y1 = Math.min(cam.h - ins.b, dr.top);
+    }
+    return a;
+  }
+  const fitScale = () => fitIn(homeArea());
   // The furthest zoom-out allowed: a bit beyond the home view, and always far enough that the whole country fits
   // beside open docks (an advisor dashboard at 1024 px leaves only ~560 px of map).
   function updateMinScale(fs = fitScale()) {
@@ -386,9 +422,9 @@ async function main() {
   }
   // Centre and scale of the home view.
   function homeView() {
-    const fs = fitScale();
-    const s = isPortraitPhone() ? fs * PORTRAIT_ZOOM : fs;
-    const a = visibleArea(false, false);
+    const a = homeArea();
+    const fs = fitIn(a);
+    const s = fs;
     const cx = (landBox.x0 + landBox.x1) / 2, cy = (landBox.y0 + landBox.y1) / 2;
     // Put the land's centre in the middle of the visible area, not of the whole canvas.
     return { x: cx - ((a.x0 + a.x1) / 2 - cam.w / 2) / s, y: cy - ((a.y0 + a.y1) / 2 - cam.h / 2) / s, s, fs };
