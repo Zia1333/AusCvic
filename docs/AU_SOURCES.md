@@ -215,6 +215,9 @@ SA1, SA2, SA3, SA4, SAL, SED, SOS, SOSR, STE, SUA, TR, UCL (each MapServer + Fea
   - `ne_50m_admin_0_countries.geojson`, `ne_50m_lakes.geojson`, `ne_50m_rivers_lake_centerlines.geojson` (existing)
   - **Recommended addition:** `ne_10m_rivers_australia.geojson` (Natural Earth's regional supplement; about 905 KB)
   - Interim state fallback: `ne_50m_admin_1_states_provinces.geojson` (about 2.27 MB)
+  - **In use since 2026-12-01 (salt lakes only):** `ne_10m_lakes.geojson` (about 5.0 MB; adds Amadeus, Carnegie, Carey,
+    Wells, Moore, Everard, Cowan) and `ne_10m_lakes_australia.geojson` (about 0.2 MB; adds Lefroy, Macleod, Austin,
+    Blanche, Callabonna). Permanent lakes still come from 1:50m. Verified by au-pipeline-engineer during the M0 build.
 - Format & approx size: GeoJSON; lakes about 823 KB, rivers about 827 KB, admin-1 50m about 2.27 MB, Australia rivers 10m about 905 KB.
 - Licence: Public domain (Natural Earth terms). Credit "Made with Natural Earth" in the Almanac (customary, not required).
 - Geography level: vector 1:50m (1:10m for the river supplement), WGS84.
