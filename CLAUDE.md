@@ -1,0 +1,54 @@
+# auciv: Australia as a strategy game, built from real data
+
+Goal: an Australian equivalent of https://karpathy.ai/usaciv/ with matching specs. The front end should look and work
+like the original (see `REFERENCE_usaciv.md` and the `usaciv-parity` skill).
+
+## Layout
+- `auciv/`: the working project, forked from usaciv (MIT; keep its LICENSE and credit). It currently still holds the
+  US sources and data; agents replace them step by step.
+- `reference/usaciv-source/usaciv/`: the untouched original. Read-only; use it for comparison.
+- `REFERENCE_usaciv.md`: a teardown of the live app (features, data, UX).
+- `docs/AU_SOURCES.md`: vetted Australian data sources (owned by au-data-researcher).
+- `docs/STYLE_AU.md`: the visual style guide (owned by au-art-director).
+- `auciv/docs/DATA_CONTRACTS.md`: the JSON contract between the pipeline and the browser. It is the coordination point.
+
+## Team (.claude/agents)
+| Agent | Owns |
+|---|---|
+| au-data-researcher | finding and vetting Australian sources → docs/AU_SOURCES.md |
+| au-pipeline-engineer | auciv/pipeline (sources, builders, checks, tests) |
+| au-map-renderer | canvas map engine and tile art (web/js render/, camera, hex, minimap, dev/art.html) |
+| au-ui-panels | DOM UI: top bar, City View, state panel, lenses, advisors, Almanac, CSS |
+| au-art-director | look and feel review; docs/STYLE_AU.md |
+| au-fact-checker | checking published numbers (read-only) |
+| au-qa-verifier | end-to-end parity and regression tests in Chrome |
+
+Skills: `auciv-contracts`, `auciv-run`, `au-geography`, `usaciv-parity`.
+
+## Workflow (data and front end in parallel)
+1. Agree the contract first. Any change to a JSON shape goes into DATA_CONTRACTS.md (with an AU changelog line) before code.
+2. Data track: researcher → pipeline-engineer → fact-checker.
+3. Front-end track: map-renderer and ui-panels work against the contract. Until the AU data exists they may use
+   a small hand-made AU fixture in `auciv/tests/fixtures/`, never invented numbers in `web/data/`.
+4. The art director reviews the visuals; QA runs the parity checklist at the end of each milestone.
+
+## Milestones
+- M0: Australian Albers grid, world.json (terrain, land cover, states), map renders with no US leftovers.
+- M1: cities (GCCSA + SUA) with Census yields; City View Citizens tab; state panel; top bar.
+- M2: lenses (SA2) and the Almanac/Sources section.
+- M3: resources (mines, power), districts, wonders.
+- M4: advisors and commerce (ports, airports, freight); polish; phone layout.
+
+## Git
+- `main` must always serve and pass `pipeline check`. Never commit to it directly from an agent.
+- One branch per task: `<agent-short-name>/<milestone>-<topic>`, e.g. `pipeline/m0-albers-grid`, `ui/m1-state-panel`.
+- Agents running in parallel use separate git worktrees (Agent tool `isolation: "worktree"`), so they never edit the same checkout.
+- Commit small and often. Prefix the message with the area: `pipeline:`, `map:`, `ui:`, `art:`, `docs:`, `contract:`, `qa:`.
+- A change to the contract (DATA_CONTRACTS.md) goes in its own `contract:` commit, merged before the code that depends on it.
+- Merge to `main` only after QA or the fact-checker has checked the branch. Merge order: contract → pipeline → front end.
+- Never commit `auciv/data/raw/`, `auciv/data/interim/`, `reference/`, secrets, or `.claude/settings.local.json`.
+
+## Rules
+- Python is standard library only; the web side is plain ES modules and Canvas 2D, with no npm and no build step.
+- Real data only: null means unknown, estimates are marked ≈, and every figure is cited in the Almanac.
+- Original art only. No commercial game names, assets or branding.

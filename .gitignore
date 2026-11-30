@@ -1,0 +1,11 @@
+# Untouched upstream copy and download (local reference only; re-download if needed)
+reference/
+
+# Local Claude settings (may hold personal permissions)
+.claude/settings.local.json
+
+# OS / Python noise
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
