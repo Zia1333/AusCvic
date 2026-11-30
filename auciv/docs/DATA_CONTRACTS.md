@@ -2,6 +2,15 @@
 
 ## AU changelog
 
+* 2026-11-30 **AU region (M0 world)**, see "Australian region (AU)" below. Region selection: `--region au|us` on the
+  CLI, else env `AUCIV_REGION`, else the committed default `[tool.auciv] region` in `pyproject.toml` (now **`au`**).
+  world.json: + optional `region` (`"us"`|`"au"`, absent = `"us"`); AU cover table (ids 1–11, keys `forest_closed`,
+  `forest_open`, `woodland`, `scrub`, `grassland`, `salt_pan`, `cropland`, `wetland`, `urban`, `barren`, `ice`
+  reserved) with `tables.cover[].dea` (DEA level-4 codes) in place of `nlcd`; AU `pct` keys `forest crop grass shrub
+  wetland developed` (**`pasture` is omitted**, the key is absent, in world.json `pct` and states.json `land`);
+  `county` all -1 and `counties` [] until M2. states.json/nation.json: the 8 states and territories with null
+  statistics until M1. cities.json may be `[]` in AU. lenses.json `{groups: [], lenses: []}`, resources.json with no
+  types or items. counties.json and the optional layer files are not written in AU.
 * 2026-11-30 world.json: + optional `projection` {name, crs, sphere_km, lat1, lat2, lat0, lon0, min_x, max_y, margin}
   (the map's Albers parameters and origin, so the browser can turn map km back into lon/lat). `_world.projection` gains
   `lat1, lat2, lat0, lon0` (defaults = US). The map region is chosen by env `AUCIV_REGION` (`us` default; `au` = EPSG:3577
@@ -89,6 +98,76 @@ Cover ids (fixed): 0 none · 1 forest_deciduous · 2 forest_evergreen · 3 fores
 5 grassland · 6 pasture · 7 cropland · 8 wetland · 9 urban · 10 barren · 11 ice.
 Dominant cover per cell = the largest group among its land samples. A cell is **urban** if NLCD 22+23+24 (developed
 low/med/high) ≥ 30% of land samples. NLCD 21 (developed open space) counts toward grassland.
+The cover ids above are the **US** table; the Australian table follows.
+
+## Australian region (AU)
+
+The pipeline builds one region at a time into `web/data/`. The region is chosen by `--region au|us`
+(`uv run python -m pipeline build --region au`), else env `AUCIV_REGION`, else `[tool.auciv] region` in
+`auciv/pyproject.toml` (committed default: `au`). world.json carries `"region": "au"` (absent in older files = `"us"`),
+and `pipeline check` validates each file against the region named there.
+
+**world.json in AU**
+
+* `projection`: Australian Albers (EPSG:3577 parameters, −18/−36/0/132), fixed lon/lat box 112°E–154°E, 9°S–44.5°S plus
+  a 200 km margin. Offshore territories (Christmas, Cocos, Norfolk, Lord Howe, Macquarie) are not on the map.
+* `states`: the 8 states and territories in ASGS 2021 STE code order. `fips` = the STE code as a string, `abbr` = the
+  postal abbreviation, `name` = the ABS name:
+  `{"fips": "1", "abbr": "NSW", "name": "New South Wales"}`, `"2" VIC Victoria`, `"3" QLD Queensland`,
+  `"4" SA South Australia`, `"5" WA Western Australia`, `"6" TAS Tasmania`, `"7" NT Northern Territory`,
+  `"8" ACT Australian Capital Territory`. **Jervis Bay Territory** (STE 9) is folded into NSW (`"1"`) for ownership;
+  the rest of STE 9 (Other Territories) is outside the map. `owner` ≥ 0 indexes this list.
+* `owner -2` (foreign land, fogged): Natural Earth countries other than Australia and its external territories, i.e.
+  Papua New Guinea, Indonesia, Timor-Leste (and the Solomon Islands where they reach the margin).
+* `county`: every cell `-1`; `counties`: `[]`; `_world.county_samples`: `[]` for every cell. Small areas (SA2/LGA)
+  arrive in M2.
+* `tables.cover` entries carry `dea` (DEA Land Cover level-4 codes) instead of `nlcd`. Cover ids (fixed, AU):
+
+  | id | key | name | DEA level 4 |
+  |---|---|---|---|
+  | 0 | none | None | water, foreign land, or no DEA land pixels |
+  | 1 | forest_closed | Closed forest | 27 |
+  | 2 | forest_open | Open forest | 28 |
+  | 3 | woodland | Savanna woodland | 29 |
+  | 4 | scrub | Scrub & mallee | 30, 31, 95, 96 |
+  | 5 | grassland | Grassland & spinifex | 21, 32–36 |
+  | 6 | salt_pan | Salt lake | rule below |
+  | 7 | cropland | Cropland | 1–18 (includes plantations and orchards) |
+  | 8 | wetland | Wetland & mangrove | 55–92 |
+  | 9 | urban | Urban | 93 (≥ 30% of land samples) |
+  | 10 | barren | Bare ground | 94, 97 |
+  | 11 | ice | (reserved, unused in AU) | — |
+
+  Dominant cover = the largest of the groups forest (27–29: then the largest of 27/28/29 picks id 1/2/3), scrub,
+  grassland, cropland, wetland, barren among the cell's land samples (DEA water 98–104 and nodata 255 are ignored, as
+  NLCD water is). A cell is **urban** when 93 is ≥ 30% of its land samples. Codes outside the table count as land but
+  join no group.
+* **salt_pan (6)**: a land cell (owner ≥ 0) whose centre, or at least 4 of its 7 sample points, lies inside a Natural
+  Earth 1:50m **salt lake** polygon (featurecla "Alkaline Lake": Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome,
+  Mackay, Disappointment, Barlee …), and whose dominant DEA class group, counting water as a group, is bare (94, 97)
+  or water (98–104). Salt-lake polygons count as land of the state containing them when ownership is decided.
+  Permanent lakes and reservoirs (other featurecla) stay water (`water = 3`) as in the US.
+* `pct` keys (AU): `forest` (27–29), `crop` (1–18), `grass` (21, 32–36), `shrub` (30, 31, 95, 96), `wetland` (55–92),
+  `developed` (93). **No `pasture` key** (DEA does not separate pasture from native grassland). Same 0..100 ints of
+  the cell's land samples; 0 on non-AU cells.
+* `relief`: same ids; the AU thresholds (Australia's highest point is 2,228 m) are in `tables.relief[].rule`.
+* Land-cover year: DEA Land Cover (Landsat C3) calendar year 2025 (`time=2025-01-01`), level 4, resampled by DEA's WCS
+  to 0.02° (~2 km).
+
+**Other files in AU (M0)**
+
+* states.json: one row per world.json state (same order) with `fips`, `abbr`, `name`, `label`, `land` (AU `pct` keys,
+  0..1) as for the US; every statistic (`population`, `employed`, medians, `unemployment`, `rent_burden`, `gdp`,
+  `gdp_year`, `growth`, `growth_years`) is `null`, `yields` has every yield key with `null`, `jobs` is `{}`, every
+  `ranks` value is `null`, `energy` is `null`. Statistics arrive in M1 (ABS Census 2021).
+* nation.json: `vintage` names the pending source, `year` 2021, `gdp_vintage` null, `nation` has the economic shape
+  with null values, `yields` the usual five definitions (descriptions say they are pending), `industries` `{}`.
+* cities.json: `[]` (allowed only when world.json `region` is `au`; cities arrive in M1).
+* lenses.json: `{"vintage": "…", "groups": [], "lenses": []}` (lenses arrive in M2).
+* resources.json: `{"types": [], "items": [], "summary": {"note": "…", "national": {}, "states": {}}}`.
+* sources.json: only the sources the AU build uses (`abs_ste_2021`, `etopo_au`, `dea_land_cover`, `natural_earth_au`).
+* Not written in AU: counties.json and every optional map-layer file (citizens, districts, infrastructure, trade,
+  military, wonders, disasters). The browser treats a missing optional file as `null` (404).
 
 ## cities.json
 
