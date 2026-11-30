@@ -2,6 +2,12 @@
 
 ## AU changelog
 
+* 2026-12-01 world.json (AU): **cultivation by the 2021–2025 majority**: a DEA pixel's cultivated (1–18) vs natural
+  (19–36) status follows the majority of 2021–2025, its lifeform and cover stay 2025's (twin code ±18). Removes the
+  2025 flood-year "cropland" from the Channel Country (box 139.6–142.4°E 24–27°S: 10 → 0; about 30 Cooper,
+  Diamantina, Bulloo and Mitchell-grass-downs hexes in all). Cropland 328 → 316 home hexes; `pct.crop` and the
+  other shares use the corrected pixels; `tables.cover[7].rule` and `notes.cover` say so. Shape unchanged.
+
 * 2026-12-01 world.json (AU): salt_pan uses Natural Earth **1:10m** salt lakes (`ne_10m_lakes` +
   `ne_10m_lakes_australia`; adds Amadeus, Carnegie, Lefroy …) instead of 1:50m, and its DEA test counts only the
   cell's DEA points inside the lake polygon (Barlee failed on shoreline grass); a salt lake ≥ 1,000 km² that wins
@@ -154,7 +160,7 @@ and `pipeline check` validates each file against the region named there.
   | 4 | scrub | Scrub & mallee | #a8805a | 30, 31, 95, 96 |
   | 5 | grassland | Grassland & spinifex | #cc8d4c | 21, 32–36 |
   | 6 | salt_pan | Salt lake | #ece6dc | rule below |
-  | 7 | cropland | Cropland | #e0c870 | 1–18 (includes plantations and orchards) |
+  | 7 | cropland | Cropland | #e0c870 | 1–18 (includes plantations and orchards), cultivated in most of 2021–2025 |
   | 8 | wetland | Wetland & mangrove | #4f7f68 | 55–92 |
   | 9 | urban | Urban | #8c8780 | 93 (≥ 30% of land samples) |
   | 10 | barren | Bare ground | #b9562f | 94, 97 |
@@ -193,6 +199,14 @@ and `pipeline check` validates each file against the region named there.
   33 Australian mountain hexes); peaks = mean ≥ 2,700 m, so none. The rule text is also in `tables.relief[].rule`.
 * Land-cover year: DEA Land Cover (Landsat C3) calendar year 2025 (`time=2025-01-01`), level 4, resampled by DEA's WCS
   to 0.02° (~2 km).
+* **Cultivation by the 2021–2025 majority.** Before any cover rule, each 0.02° pixel whose 2025 class is terrestrial
+  vegetation (cultivated 1–18 or natural 19–36) takes its cultivated/natural status from the majority of the years
+  2021–2025 that have data there (a tie keeps 2025's). A pixel that flips takes its **twin code**: DEA level 4 lists
+  natural vegetation in the same order as cultivated, 18 codes later (17 cultivated herbaceous sparse ↔ 35 natural
+  herbaceous sparse; 11 ↔ 29 woody open 15–40%), so lifeform and cover stay 2025's. Every other code (aquatic, urban,
+  bare, water, no data) is 2025's unchanged. Reason: in the 2025 flood year DEA read the Channel Country floodplains
+  (Cooper Creek, the Diamantina) as cultivated, 17% of them against 0–6% in 2018–2024, which painted cropland in the
+  desert. Cropland (7), `pct.crop` and the other shares use the corrected pixels.
 
 **Other files in AU (M0)**
 

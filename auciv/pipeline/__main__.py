@@ -9,8 +9,8 @@
   all                    fetch + process + build everything, then check
   list                   show sources and builders
   serve                  serve web/ on http://127.0.0.1:8765
-  package                build usaciv.zip: the site to upload, with the source code inside
-                         as usaciv-source.zip
+  package                build auciv.zip: the site to upload, with the source code inside
+                         as auciv-source.zip
 
 --region au|us: the map region to build (default: [tool.auciv] region in pyproject.toml,
 which is "au"; env AUCIV_REGION also works). fetch/process/all without names then cover

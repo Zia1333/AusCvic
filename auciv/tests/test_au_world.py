@@ -16,7 +16,7 @@ from pipeline.build.world import SALT_PAN_ID, au_cover, dominant_cover, in_salt_
 from pipeline.core import region as regions
 from pipeline.core.tiff import lzw_decode, read_tiff, write_tiff
 from pipeline.sources.abs_asgs import parse_ste
-from pipeline.sources.dea_land_cover import LAT1, LON0, STEP, decode_rows, mosaic
+from pipeline.sources.dea_land_cover import LAT1, LON0, STEP, decode_rows, mosaic, persist_cultivated
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -171,6 +171,38 @@ class SteParseTest(unittest.TestCase):
     def test_missing_state_raises(self):
         with self.assertRaises(ValueError):
             parse_ste([self.feature("1", "NSW", [ring(150, -33)])])
+
+
+class CultivationPersistenceTest(unittest.TestCase):
+    """dea_land_cover.persist_cultivated: cultivated vs natural by the 2021–2025 majority, lifeform/cover from 2025."""
+
+    def test_one_year_flood_cultivation_reverts_to_natural(self):
+        # Channel Country: 17 (cultivated herbaceous sparse) in 2025 only, natural herbaceous sparse (35) or bare before
+        out, flips = persist_cultivated(bytes([17, 16, 11]), [bytes([35, 96, 29]), bytes([35, 97, 29]),
+                                                               bytes([36, 96, 30]), bytes([17, 96, 29])])
+        self.assertEqual(list(out), [35, 34, 29])  # the natural twin (+18) of the 2025 class, not the older class
+        self.assertEqual(flips["to_natural"], 3)
+
+    def test_persistent_cropland_stays_and_fallow_year_returns(self):
+        # Wheat belt: cultivated in 3+ of 5 years stays; a natural-looking 2025 (drought) pixel with a cultivated
+        # majority becomes cultivated again (35 → 17); 3 of 5 is enough.
+        hist = [bytes([17, 17, 15, 34]), bytes([18, 16, 15, 34]), bytes([17, 15, 34, 34]), bytes([16, 35, 34, 34])]
+        out, flips = persist_cultivated(bytes([17, 35, 15, 34]), hist)
+        self.assertEqual(list(out), [17, 17, 15, 34])
+        self.assertEqual((flips["to_natural"], flips["to_cultivated"]), (0, 1))
+
+    def test_only_terrestrial_vegetation_flips_and_nodata_years_do_not_vote(self):
+        out, _ = persist_cultivated(bytes([94, 93, 101, 60, 255]), [bytes([17] * 5)] * 4)
+        self.assertEqual(list(out), [94, 93, 101, 60, 255])  # bare, urban, water, aquatic, nodata: unchanged
+        # Only 2025 and one other year have data: 1 of 2 is a tie, which keeps 2025's status.
+        out, _ = persist_cultivated(bytes([17, 35]), [bytes([35, 17]), bytes([255, 255]), bytes([255, 255]),
+                                                      bytes([255, 255])])
+        self.assertEqual(list(out), [17, 35])
+
+    def test_twins_line_up(self):
+        from pipeline.sources.dea_land_cover import CULTIVATED, NATURAL, TWIN
+
+        self.assertEqual([c + TWIN for c in CULTIVATED], list(NATURAL))  # 14–18 herbaceous ↔ 32–36, 9–13 woody ↔ 27–31
 
 
 class AuCoverTest(unittest.TestCase):
