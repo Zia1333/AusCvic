@@ -736,11 +736,11 @@ function paintPaddockTile(g, dpx) {
   const strips = [];
   // Columns share their width all the way down (section roads), rows vary a little per column.
   for (let x = 0; x < T; ) {
-    let cw = 30 + r() * 16;
-    if (T - x - cw < 22) cw = T - x;
+    let cw = 22 + r() * 14;
+    if (T - x - cw < 16) cw = T - x;
     for (let y = 0; y < T; ) {
-      let rh = 26 + r() * 16;
-      if (T - y - rh < 20) rh = T - y;
+      let rh = 18 + r() * 14;
+      if (T - y - rh < 14) rh = T - y;
       const split = r() < 0.12 ? 2 : 1;
       for (let k = 0; k < split; k++) {
         const fx = x + (cw / split) * k;
@@ -1394,7 +1394,7 @@ const SPRITES = {
   cracks: { box: HEX_BOX, paint: paintCracks },
   // Australia
   mallee: { box: { x0: -0.2, y0: -0.27, x1: 0.3, y1: 0.07 }, paint: paintMallee },
-  spinifex: { box: { x0: -0.2, y0: -0.14, x1: 0.28, y1: 0.07 }, paint: paintSpinifex },
+  spinifex: { box: { x0: -0.3, y0: -0.18, x1: 0.36, y1: 0.08 }, paint: paintSpinifex },
   termite: { box: { x0: -0.1, y0: -0.36, x1: 0.2, y1: 0.06 }, paint: paintTermite },
   silos: { box: { x0: -0.3, y0: -0.44, x1: 0.44, y1: 0.09 }, paint: paintSilos },
   saltpan: { box: HEX_BOX, paint: paintSaltPan },
@@ -1618,7 +1618,7 @@ const RAIN = [
  * Eucalypt with its base at (x, y) and height h: a trunk (pale "ghost gum" or dark bark) forking into 2–3 limbs,
  * each carrying a flattened, ragged foliage cluster; the gaps between clusters are what reads as a gum tree.
  */
-function eucTree(g, x, y, h, pal, px, r, { shadow = true, ghost = false, spread = 1 } = {}) {
+function eucTree(g, x, y, h, pal, px, r, { shadow = true, ghost = false, spread = 1, crown = 1 } = {}) {
   if (shadow) softShadow(g, x + h * 0.26, y - h * 0.01, h * 0.44, h * 0.12, 0.32);
   const bark = ghost ? ["#ece6d6", "#b7ab95"] : ["#6e5a44", "#3e3022"];
   const fork = y - h * (0.32 + r() * 0.08);
@@ -1645,8 +1645,8 @@ function eucTree(g, x, y, h, pal, px, r, { shadow = true, ghost = false, spread 
     g.stroke();
   }
   // Foliage clusters, one per limb plus a crown cluster, back to front.
-  const clusters = limbs.map(([lx, ly]) => [lx, ly, h * (0.15 + r() * 0.05), h * (0.09 + r() * 0.03)]);
-  clusters.push([x + (r() - 0.5) * h * 0.1, y - h * (0.86 + r() * 0.08), h * (0.13 + r() * 0.04), h * (0.08 + r() * 0.02)]);
+  const clusters = limbs.map(([lx, ly]) => [lx, ly, h * crown * (0.17 + r() * 0.05), h * crown * (0.1 + r() * 0.03)]);
+  clusters.push([x + (r() - 0.5) * h * 0.1, y - h * (0.86 + r() * 0.08), h * crown * (0.15 + r() * 0.04), h * crown * (0.09 + r() * 0.02)]);
   clusters.sort((p, q) => p[1] - q[1]);
   for (const [cx, cy, rx, ry] of clusters) {
     const seed = Math.floor(r() * 1e6);
@@ -1715,7 +1715,7 @@ function paintEucClump(g, upx, v, kind) {
       h: rain ? 0.36 + r() * 0.12 : open ? 0.42 + r() * 0.1 : 0.44 + r() * 0.12,
       palm: rain && r() < 0.22, seed: Math.floor(r() * 1e6),
       pal: rain ? RAIN[Math.floor(r() * RAIN.length)] : open ? EUC[Math.floor(r() * EUC.length)] : EUC_DENSE[Math.floor(r() * EUC_DENSE.length)],
-      ghost: open ? r() < 0.6 : r() < 0.25,
+      ghost: open ? r() < 0.6 : r() < 0.1,
     });
   }
   trees.sort((p, q) => p.y - q.y);
@@ -1724,7 +1724,7 @@ function paintEucClump(g, upx, v, kind) {
   for (const t of trees) {
     if (t.palm) palmTree(g, t.x, t.y, t.h * 1.1, px);
     else if (rain) decidTree(g, t.x, t.y, t.h, t.pal, px, false);
-    else eucTree(g, t.x, t.y, t.h, t.pal, px, rng(t.seed), { shadow: false, ghost: t.ghost, spread: open ? 1.1 : 0.85 });
+    else eucTree(g, t.x, t.y, t.h, t.pal, px, rng(t.seed), { shadow: false, ghost: t.ghost, spread: open ? 1.1 : 0.9, crown: open ? 1 : 1.4 });
   }
 }
 
@@ -2971,7 +2971,7 @@ function paintSpinifex(g, upx, v) {
   const ring = v % 3 === 0;
   const n = ring ? 1 : 2 + Math.floor(r() * 2);
   const humps = [];
-  for (let k = 0; k < n; k++) humps.push([(k - (n - 1) / 2) * 0.1 + (r() - 0.5) * 0.04, -r() * 0.03, (ring ? 0.12 : 0.05) + r() * 0.025]);
+  for (let k = 0; k < n; k++) humps.push([(k - (n - 1) / 2) * 0.1 + (r() - 0.5) * 0.04, -r() * 0.03, (ring ? 0.15 : 0.075) + r() * 0.03]);
   humps.sort((p, q) => p[1] - q[1]);
   for (const [hx, hy, hr] of humps) softShadow(g, hx + hr * 0.5, hy + 0.006, hr * 1.25, hr * 0.32, 0.28);
   const spikes = (cx, cy, rx, ry, count, cols) => {
@@ -3124,13 +3124,13 @@ function paintSaltPan(g, upx, v) {
   }
   // Brine: pink (Lake Hart / Hillier style) or a thin grey-blue sheet after rain.
   if (v % 4 < 2) {
-    blobPath(g, (r() - 0.5) * 0.5, (r() - 0.5) * 0.4, 0.3 + r() * 0.2, 0.18 + r() * 0.1, r, 10, 0.4);
+    blobPath(g, (r() - 0.5) * 0.5, (r() - 0.5) * 0.4, 0.2 + r() * 0.14, 0.12 + r() * 0.07, r, 10, 0.4);
     g.fillStyle = v % 4 === 0 ? "rgba(232,160,170,.4)" : "rgba(150,180,196,.38)";
     g.fill();
   }
   // Shoreline rings: old strand lines, concentric and faint.
   const seed = Math.floor(r() * 1e6), cx = (r() - 0.5) * 0.2, cy = (r() - 0.5) * 0.2;
-  for (const [f, col] of [[0.62, "rgba(190,160,140,.35)"], [0.78, "rgba(170,140,120,.3)"], [0.92, "rgba(150,120,100,.28)"]]) {
+  for (const [f, col] of [[0.55, "rgba(190,160,140,.18)"], [0.74, "rgba(170,140,120,.16)"]]) {
     blobPath(g, cx, cy, f, f * 0.95, rng(seed), 11, 0.18);
     g.strokeStyle = col;
     g.lineWidth = Math.max(px * 1.2, 0.012);
@@ -3148,7 +3148,7 @@ function paintSaltPan(g, upx, v) {
     }
     g.stroke();
   }
-  featherHex(g, 0.7, 1.02);
+  featherHex(g, 0.82, 1.06);
 }
 
 /** Linear dune field (Simpson, Great Sandy, Great Victoria): parallel NNW–SSE red sand ridges, lit on the west, with
@@ -3209,10 +3209,15 @@ function paintGibber(g, upx, v) {
       g.fill();
     }
   }
-  // A dry, braided creek line.
-  let x = -0.9, y = (r() - 0.5) * 0.8;
+  // A dry creek line in a third of the variants, at its own slant, so the plain does not read as stripes.
+  if (v % 3) {
+    featherHex(g, 0.62, 1.0);
+    return;
+  }
+  const slope = (r() - 0.5) * 1.2;
+  let x = -0.9, y = (r() - 0.5) * 0.6 + 0.9 * slope * 0.5;
   const pts = [[x, y]];
-  while (x < 0.9) pts.push([(x += 0.08 + r() * 0.06), (y += (r() - 0.5) * 0.12)]);
+  while (x < 0.9) pts.push([(x += 0.08 + r() * 0.06), (y += (r() - 0.5) * 0.12 - slope * 0.1)]);
   g.beginPath();
   pts.forEach(([px2, py2], k) => (k ? g.lineTo(px2, py2) : g.moveTo(px2, py2)));
   g.strokeStyle = "rgba(225,200,165,.75)";
