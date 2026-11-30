@@ -9,8 +9,12 @@
   all                    fetch + process + build everything, then check
   list                   show sources and builders
   serve                  serve web/ on http://127.0.0.1:8765
-  package                build usaciv.zip: the site to upload, with the source code inside
-                         as usaciv-source.zip
+  package                build auciv.zip: the site to upload, with the source code inside
+                         as auciv-source.zip
+
+--region au|us: the map region to build (default: [tool.auciv] region in pyproject.toml,
+which is "au"; env AUCIV_REGION also works). fetch/process/all without names then cover
+only the sources that region's builders need.
 
 --offline: never touch the network. core.fetch.OFFLINE is set, so download() of a
 cached file is a no-op and of a missing one (or any url_exists()) raises OfflineError,
@@ -31,16 +35,21 @@ import time
 from pathlib import Path
 from types import ModuleType
 
-from .build import BUILDERS
-from .core import fetch
-from .core.paths import INTERIM, WEB, WEB_DATA
-from .core.store import save_interim
-from .sources import BY_ID, SOURCES
+from .core import region as regions
+
+# Builders read the region when imported, so --region must be applied before importing them.
+regions.select_from_argv(sys.argv[1:])
+
+from .build import BUILDERS, region_sources  # noqa: E402
+from .core import fetch  # noqa: E402
+from .core.paths import INTERIM, WEB, WEB_DATA  # noqa: E402
+from .core.store import save_interim  # noqa: E402
+from .sources import BY_ID, SOURCES  # noqa: E402
 
 
-def _pick(names, registry, kind):
+def _pick(names, registry, kind, default=None):
     if not names:
-        return list(registry)
+        return list(registry) if default is None else list(default)
     unknown = [n for n in names if n not in registry]
     if unknown:
         sys.exit(f"unknown {kind}: {', '.join(unknown)}  (try: list)")
@@ -51,7 +60,7 @@ def cmd_fetch(names, force=False):
     if fetch.OFFLINE and force:
         sys.exit("--force re-downloads, which --offline forbids")
     missing = []
-    for sid in _pick(names, BY_ID, "source"):
+    for sid in _pick(names, BY_ID, "source", region_sources()):
         print(f"[fetch] {sid}{' (--offline: checking the cache)' if fetch.OFFLINE else ''}")
         if not fetch.OFFLINE:
             BY_ID[sid].fetch(force=force)
@@ -66,7 +75,7 @@ def cmd_fetch(names, force=False):
 
 
 def cmd_process(names):
-    for sid in _pick(names, BY_ID, "source"):
+    for sid in _pick(names, BY_ID, "source", region_sources()):
         t = time.time()
         print(f"[process] {sid}")
         data = BY_ID[sid].process()
@@ -151,9 +160,11 @@ def cmd_check() -> int:
 
 
 def cmd_list():
-    print("sources:")
+    used = set(region_sources())
+    print(f"region: {regions.active().key} ({regions.active().name})")
+    print("sources (* = used by this region's builders):")
     for s in SOURCES:
-        print(f"  {s.id:20} {s.info.title}")
+        print(f"  {'*' if s.id in used else ' '} {s.id:20} {s.info.title}")
     print("builders (in order):")
     for name, mod in BUILDERS.items():
         print(f"  {name:20} needs {', '.join(mod.REQUIRES) or '-'}")
@@ -174,7 +185,11 @@ def main(argv=None):
     p.add_argument("--deps", action="store_true", help="build: also run upstream builders of the named ones")
     p.add_argument("--offline", action="store_true", help="use cached downloads only; never touch the network")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--region", choices=sorted(regions.REGIONS),
+                   help="map region (default from pyproject [tool.auciv] region; applied before builders load)")
     a = p.parse_args(argv)
+    if a.region and a.region != regions.active().key:
+        sys.exit(f"--region {a.region} must be given on the command line (builders were loaded for {regions.active().key})")
     fetch.OFFLINE = a.offline
     if a.command == "fetch":
         cmd_fetch(a.names, a.force)

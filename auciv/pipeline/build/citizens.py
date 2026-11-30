@@ -24,6 +24,7 @@ from ..core.store import load_interim, write_web
 
 REQUIRES = ["acs_1yr", "cities.json"]
 PRODUCES = ["citizens.json"]
+REGIONS = {"us"}  # US data only; the AU build writes placeholders (build/au_placeholders.py)
 
 FIGURES = {"workforce": 20, "age": 10, "commute": 10}
 SPECIALIST_HIGH = 1.5

@@ -25,6 +25,7 @@ from .yields import YIELDS, economy, gdp_profile
 
 REQUIRES = ["_world", "census_boundaries", "acs_1yr", "bea_gdp", "pep_population", "resources.json"]
 PRODUCES = ["states.json"]
+REGIONS = {"us"}  # US data only; the AU build writes placeholders (build/au_placeholders.py)
 
 MIN_LABEL_KM, MAX_LABEL_KM = 14.0, 110.0  # suggested font height range, map km
 

@@ -40,12 +40,22 @@ Skills: `auciv-contracts`, `auciv-run`, `au-geography`, `usaciv-parity`.
 - M4: advisors and commerce (ports, airports, freight); polish; phone layout.
 
 ## Git
-- `main` must always serve and pass `pipeline check`. Never commit to it directly from an agent.
+Promotion flow: **feature branch → `dev` → `uat` → `master`**
+| Branch | Purpose | Who merges in |
+|---|---|---|
+| `dev` | integration: all agent work lands here first and is reviewed | agents (after their own checks pass) |
+| `uat` | user acceptance: the user inspects it in the browser | only when the user approves dev |
+| `master` | **live**: what gets published | only when the user approves uat |
+
+- Feature branches are cut from `dev` and merge back into `dev`. Never commit directly to `dev`, `uat` or `master`.
+- Promote only by merging upward: `dev` → `uat` → `master`, never sideways or backwards. Hotfixes still go through `dev`.
+- Agents never merge into `uat` or `master`; that needs the user's explicit OK each time.
+- Every promoted branch must serve and pass `pipeline check` and the unit tests.
 - One branch per task: `<agent-short-name>/<milestone>-<topic>`, e.g. `pipeline/m0-albers-grid`, `ui/m1-state-panel`.
 - Agents running in parallel use separate git worktrees (Agent tool `isolation: "worktree"`), so they never edit the same checkout.
 - Commit small and often. Prefix the message with the area: `pipeline:`, `map:`, `ui:`, `art:`, `docs:`, `contract:`, `qa:`.
 - A change to the contract (DATA_CONTRACTS.md) goes in its own `contract:` commit, merged before the code that depends on it.
-- Merge to `main` only after QA or the fact-checker has checked the branch. Merge order: contract → pipeline → front end.
+- Merge a feature branch into `dev` only after QA or the fact-checker has checked it. Merge order: contract → pipeline → front end.
 - Never commit `auciv/data/raw/`, `auciv/data/interim/`, `reference/`, secrets, or `.claude/settings.local.json`.
 
 ## Rules

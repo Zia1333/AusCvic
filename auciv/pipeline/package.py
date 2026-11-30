@@ -1,7 +1,7 @@
-"""Build the deploy package: one file, usaciv.zip in the project root. It unzips to a usaciv/ folder holding the static
-site, ready to upload as /usaciv/. (dist/usaciv/ is the same folder unzipped, kept for local testing.)
+"""Build the deploy package: one file, auciv.zip in the project root. It unzips to an auciv/ folder holding the static
+site, ready to upload as /auciv/. (dist/auciv/ is the same folder unzipped, kept for local testing.)
 
-The site gets a copy of the source code as usaciv-source.zip, linked from the in-app help, so anyone can download,
+The site gets a copy of the source code as auciv-source.zip, linked from the in-app help, so anyone can download,
 run and remix it. Both zips are deterministic (sorted entries, fixed timestamps), so rebuilding from unchanged files
 gives byte-identical archives.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .core.paths import ROOT, WEB
 
-NAME = "usaciv"
+NAME = "auciv"
 DIST = ROOT / "dist"
 SITE = DIST / NAME
 SOURCE_ZIP = f"{NAME}-source.zip"
@@ -81,6 +81,10 @@ def cmd_package() -> None:
     bundle = ROOT / f"{NAME}.zip"
     site_size = _zip(bundle, _files(SITE, ["."]), SITE, NAME)
     (DIST / f"{NAME}-site.zip").unlink(missing_ok=True)  # older layout
+    # Outputs under the usaciv names this fork used to write (never the reference copy, which lives elsewhere).
+    (ROOT / "usaciv.zip").unlink(missing_ok=True)
+    if (DIST / "usaciv").is_dir():
+        shutil.rmtree(DIST / "usaciv")
 
     mb = lambda b: f"{b / 1e6:.1f} MB"
     print(f"{bundle.name}  ({mb(site_size)})  ← upload this: it unzips to {NAME}/ ({n_site} site files + {SOURCE_ZIP})")

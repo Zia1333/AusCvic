@@ -13,12 +13,29 @@ import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
 import { drawIcon, hasIcon } from "../icons.js";
-import { drawTerrainGlyphs, GLYPHS_MIN_RPX } from "./art/terrain.js";
+import { drawTerrainGlyphs, drawGroundShapes, GLYPHS_MIN_RPX } from "./art/terrain.js";
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
+import { clearSprites } from "./art/sprites.js";
+import { clearTerrainPlans } from "./art/terrain.js";
+import { clearCitySprites } from "./art/city.js";
+import { clearWaterPatterns } from "./art/water.js";
+import { clearIconCache } from "../icons.js";
+import { clearBannerSprites } from "./banners.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
+
+/** Drop every cached sprite, pattern and stamp plan the renderer keeps in offscreen canvases (they are blank after
+ *  a canvas context loss). The next render repaints what it needs. See render/canvasLoss.js. */
+export function resetRenderCaches() {
+  clearSprites();
+  clearTerrainPlans();
+  clearCitySprites();
+  clearWaterPatterns();
+  clearIconCache();
+  clearBannerSprites();
+}
 export { cityIsDot } from "./art/city.js";
 
 /**
@@ -187,6 +204,7 @@ export function drawStatic(ctx, vp, w, opts) {
   lap("grid");
   upTo(Z.GLYPHS);
   if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
+  else if (!opts.lens) drawGroundShapes(ctx, w, { s }); // shapes that read at every zoom (AU salt lakes)
   lap("glyphs");
 
   // 5. Rivers and borders, clipped to the world rectangle.
@@ -320,7 +338,7 @@ function drawEdgeFog(ctx, vp, W, H) {
 
 
 function drawBorders(ctx, w, s, Rpx, lens) {
-  // Inner colour band per state (Civ-style), then the edge lines.
+  // Inner colour band per state (strategy-game style), then the edge lines.
   for (const [st, segs] of w.bands) {
     ctx.beginPath();
     for (let k = 0; k < segs.length; k += 8) {
@@ -557,9 +575,35 @@ function drawBandEdge(ctx, w, r0, r1, c0, c1, s) {
 
 // --- state names (screen space) ------------------------------------------------------------------------------------
 
-export function stateLabelAlpha(lbl, Rpx, s) {
+export function stateLabelAlpha(lbl, Rpx, s, au = false) {
   const px = lbl.size * s;
+  // AU (STYLE_AU.md §3.2): a full name that nearly fits is shown at the 9 px floor, so it fades in from ~6 px.
+  if (au && lbl.text.length > 3) return smoothstep(4.5, 6.5, px) * (1 - smoothstep(13, 22, Rpx));
   return smoothstep(8, 13, px) * (1 - smoothstep(13, 22, Rpx));
+}
+
+/** Minimum readable size (css px) of a full state name in AU. */
+const AU_LABEL_MIN_PX = 9;
+
+/** Corners of a label's own rotated box (screen px): centre (x, y), half sizes (hw, hh), angle. */
+function labelCorners(x, y, hw, hh, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+}
+
+/** Separating-axis test of two convex quads (4 corners each): true when they overlap. */
+function quadsOverlap(P, Q) {
+  for (const poly of [P, Q]) {
+    for (let k = 0; k < 4; k++) {
+      const [x0, y0] = poly[k], [x1, y1] = poly[(k + 1) % 4];
+      const nx = y0 - y1, ny = x1 - x0;
+      let pMin = Infinity, pMax = -Infinity, qMin = Infinity, qMax = -Infinity;
+      for (const [x, y] of P) { const d = x * nx + y * ny; pMin = Math.min(pMin, d); pMax = Math.max(pMax, d); }
+      for (const [x, y] of Q) { const d = x * nx + y * ny; qMin = Math.min(qMin, d); qMax = Math.max(qMax, d); }
+      if (pMax <= qMin || qMax <= pMin) return false;
+    }
+  }
+  return true;
 }
 
 // Cells per state (for sizing postal-code labels of small states). Cached on w.
@@ -582,12 +626,22 @@ function drawStateLabels(ctx, vp, w, Rpx) {
   // Biggest labels first; a label that would collide with one already placed is dropped.
   const order = [...w.stateLabels].sort((a, b) => b.size - a.size);
   const placed = [];
+  // AU (STYLE_AU.md §3.2): labels collide by their own rotated boxes, not by axis-aligned bounds, and full names
+  // have a 9 px floor; a two-line label (NORTHERN / TERRITORY) stacks its lines. The US keeps its original rules.
+  const au = w.region === "au";
   for (const lbl of order) {
-    let a = stateLabelAlpha(lbl, Rpx, s);
-    if (a < 0.02) continue;
-    let px = Math.min(lbl.size * s, 110);
+    let a = stateLabelAlpha(lbl, Rpx, s, au);
     const abbr = lbl.text.length <= 3;
-    if (abbr) {
+    if (a < 0.02 && !(au && abbr)) continue;
+    let px = Math.min(lbl.size * s, 110);
+    if (au && !abbr) px = Math.max(px, AU_LABEL_MIN_PX);
+    if (abbr && au) {
+      // AU (STYLE_AU.md §3.2): the ACT is the only abbreviation; it sits at the 9 px floor from the national view
+      // until the state names fade out, beside its tiny territory rather than inside it.
+      px = 9 + Math.min(4, Math.max(0, (Rpx - 6) * 0.5));
+      a = smoothstep(3.5, 4.5, Rpx) * (1 - smoothstep(13, 22, Rpx));
+      if (a < 0.02) continue;
+    } else if (abbr) {
       // Small states (DE, RI, CT, NJ, MD, DC...): a modest postal code that must fit the state on screen.
       const extent = Math.sqrt(cells[lbl.state] || 1) * Rpx * 1.6;
       px = Math.min(px, 15, extent * 0.42);
@@ -596,16 +650,39 @@ function drawStateLabels(ctx, vp, w, Rpx) {
     }
     const sx = (lbl.x - vp.x0) * s, sy = (lbl.y - vp.y0) * s;
     if (sx < -600 || sy < -200 || sx > vp.cssW + 600 || sy > vp.cssH + 200) continue;
-    // Axis-aligned box of the rotated text (approximate width from the em estimate).
-    const tw = px * (lbl.text.length * 0.78 + LABEL_SPACING * (lbl.text.length - 1)), th = px * 0.8;
-    const c = Math.abs(Math.cos(lbl.angle)), sn = Math.abs(Math.sin(lbl.angle));
-    const bw = (tw * c + th * sn) / 2, bh = (tw * sn + th * c) / 2;
-    const box = [sx - bw, sy - bh, sx + bw, sy + bh];
-    if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) continue;
-    placed.push(box);
+    const lines = au && lbl.lines ? lbl.lines : [lbl.text];
+    const lineGap = px * 1.12; // baseline to baseline of a two-line label
+    if (au) {
+      // The text's own rotated box (approximate width from the em estimate).
+      const longest = Math.max(...lines.map((t) => t.length));
+      const tw = px * (longest * 0.78 + LABEL_SPACING * (longest - 1)), th = px * 0.8 + lineGap * (lines.length - 1);
+      const quad = labelCorners(sx, sy, tw / 2, th / 2, lbl.angle);
+      if (placed.some((p) => quadsOverlap(p, quad))) continue;
+      placed.push(quad);
+    } else {
+      // Axis-aligned box of the rotated text (approximate width from the em estimate).
+      const tw = px * (lbl.text.length * 0.78 + LABEL_SPACING * (lbl.text.length - 1)), th = px * 0.8;
+      const c = Math.abs(Math.cos(lbl.angle)), sn = Math.abs(Math.sin(lbl.angle));
+      const bw = (tw * c + th * sn) / 2, bh = (tw * sn + th * c) / 2;
+      const box = [sx - bw, sy - bh, sx + bw, sy + bh];
+      if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) continue;
+      placed.push(box);
+    }
+    if (lines.length > 1) {
+      lines.forEach((text, k) => drawLabelText(ctx, { ...lbl, text }, sx, sy, px, a, abbr, spaced, (k - (lines.length - 1) / 2) * lineGap));
+      continue;
+    }
+    drawLabelText(ctx, lbl, sx, sy, px, a, abbr, spaced, 0);
+  }
+}
+
+/** One line of a state label, centred at (sx, sy) and rotated by lbl.angle, `dy` px below the centre line. */
+function drawLabelText(ctx, lbl, sx, sy, px, a, abbr, spaced, dy) {
+  {
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(lbl.angle);
+    if (dy) ctx.translate(0, dy);
     ctx.font = `${abbr ? "bold " : ""}${px.toFixed(1)}px ${LABEL_FONT}`;
     ctx.lineWidth = Math.max(abbr ? 2.5 : 1.5, px * 0.07);
     ctx.strokeStyle = `rgba(25,18,10,${(abbr ? 0.6 : 0.45) * a})`;

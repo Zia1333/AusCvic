@@ -19,10 +19,14 @@ import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./rend
 import { installExtensions } from "./ext/index.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
+import { setLocale, L, dataAbsent } from "./app/locale.js";
+import { watchCanvas, onCanvasLoss, isLost } from "./render/canvasLoss.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
 async function loadJSON(name, optional = false) {
+  // A file the region's build never writes (app/locale.js absentData) is not requested at all: no 404 in the console.
+  if (optional && dataAbsent(name)) return null;
   try {
     const r = await fetch(`data/${name}.json`);
     if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
@@ -44,6 +48,11 @@ const snapshotModule = import("./render/snapshot.js").catch(() => null);
 const PANEL_W = 394; // city panel width + margins (css #city-panel)
 const TOPBAR_H = 40;
 const CACHE_MARGIN = 160; // css px of map rendered beyond each edge of the viewport, so short pans are a blit
+// The static cache is the viewport plus that margin, at device resolution. On big hi-dpi screens the margin shrinks so
+// the cache stays under MAX_CACHE_PX (~80 MB of RGBA) and MAX_CACHE_SIDE per side: one huge canvas per open tab is
+// what tips Chrome into dropping canvas backing stores under memory pressure.
+const MAX_CACHE_PX = 20e6;
+const MAX_CACHE_SIDE = 8192;
 const PAN_LEAD = 0.6; // a pan that runs off the cache re-renders it shifted this share of the margin ahead
 const DOUBLE_MS = 260;
 const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
@@ -54,10 +63,13 @@ async function main() {
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
     loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
   ]);
-  const lensFile = lenses && Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
+  setLocale(world);
+  const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
   const w = prepareWorld(world, cities, { resources });
+  // Resources exist only when resources.json maps at least one site (AU has none until M3).
+  const hasResources = !!w.resources?.count;
   const state = {
-    cities, lens: null, band: null, hoverCell: -1, selectedCity: null, selectedState: null, showResources: !!w.resources,
+    cities, lens: null, band: null, hoverCell: -1, selectedCity: null, selectedState: null, showResources: hasResources,
     highlight: null, // {cells?, cities?, states?, resources?, dimOthers?, color?} (render/overlays.js)
     resourceFilter: null, // {types?: Set<typeId>, minValue?: number}
   };
@@ -88,7 +100,7 @@ async function main() {
   let animTimer = 0;
   let lastCamSig = "";
   let lastUrlCamSig = "";
-  const perf = { static: [], frame: [], warm: [] }; // ms per static render / frame / idle warm-up strip
+  const perf = { static: [], frame: [], warm: [], recoveries: [] }; // ms per static render / frame / idle warm-up strip
 
   const minimap = new Minimap(document.getElementById("minimap"), w, cam, (x, y) => {
     userMoved = true;
@@ -96,14 +108,17 @@ async function main() {
     requestDraw();
     url.schedule();
   });
-  const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states });
-  const help = initHelp();
+  const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states, cities, hasResources });
+  const help = initHelp({
+    cities: cities.length > 0, lenses: lensFile.lenses.length > 0, resources: hasResources,
+    stateNoun: L().stateNoun, statesNoun: L().statesNoun,
+  });
 
   // --- static layer cache ----------------------------------------------------------------------------------------
   // Tiles, glyphs, rivers, borders, labels and resources are rendered into an offscreen canvas covering the view
   // plus a margin. Panning blits it; zooming blits it scaled and re-renders once the camera settles.
-  const cache = { cv: document.createElement("canvas"), key: null, vp: null, hits: { resources: [] } };
-  const cctx = cache.cv.getContext("2d");
+  const cache = { cv: watchCanvas(document.createElement("canvas")), key: null, vp: null, hits: { resources: [] } };
+  let cctx = cache.cv.getContext("2d");
   // Each registered layer's id, visibility and own sig() are part of the key, so toggling or restyling a layer
   // re-renders the cache (and nothing else does).
   const layersSig = () => staticLayers.map((l) => {
@@ -126,11 +141,12 @@ async function main() {
     const t0 = performance.now();
     const s = cam.scale;
     const v = cam.view();
-    const m = CACHE_MARGIN / s;
+    const margin = cacheMargin();
+    const m = margin / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
     const vp = {
       x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr,
-      cssW: cam.w + 2 * CACHE_MARGIN, cssH: cam.h + 2 * CACHE_MARGIN,
+      cssW: cam.w + 2 * margin, cssH: cam.h + 2 * margin,
     };
     const W = Math.ceil(vp.cssW * dpr), H = Math.ceil(vp.cssH * dpr);
     if (cache.cv.width !== W || cache.cv.height !== H) {
@@ -146,6 +162,46 @@ async function main() {
     cache.vp = vp;
     cache.key = cacheKey();
     record(perf.static, performance.now() - t0);
+  }
+
+  // CACHE_MARGIN, or less when the cache would pass MAX_CACHE_PX / MAX_CACHE_SIDE (css px, >= 0).
+  function cacheMargin() {
+    const a = dpr * dpr, sw = cam.w + cam.h;
+    // (w + 2m)(h + 2m)·dpr² <= MAX_CACHE_PX  <=>  4m² + 2m(w + h) + wh - MAX/dpr² <= 0
+    const byArea = (-sw + Math.sqrt(Math.max(0, sw * sw - 4 * (cam.w * cam.h - MAX_CACHE_PX / a)))) / 4;
+    const bySide = (MAX_CACHE_SIDE / dpr - Math.max(cam.w, cam.h)) / 2;
+    return Math.max(0, Math.floor(Math.min(CACHE_MARGIN, byArea, bySide)));
+  }
+
+  // --- canvas loss recovery ------------------------------------------------------------------------------------
+  // A 2D canvas can lose its backing store (GPU reset, memory pressure, back/forward cache); it comes back blank.
+  // Every canvas the map keeps is watched (render/canvasLoss.js): on loss or restore, drop the sprite caches, swap
+  // in a fresh static cache and minimap thumbnail, and redraw. Lifecycle events run the same check, since a loss
+  // can happen while the page is hidden or frozen.
+  function freshCanvas(w0 = 1, h0 = 1) {
+    const cv = watchCanvas(document.createElement("canvas"));
+    cv.width = w0;
+    cv.height = h0;
+    return cv;
+  }
+  function recoverCanvases(reason = "manual") {
+    perf.recoveries.push({ reason, t: Math.round(performance.now()) });
+    if (perf.recoveries.length > 20) perf.recoveries.shift();
+    if (typeof mapRender.resetRenderCaches === "function") mapRender.resetRenderCaches();
+    cache.cv = freshCanvas();
+    cctx = cache.cv.getContext("2d");
+    cache.key = null;
+    warm.cv = null;
+    warm.jobs = [];
+    if (minimap.base) minimap.base = freshCanvas(minimap.base.width, minimap.base.height);
+    invalidateHighlight();
+    minimap.rebuild(); // repaints the thumbnail and the minimap canvas (a no-op while that one is still lost)
+    requestDraw();
+  }
+  // True when a canvas the map draws with or blits from has lost its context.
+  const anyCanvasLost = () => isLost(ctx) || isLost(cctx) || isLost(minimap.canvas) || isLost(minimap.base);
+  function checkCanvases(reason) {
+    if (anyCanvasLost()) recoverCanvases(reason);
   }
 
   // --- sprite warm-up ----------------------------------------------------------------------------------------
@@ -207,6 +263,9 @@ async function main() {
   }
 
   function draw(moving) {
+    // The visible canvas is gone until it fires "contextrestored" (which recovers and redraws).
+    if (isLost(ctx)) return;
+    if (isLost(cctx) || isLost(minimap.base)) recoverCanvases("draw");
     const t0 = performance.now();
     const v = cam.view();
     const c = cache.vp;
@@ -307,16 +366,52 @@ async function main() {
     if (!Number.isFinite(x0)) return { x0: HOME_M, y0: HOME_M, x1: world.width - HOME_M, y1: world.height - HOME_M };
     return { x0: x0 - g.R, y0: y0 - g.R, x1: x1 + g.R, y1: y1 + g.R };
   })();
-  // Portrait phones: the whole country would be a thin strip between big bands of fog, so start closer in.
   const isPortraitPhone = () => cam.w <= 700 && cam.h > cam.w * 1.15;
-  const PORTRAIT_ZOOM = 1.3; // the country fills the width (Maine and Washington crop a little; banners stay on screen)
+  // Phones: Australia is about as tall as it is wide, so a portrait screen is width-bound. The whole land (Steep
+  // Point to Cape Byron, Cape York to Tasmania) is framed edge to edge with a small margin, inside the safe area and
+  // between the top bar and the lens dock as they are actually laid out. City banners are not drawn at this zoom,
+  // so the desktop's wide banner margins are not needed. (usaciv zooms 1.3x past the fit and crops both coasts.)
+  const PHONE_PAD = 10;
   // The scale that frames the whole land in the visible area (URL zoom levels are relative to it).
   const fitIn = (a, padFrac = 0.1) => {
-    const padX = Math.min(HOME_PAD_X, (a.x1 - a.x0) * padFrac);
-    const s = Math.min((a.x1 - a.x0 - 2 * padX) / (landBox.x1 - landBox.x0), (a.y1 - a.y0 - 2 * HOME_PAD_Y) / (landBox.y1 - landBox.y0));
+    const phone = isMobile();
+    const padX = phone ? PHONE_PAD : Math.min(HOME_PAD_X, (a.x1 - a.x0) * padFrac);
+    const padY = phone ? PHONE_PAD : HOME_PAD_Y;
+    const s = Math.min((a.x1 - a.x0 - 2 * padX) / (landBox.x1 - landBox.x0), (a.y1 - a.y0 - 2 * padY) / (landBox.y1 - landBox.y0));
     return s > 0 && Number.isFinite(s) ? s : cam.scale || 1;
   };
-  const fitScale = () => fitIn(visibleArea(false, false));
+  // Safe-area insets (notch, rounded corners, home indicator) in css px, from env() via a hidden probe element.
+  let insetProbe = null;
+  function safeInsets() {
+    if (!insetProbe) {
+      insetProbe = document.createElement("div");
+      insetProbe.setAttribute("aria-hidden", "true");
+      insetProbe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;" +
+        "padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+      document.body.appendChild(insetProbe);
+    }
+    const cs = getComputedStyle(insetProbe);
+    const px = (v) => parseFloat(v) || 0;
+    return { t: px(cs.paddingTop), r: px(cs.paddingRight), b: px(cs.paddingBottom), l: px(cs.paddingLeft) };
+  }
+  // The area the home view frames: the visible area without docks or panels, minus the safe-area insets and, on
+  // phones, whatever the top bar and the bottom lens dock really cover (both grow with the safe area).
+  function homeArea() {
+    const a = { ...visibleArea(false, false) };
+    const ins = safeInsets();
+    a.x0 = Math.max(a.x0, ins.l);
+    a.x1 = Math.min(a.x1, cam.w - ins.r);
+    a.y0 = Math.max(a.y0, ins.t);
+    a.y1 = Math.min(a.y1, cam.h - ins.b);
+    if (isMobile()) {
+      const top = document.getElementById("topbar")?.getBoundingClientRect();
+      if (top && top.height > 0) a.y0 = Math.max(ins.t, top.bottom);
+      const dr = document.querySelector(".lens-dock")?.getBoundingClientRect();
+      if (dr && dr.height > 0 && dr.top > a.y0 + 100) a.y1 = Math.min(cam.h - ins.b, dr.top);
+    }
+    return a;
+  }
+  const fitScale = () => fitIn(homeArea());
   // The furthest zoom-out allowed: a bit beyond the home view, and always far enough that the whole country fits
   // beside open docks (an advisor dashboard at 1024 px leaves only ~560 px of map).
   function updateMinScale(fs = fitScale()) {
@@ -327,9 +422,9 @@ async function main() {
   }
   // Centre and scale of the home view.
   function homeView() {
-    const fs = fitScale();
-    const s = isPortraitPhone() ? fs * PORTRAIT_ZOOM : fs;
-    const a = visibleArea(false, false);
+    const a = homeArea();
+    const fs = fitIn(a);
+    const s = fs;
     const cx = (landBox.x0 + landBox.x1) / 2, cy = (landBox.y0 + landBox.y1) / 2;
     // Put the land's centre in the middle of the visible area, not of the whole canvas.
     return { x: cx - ((a.x0 + a.x1) / 2 - cam.w / 2) / s, y: cy - ((a.y0 + a.y1) / 2 - cam.h / 2) / s, s, fs };
@@ -533,16 +628,17 @@ async function main() {
   const stateName = (idx) => states?.[idx]?.name || w.raw.states[idx]?.name || "State";
 
   function describeCanvas() {
-    const parts = ["Hex map of the contiguous United States", state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
+    const parts = [`Hex map of ${L().mapName}`, state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
     if (state.selectedCity) parts.push(`${state.selectedCity.name} selected`);
     else if (state.selectedState != null) parts.push(`${stateName(state.selectedState)} selected`);
     canvas.setAttribute("aria-label", parts.join(", "));
   }
 
   const panelCtx = () => ({
-    w, nation, states, cities,
+    w, nation, states, cities, sources: sources || [],
     onClose: () => clearSelection(),
-    onPedia: () => pedia.open("Yields"),
+    // AU state panels hold land cover and borders but no yields yet: their Almanac page is States.
+    onPedia: () => pedia.open(L().region === "au" && state.selectedState != null ? "States" : "Yields"),
     onState: (idx) => selectState(idx, { fly: true }),
     onCity: (city) => selectCity(city, { fly: true }),
   });
@@ -594,12 +690,19 @@ async function main() {
   installSheetSwipe(() => clearSelection());
 
   // --- URL state -------------------------------------------------------------------------------------------------
-  // #state= accepts a FIPS code ("48", "6"), a postal code ("TX", "tx") or a name ("Texas"). Links keep the form
-  // they were opened with; the app itself writes FIPS.
+  // #state= accepts the state's code from world.json `fips` (US FIPS "48", or "6" for "06"; AU ABS STE code "1"…"8"),
+  // a postal code ("TX", "nsw") or a name ("Texas", "New_South_Wales"). Links keep the form they were opened with;
+  // the app itself writes `fips`. A code is tried as written, then zero-padded (US FIPS are two digits), then unpadded.
   function stateFromHash(ref) {
     const t = String(ref ?? "").trim();
     if (!t) return -1;
-    if (/^\d{1,2}$/.test(t)) return stateIndex(w, t.padStart(2, "0"));
+    if (/^\d{1,2}$/.test(t)) {
+      for (const code of [t, t.padStart(2, "0"), String(Number(t))]) {
+        const k = stateIndex(w, code);
+        if (k >= 0) return k;
+      }
+      return -1;
+    }
     const k = stateIndex(w, t.toUpperCase());
     if (k >= 0) return k;
     const name = t.toLowerCase().replace(/[_+]/g, " ");
@@ -660,7 +763,12 @@ async function main() {
     if (b) b.innerHTML = html;
     return b;
   };
-  setBtn("btn-share", `${icon("share", "🔗", { size: 15 })}<span class="lbl">Share</span>`);
+  const brandEl = document.querySelector("#topbar .brand");
+  if (brandEl) {
+    brandEl.title = L().brand;
+    brandEl.querySelector(".brand-text").textContent = L().brand;
+  }
+  setBtn("btn-share",`${icon("share", "🔗", { size: 15 })}<span class="lbl">Share</span>`);
   setBtn("btn-help", icon("help", "?", { size: 15 }));
   setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">Almanac</span>`);
   const searchIc = document.querySelector(".search-ic");
@@ -669,7 +777,12 @@ async function main() {
 
   const search = initSearch({
     cities,
-    states: w.raw.states.map((s, i) => ({ name: states?.[i]?.name || s.name, abbr: s.abbr, population: states?.[i]?.population })),
+    states: w.raw.states.map((s, i) => {
+      const name = states?.[i]?.name || s.name;
+      return { name, abbr: s.abbr, population: states?.[i]?.population, kind: L().stateKind(name) };
+    }),
+    // Without cities (AU until M1) the box searches states and territories only, and says so.
+    placeholder: L().searchPlaceholder(cities.length > 0),
     onPick(r) {
       if (r.kind === "city") selectCity(r.city, { fly: true });
       else selectState(r.index, { fly: true });
@@ -777,8 +890,17 @@ async function main() {
     lens: state.lens,
     formatValue: (lens, t) => formatLensValue(lens, lensValueAt(lens, t)),
     selection: state.selectedCity ? { kind: "city", name: state.selectedCity.name }
-      : state.selectedState != null ? { kind: "state", name: stateName(state.selectedState) } : null,
+      : state.selectedState != null ? { kind: "state", name: stateName(state.selectedState), label: L().stateKind(stateName(state.selectedState)) } : null,
+    brand: L().brand,
+    credit: shareCredit,
   });
+  // "Data: ABS, Geoscience Australia, NOAA, Natural Earth": the publishers in sources.json, shortened.
+  const PUBLISHER_SHORT = { "Australian Bureau of Statistics": "ABS", "U.S. Census Bureau": "Census" };
+  const shareCredit = (() => {
+    const names = [...new Set((sources || []).map((s) => String(s.publisher || "").replace(/\s*\(.*\)\s*$/, "").trim()).filter(Boolean))]
+      .map((p) => PUBLISHER_SHORT[p] || p.replace(/^NOAA .*/, "NOAA"));
+    return names.length ? `Data: ${names.join(", ")}` : "";
+  })();
   const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const share = initShare({
     button: document.getElementById("btn-share"),
@@ -786,7 +908,7 @@ async function main() {
     beforeCopy: () => url.flush(),
     fileName: () => {
       const sel = shareInfo().selection;
-      return `united-states-${state.lens?.id || "terrain"}${sel ? "-" + slug(sel.name) : ""}.png`;
+      return `${L().slug}-${state.lens?.id || "terrain"}${sel ? "-" + slug(sel.name) : ""}.png`;
     },
     onToast: toast,
   });
@@ -818,7 +940,7 @@ async function main() {
   // --- resources toggle + minimap toggle -------------------------------------------------------------------------
   const resBtn = document.getElementById("btn-res");
   if (resBtn) {
-    resBtn.hidden = !w.resources;
+    resBtn.hidden = !hasResources;
     resBtn.innerHTML = `${icon("resources", "⛏️", { size: 15 })}<span>Resources</span>`;
     const sync = () => {
       resBtn.classList.toggle("active", state.showResources);
@@ -1122,7 +1244,7 @@ async function main() {
       const all = [null, ...lensFile.lenses];
       const step = e.shiftKey ? -1 : 1;
       setLens(all[(all.indexOf(state.lens) + step + all.length) % all.length]);
-    } else if (k === "r" && w.resources) resBtn?.click();
+    } else if (k === "r" && hasResources) resBtn?.click();
   });
   window.addEventListener("keyup", (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1130,7 +1252,21 @@ async function main() {
   });
   window.addEventListener("blur", () => { held.clear(); updatePan(); });
   window.addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", () => !document.hidden && resize());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    checkCanvases("visible");
+    resize();
+  });
+  // Back from the back/forward cache: canvases may have been discarded while frozen, so rebuild unconditionally.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    recoverCanvases("pageshow");
+    resize();
+  });
+  watchCanvas(canvas);
+  watchCanvas(minimap.canvas);
+  watchCanvas(minimap.base);
+  onCanvasLoss(({ lost, restored }) => recoverCanvases(lost ? (restored ? "lost+restored" : "lost") : "restored"));
 
   // --- extension API ---------------------------------------------------------------------------------------------
   // The `app` object handed to ext/*/install(app) and exposed as window.__app. See the README of this API in
@@ -1175,6 +1311,8 @@ async function main() {
     // drawing
     requestDraw,
     invalidate() { cache.key = null; invalidateHighlight(); requestDraw(); },
+    // Rebuild every offscreen canvas and redraw (what a canvas context loss triggers; also handy from the console).
+    recoverCanvases: () => recoverCanvases("app"),
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");
       const k = overlays.findIndex((x) => x.id === o.id && o.id != null);
@@ -1202,7 +1340,7 @@ async function main() {
     highlightBounds: (h = state.highlight) => highlightBounds(w, h),
     setResourceFilter(f) { state.resourceFilter = f || null; requestDraw(); },
     setShowResources(on) {
-      if (!!on !== state.showResources && w.resources) resBtn?.click();
+      if (!!on !== state.showResources && hasResources) resBtn?.click();
     },
     // selection, lenses, camera
     selectCity(city, { fly = true } = {}) {

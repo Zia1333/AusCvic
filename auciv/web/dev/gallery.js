@@ -7,7 +7,7 @@
 // every icon, banners.
 // Everything here is synthetic except the banners, which use real cities from data/cities.json.
 import { prepareWorld, applyLens, terrainColors } from "../js/world.js";
-import { resolveTables, COVER } from "../js/terrain.js";
+import { resolveTables, COVER, COVER_AU, REGION } from "../js/terrain.js";
 import { STATE_PALETTE } from "../js/color.js";
 import { drawStatic } from "../js/render/map.js";
 import { drawTerrainGlyphs, GLYPHS_MIN_RPX, terrainArtStats } from "../js/render/art/terrain.js";
@@ -89,7 +89,9 @@ function hexPathAt(ctx, grid, i, f = 1) {
 }
 
 // A world.json-shaped object for prepareWorld(). cell(c, r) → {owner, water, relief, cover, elev, pct: {..}}.
-function synthWorld(cols, rows, cell, { rivers = [], states = 2 } = {}) {
+// region "au" uses the AU cover table (DATA_CONTRACTS.md); `projection` (see auProjection) places the grid on the
+// map so the art's geography (tropics, field bands) works as on a real world.json.
+function synthWorld(cols, rows, cell, { rivers = [], states = 2, region = REGION.US, projection = null } = {}) {
   const n = cols * rows;
   const W = Math.sqrt(3) * R, H = 1.5 * R;
   const keys = ["forest", "crop", "pasture", "grass", "shrub", "wetland", "developed"];
@@ -97,10 +99,11 @@ function synthWorld(cols, rows, cell, { rivers = [], states = 2 } = {}) {
     version: 2, grid: { radius: R, cols, rows }, width: cols * W + W / 2, height: (rows - 1) * H + 2 * R, margin: 0,
     owner: new Array(n), county: new Array(n).fill(-1), elev: new Array(n), water: new Array(n), relief: new Array(n),
     cover: new Array(n), pct: Object.fromEntries(keys.map((k) => [k, new Array(n).fill(0)])),
-    tables: resolveTables(null),
+    tables: resolveTables(null, region),
     states: [{ fips: "90", abbr: "AL", name: "Alpha" }, { fips: "91", abbr: "BE", name: "Beta" }].slice(0, states),
     counties: [], rivers,
   };
+  if (projection) world.projection = projection;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
@@ -110,6 +113,7 @@ function synthWorld(cols, rows, cell, { rivers = [], states = 2 } = {}) {
       world.relief[i] = d.water ? 0 : d.relief ?? 0;
       world.cover[i] = d.water ? 0 : d.cover ?? 0;
       world.elev[i] = d.elev ?? 200;
+      if (d.elevMax != null) (world.elev_max ??= new Array(n).fill(null))[i] = d.elevMax;
       for (const [k, v] of Object.entries(d.pct || {})) world.pct[k][i] = v;
     }
   }
@@ -178,6 +182,101 @@ function renderTerrain() {
         if (Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, [i], w, { Rpx, s, lod: lodFor(Rpx) });
       });
     });
+  }
+}
+
+// --- 1b. Australian terrain specimens ------------------------------------------------------------------------------
+
+/** A world.json `projection` (Australian Albers, EPSG:3577 parameters, margin 0) that puts map point (atX, atY) km at
+ *  (lon, lat), so a synthetic grid sits at a real latitude (pipeline/core/geo.py Albers + MapProjection). */
+function auProjection(lon, lat, atX, atY) {
+  const p = { name: "Australian Albers (gallery)", crs: "EPSG:3577", sphere_km: 6371.0088, lat1: -18, lat2: -36, lat0: 0, lon0: 132, margin: 0 };
+  const RAD = Math.PI / 180, RE = p.sphere_km;
+  const n = (Math.sin(p.lat1 * RAD) + Math.sin(p.lat2 * RAD)) / 2;
+  const c = Math.cos(p.lat1 * RAD) ** 2 + 2 * n * Math.sin(p.lat1 * RAD);
+  const rho0 = (RE * Math.sqrt(c - 2 * n * Math.sin(p.lat0 * RAD))) / n;
+  const rho = (RE * Math.sqrt(c - 2 * n * Math.sin(lat * RAD))) / n, th = n * (lon - p.lon0) * RAD;
+  const X = rho * Math.sin(th), Y = rho0 - rho * Math.cos(th);
+  return { ...p, min_x: X - atX, max_y: Y + atY };
+}
+
+const AU_COVERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, "foreign"];
+const PCT_KEY_AU = { 1: "forest", 2: "forest", 3: "grass", 4: "shrub", 5: "grass", 7: "crop", 8: "wetland", 9: "developed" };
+const RELIEF_ELEV_AU = [220, 600, 1150, 2000]; // Australia tops out at 2,228 m: "Peaks" barely exists
+
+function renderTerrainAU() {
+  const sec = section("terrain-au", "Terrain: Australia",
+    "The AU land-cover table (world.json <code>tables.cover</code> keys <code>forest_closed … barren</code>; ids 1–3 and 6 " +
+    "reuse US slots), drawn by the same <code>drawTerrainGlyphs()</code>: the art picks AU kinds from the keys. Each group is " +
+    "a synthetic world placed at a real latitude with an Australian Albers <code>projection</code>, so the closed forest turns " +
+    "to rainforest and termite mounds appear in the tropics, and wetland on the sea coast turns to mangroves. Ice (11) is " +
+    "reserved and unused in AU. Hex shading is off.");
+  const tables = resolveTables(null, REGION.AU);
+  const coverName = (c) => (c === "foreign" ? "Foreign land" : tables.cover.find((t) => t.id === c)?.name ?? `cover ${c}`);
+  const groups = [
+    { name: "34°S", lon: 147, lat: -34, rows: [
+      { name: "Flat", relief: 0 }, { name: "Hills", relief: 1 }, { name: "Mountains", relief: 2 }, { name: "Peaks", relief: 3 },
+      { name: "Flat, 35% forest", relief: 0, forest: 35 }, { name: "Hills, 35% forest", relief: 1, forest: 35 },
+    ] },
+    { name: "15°S", lon: 133, lat: -15, rows: [{ name: "Flat, tropics", relief: 0 }, { name: "Hills, tropics", relief: 1 }] },
+    { name: "17°S", lon: 141, lat: -17, rows: [{ name: "Flat, sea coast", relief: 0 }], coast: true },
+  ];
+  const W = Math.sqrt(3) * R, H = 1.5 * R;
+  for (const gp of groups) {
+    const cols = AU_COVERS.length, rows = gp.rows.length + (gp.coast ? 1 : 0);
+    const world = synthWorld(cols, rows, (c, r) => {
+      if (r >= gp.rows.length) return { owner: -1, water: 2, elev: -30 }; // the sea below the coast row
+      const cv = AU_COVERS[c], rs = gp.rows[r];
+      if (cv === "foreign") return { owner: -2, cover: 0, relief: rs.relief, elev: RELIEF_ELEV_AU[rs.relief] };
+      const pct = {};
+      if (PCT_KEY_AU[cv]) pct[PCT_KEY_AU[cv]] = rs.forest ? 55 : 85;
+      if (rs.forest && PCT_KEY_AU[cv] !== "forest") pct.forest = rs.forest;
+      if (rs.forest && PCT_KEY_AU[cv] === "forest") pct.forest = 90;
+      if (!rs.forest && cv === COVER_AU.FOREST_OPEN) pct.forest = 55;
+      return { owner: 0, cover: cv, relief: rs.relief, elev: RELIEF_ELEV_AU[rs.relief], pct };
+    }, { region: REGION.AU, projection: auProjection(gp.lon, gp.lat, (cols * W) / 2, (rows * H) / 2) });
+    gp.w = prepareWorld(world, []);
+    gp.w.shadeK.fill(0);
+    gp.w.terrainColors = terrainColors(gp.w);
+    applyLens(gp.w, null);
+  }
+  const nRows = groups.reduce((a, gp) => a + gp.rows.length, 0);
+  for (const Rpx of TIERS) {
+    const s = Rpx / R;
+    const colW = Math.max(Math.sqrt(3) * Rpx + 26, 92), rowH = Math.max(2 * Rpx + 26, 44);
+    const left = 150, top = 40;
+    const cssW = left + colW * AU_COVERS.length + 10, cssH = top + rowH * nRows + 8;
+    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx), Rpx <= GLYPHS_MIN_RPX ? "glyphs are off at this size (flat colour only)" : ""), cssW, cssH);
+    AU_COVERS.forEach((cv, c) => {
+      const name = coverName(cv);
+      const words = name.split(" ");
+      const half = Math.ceil(words.length / 2);
+      const lines = words.length > 1 && name.length > 12 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [name];
+      lines.forEach((ln, k) => text(ctx, ln, left + colW * (c + 0.5), 12 + k * 13, { font: "600 11px -apple-system, system-ui, sans-serif" }));
+    });
+    let row = 0;
+    for (const gp of groups) {
+      const { grid } = gp.w;
+      gp.rows.forEach((rs, r) => {
+        const py = top + rowH * (row + 0.5);
+        text(ctx, `${gp.name} · ${rs.name}`, 8, py, { align: "left", color: dimColor() });
+        AU_COVERS.forEach((_, c) => {
+          const i = r * grid.cols + c;
+          const px = left + colW * (c + 0.5);
+          worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
+          hexPathAt(ctx, grid, i);
+          ctx.fillStyle = gp.w.colors[i];
+          ctx.fill();
+          if (opts.outline || Rpx > 11) {
+            ctx.strokeStyle = opts.outline ? "rgba(255,240,200,.5)" : "rgba(0,0,0,.14)";
+            ctx.lineWidth = 1 / s;
+            ctx.stroke();
+          }
+          if (Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, [i], gp.w, { Rpx, s, lod: lodFor(Rpx) });
+        });
+        row++;
+      });
+    }
   }
 }
 
@@ -250,6 +349,125 @@ function renderScene() {
       ctx.strokeStyle = "rgba(255,240,200,.35)";
       ctx.lineWidth = 1 / s;
       ctx.stroke();
+    }
+  }
+}
+
+// A synthetic Australian landscape, west to east: sea, mangrove coast, wheat belt, a eucalypt-clad range, savanna,
+// mallee, spinifex with a red-ochre range, a salt lake, then red dune fields and gibber; foreign land (fog) on top.
+function sceneWorldAU() {
+  const cols = 26, rows = 16;
+  const cityCells = new Map([[10 * cols + 8, 2.1e6], [6 * cols + 13, 4.5e4]]);
+  const salt = new Set([7 * cols + 19, 7 * cols + 20, 8 * cols + 19, 8 * cols + 20, 8 * cols + 21, 9 * cols + 20, 6 * cols + 20]);
+  const urban = new Set([10 * cols + 7, 10 * cols + 9, 11 * cols + 8, 9 * cols + 8]);
+  const W = Math.sqrt(3) * R, H = 1.5 * R;
+  const world = synthWorld(cols, rows, (c, r) => {
+    const i = r * cols + c;
+    if (c <= 3) return { owner: -1, water: 1, elev: -3600 + c * 900 };
+    if (c === 4 || (c === 5 && (r < 4 || r > 13))) return { owner: -1, water: 2, elev: -40 };
+    if (r <= 1) return { owner: -2, cover: 0, relief: c > 20 ? 1 : 0, elev: c > 20 ? 700 : 150 };
+    const owner = c < 16 ? 0 : 1;
+    const base = { owner, relief: 0, elev: 150 + c * 12 };
+    const A = COVER_AU;
+    if (urban.has(i)) return { ...base, cover: A.URBAN, pct: { developed: 70, grass: 20 } };
+    if (cityCells.has(i)) return { ...base, cover: A.URBAN, pct: { developed: 80 } };
+    if (salt.has(i)) return { ...base, cover: A.SALT_PAN, elev: -10 };
+    if (c === 5 || (c === 6 && r % 3 === 0)) return { ...base, cover: A.WETLAND, pct: { wetland: 70 } };
+    if (c <= 9) return { ...base, cover: A.CROP, pct: { crop: 85 } };
+    if (c <= 11) return { ...base, cover: r < 8 ? A.FOREST_CLOSED : A.FOREST_OPEN, pct: { forest: r < 8 ? 85 : 55 }, relief: c === 11 ? 2 : 1, elev: c === 11 ? 1300 : 700 };
+    if (c <= 13) return { ...base, cover: A.WOODLAND, pct: { grass: 70, forest: 15 } };
+    if (c <= 15) return { ...base, cover: A.SCRUB, pct: { shrub: 80 }, relief: r % 5 === 0 ? 1 : 0 };
+    if (c <= 18) return { ...base, cover: A.GRASSLAND, pct: { grass: 80 }, relief: c === 17 && r > 8 ? 2 : 0, elev: c === 17 && r > 8 ? 900 : 350 };
+    return { ...base, cover: A.BARREN, elev: 120 };
+  }, { region: REGION.AU, projection: auProjection(137, -29, (cols * W) / 2, (rows * H) / 2) });
+  const at = (c, r) => [W * (c + 0.5 * (r & 1)), H * r];
+  world.rivers = [
+    { name: "Creek", rank: 4, pts: [...at(11.2, 4), ...at(9, 6.5), ...at(7, 8), ...at(5, 9.2)] },
+  ];
+  const cities = [...cityCells].map(([cell, population], k) => ({
+    id: `9100${k}`, name: ["Port City", "Siding"][k], cell, population, capital: k === 0,
+  }));
+  const w = prepareWorld(world, cities);
+  applyLens(w, null);
+  return w;
+}
+
+function renderSceneAU() {
+  const sec = section("scene-au", "Landscape: Australia",
+    "A synthetic Australian map (at about 29°S) drawn by <code>render/map.js drawStatic()</code>: mangrove coast, wheat-belt " +
+    "paddocks, a eucalypt-clad range, savanna, mallee, spinifex with a red-ochre range, a salt lake and red dune fields, " +
+    "with fogged foreign land along the top. Edge fog is off.");
+  const w = sceneWorldAU();
+  const W = w.raw.width, H = w.raw.height;
+  for (const Rpx of TIERS) {
+    const s = Rpx / R;
+    const crop = Rpx >= 44 ? { x0: W * 0.18, y0: H * 0.18, x1: W * 0.68, y1: H * 0.92 } : { x0: 0, y0: 0, x1: W, y1: H };
+    const cssW = Math.ceil((crop.x1 - crop.x0) * s), cssH = Math.ceil((crop.y1 - crop.y0) * s);
+    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH);
+    drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true });
+  }
+}
+
+// --- 2c. AU specimens (STYLE_AU.md tasks T1, T3, T5) -----------------------------------------------------------------
+
+// Small synthetic AU worlds, each placed at a real latitude, drawn by drawStatic at every zoom tier.
+const SPECIMENS_AU = [
+  {
+    name: "Salt lakes", note: "a 3-hex lake bed and a lone pan on dune country and spinifex (28.5°S)", lon: 137.3, lat: -28.5, cols: 9, rows: 6,
+    cell: (c, r) => {
+      const A = COVER_AU;
+      if ((r === 2 && (c === 2 || c === 3)) || (r === 3 && c === 2)) return { cover: A.SALT_PAN, elev: -12 };
+      if (r === 3 && c === 6) return { cover: A.SALT_PAN, elev: 40 };
+      if (c <= 4) return { cover: A.BARREN, elev: 40 };
+      return { cover: A.GRASSLAND, pct: { grass: 80 }, elev: 120 };
+    },
+  },
+  {
+    name: "Grassland: tropical tussock savanna", note: "15°S, woody cover 3–30%", lon: 133, lat: -15, cols: 6, rows: 4,
+    cell: (c, r) => ({ cover: COVER_AU.GRASSLAND, pct: { grass: 80, forest: [3, 6, 12, 18, 25, 30][c] }, elev: 150, relief: r === 3 && c > 3 ? 1 : 0 }),
+  },
+  {
+    name: "Grassland: temperate pasture and tussock", note: "Monaro, 36.5°S", lon: 149, lat: -36.5, cols: 6, rows: 4,
+    cell: (c, r) => ({ cover: COVER_AU.GRASSLAND, pct: { grass: 85 }, elev: 900, relief: r === 3 && c > 3 ? 1 : 0 }),
+  },
+  {
+    name: "Grassland: arid hummock spinifex", note: "24°S", lon: 128, lat: -24, cols: 6, rows: 4,
+    cell: (c, r) => ({ cover: COVER_AU.GRASSLAND, pct: { grass: 85 }, elev: 450, relief: r === 3 && c > 3 ? 1 : 0 }),
+  },
+  {
+    name: "Alps: snow dusting", note: "36.4°S; left columns sample 1,900 m (dusted), right columns 1,300 m (bare)", lon: 148.3, lat: -36.4, cols: 6, rows: 4,
+    cell: (c) => ({ cover: c % 3 === 2 ? COVER_AU.GRASSLAND : COVER_AU.FOREST_OPEN, pct: { forest: c % 3 === 2 ? 10 : 60 }, relief: 2, elev: 1300, elevMax: c < 3 ? 1900 : 1300 }),
+  },
+];
+
+function renderSpecimensAU() {
+  const sec = section("specimens-au", "AU specimens",
+    "The M0 art fixes (docs/STYLE_AU.md §7): salt lakes drawn as one lobed bed per lake (T1), the three regional art " +
+    "variants of the one grassland class (T3) and the snow dusting on the Alps (T5). Each specimen is a small synthetic " +
+    "world at a real latitude, drawn by <code>render/map.js drawStatic()</code>; the edge cells are sea so coasts show.");
+  const W = Math.sqrt(3) * R, H = 1.5 * R;
+  const worlds = SPECIMENS_AU.map((sp) => {
+    const world = synthWorld(sp.cols, sp.rows, (c, r) => {
+      if (c === 0 || r === 0 || c === sp.cols - 1 || r === sp.rows - 1) return { owner: -1, water: 2, elev: -30 };
+      return { owner: 0, relief: 0, ...sp.cell(c - 1, r - 1) };
+    }, { region: REGION.AU, projection: auProjection(sp.lon, sp.lat, (sp.cols * W) / 2, (sp.rows * H) / 2) });
+    const w = prepareWorld(world, []);
+    applyLens(w, null);
+    return { sp, w };
+  });
+  for (const Rpx of TIERS) {
+    const s = Rpx / R;
+    const tier = tierBlock(sec, tierName(Rpx), Rpx <= GLYPHS_MIN_RPX ? "glyphs are off at this size (salt lakes are still drawn)" : "");
+    for (const { sp, w } of worlds) {
+      const cap = document.createElement("div");
+      cap.className = "muted";
+      cap.style.margin = "6px 0 2px";
+      cap.textContent = `${sp.name} · ${sp.note}`;
+      tier.appendChild(cap);
+      const vp = { x0: 0, y0: 0, x1: w.raw.width, y1: w.raw.height };
+      const cssW = Math.ceil(vp.x1 * s), cssH = Math.ceil(vp.y1 * s);
+      const ctx = makeCanvas(tier, cssW, cssH);
+      drawStatic(ctx, { ...vp, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: false });
     }
   }
 }
@@ -422,6 +640,11 @@ async function renderBanners() {
     return;
   }
   const big = cities.filter((c) => c.population >= 1e5 && c.cell != null);
+  if (big.length < 2) {
+    // The AU cities arrive in M1 (data/cities.json is empty until then).
+    sec.insertAdjacentHTML("beforeend", "<p>No cities with 100,000+ people in data/cities.json yet, so no banner specimens.</p>");
+    return;
+  }
   const byLen = [...big].sort((a, b) => a.name.length - b.name.length);
   const pick = [
     { c: byLen[0], note: "short name" },
@@ -685,7 +908,7 @@ async function renderAll() {
   const main = document.getElementById("gallery");
   main.innerHTML = '<p class="muted" id="status">Rendering…</p>';
   const t0 = performance.now();
-  const steps = [renderTerrain, renderScene, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderBanners];
+  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderBanners];
   for (const step of steps) {
     try {
       await step();

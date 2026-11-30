@@ -1,0 +1,49 @@
+"""The deploy package carries the auciv names: auciv.zip → auciv/ → auciv-source.zip (whose files sit in auciv/)."""
+
+import io
+import tempfile
+import unittest
+import zipfile
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from pipeline import package
+
+
+class PackageNamesTest(unittest.TestCase):
+    def test_names(self):
+        self.assertEqual(package.NAME, "auciv")
+        self.assertEqual(package.SOURCE_ZIP, "auciv-source.zip")
+        self.assertEqual(package.SITE.name, "auciv")
+
+    def test_package_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            web = root / "web"
+            for rel in ("index.html", "data/world.json", "data/cities.json", "js/app.js", "dev/art.html"):
+                (web / rel).parent.mkdir(parents=True, exist_ok=True)
+                (web / rel).write_text("x")
+            (root / "README.md").write_text("readme")
+            (root / "pipeline").mkdir()
+            (root / "pipeline" / "x.py").write_text("pass")
+            (root / "usaciv.zip").write_bytes(b"stale")  # an old-name output is cleared away
+            dist = root / "dist"
+            with mock.patch.multiple(package, ROOT=root, WEB=web, DIST=dist, SITE=dist / "auciv"), \
+                    redirect_stdout(io.StringIO()):
+                package.cmd_package()
+            self.assertFalse((root / "usaciv.zip").exists())
+            with zipfile.ZipFile(root / "auciv.zip") as z:
+                names = z.namelist()
+                self.assertTrue(all(n.startswith("auciv/") for n in names), names)
+                self.assertIn("auciv/index.html", names)
+                self.assertIn("auciv/auciv-source.zip", names)
+                self.assertNotIn("auciv/dev/art.html", names)  # dev pages stay out of the site
+                src = zipfile.ZipFile(io.BytesIO(z.read("auciv/auciv-source.zip"))).namelist()
+            self.assertIn("auciv/README.md", src)
+            self.assertIn("auciv/web/dev/art.html", src)
+            self.assertFalse(any("usaciv" in n for n in names + src))
+
+
+if __name__ == "__main__":
+    unittest.main()

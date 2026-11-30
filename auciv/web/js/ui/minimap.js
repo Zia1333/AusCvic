@@ -4,7 +4,9 @@ export class Minimap {
     this.canvas = canvas;
     this.w = world;
     this.cam = camera;
-    const W = 230;
+    // At most 230 css px wide and 170 tall, from the world's aspect: the wide US map stays 230 wide (230×152),
+    // a squarer map (Australia, ~1.15:1) is fitted by its height instead of growing tall.
+    const W = Math.min(230, Math.round((170 * world.raw.width) / world.raw.height));
     this.k = W / world.raw.width;
     this.cssW = W;
     this.cssH = Math.round(world.raw.height * this.k);

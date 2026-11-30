@@ -34,6 +34,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 
 REQUIRES = ["_world", "faf5", "census_boundaries", "cities.json", "infrastructure.json"]
 PRODUCES = ["trade.json"]
+REGIONS = {"us"}  # US data only; the AU build writes placeholders (build/au_placeholders.py)
 
 TOP_N = 40
 MIN_KM = 250

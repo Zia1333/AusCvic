@@ -7,3 +7,7 @@ dependencies = []  # standard library only, on purpose
 
 [tool.uv]
 package = false
+
+[tool.auciv]
+# The map region the pipeline builds by default ("au" or "us"); override with --region or env AUCIV_REGION.
+region = "au"

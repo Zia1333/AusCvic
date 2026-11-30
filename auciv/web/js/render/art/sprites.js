@@ -16,23 +16,16 @@
 //                                              (paint(g, size) in css px; wrap shapes yourself, see wrapDraw)
 //   rng(seed) → () => [0, 1)                    small deterministic PRNG (mulberry32) for painting variants
 //   spriteStats()                               {count, pixels, hits, misses, painted ms} for profiling
-//   clearSprites()                              drop everything (e.g. after a palette change)
+//   clearSprites()                              drop everything (after a palette change or a context loss)
 //
 // Memory: canvases are evicted least-recently-used once the cache holds more than BUDGET_PX device pixels.
+
+import { newCanvas } from "../canvasLoss.js";
 
 const BUDGET_PX = 24e6; // ~96 MB of RGBA at most
 const cache = new Map(); // key → sprite; Map order = recency (re-inserted on use)
 const stats = { count: 0, pixels: 0, hits: 0, misses: 0, painted: 0 };
 
-function newCanvas(w, h) {
-  if (typeof document !== "undefined") {
-    const cv = document.createElement("canvas");
-    cv.width = w;
-    cv.height = h;
-    return cv;
-  }
-  return new OffscreenCanvas(w, h);
-}
 
 /** Quarter-octave bucket of a device-px-per-unit value, clamped to [min, max]. */
 export function bucketPx(upx, { min = 4, max = 256 } = {}) {
@@ -90,7 +83,7 @@ export function drawSprite(ctx, spr, x, y, k) {
 
 // Patterns: the tile canvas is cached by (key, dpr); the CanvasPattern by context (patterns are cheap to make).
 const patternTiles = new Map();
-const patterns = new WeakMap(); // ctx → Map<key, CanvasPattern>
+let patterns = new WeakMap(); // ctx → Map<key, CanvasPattern>
 export function makePattern(ctx, key, sizePx, dpr, paint) {
   const k = `${key}|${sizePx}|${dpr}`;
   let tile = patternTiles.get(k);
@@ -132,6 +125,7 @@ export const spriteStats = () => ({ ...stats, painted: Math.round(stats.painted 
 export function clearSprites() {
   cache.clear();
   patternTiles.clear();
+  patterns = new WeakMap();
   stats.count = 0;
   stats.pixels = 0;
 }

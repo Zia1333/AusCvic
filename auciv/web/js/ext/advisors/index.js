@@ -1,4 +1,4 @@
-// Advisors: Civ-style exploration dashboards docked beside the map, linked both ways with it.
+// Advisors: strategy-game-style exploration dashboards docked beside the map, linked both ways with it.
 //
 //   app mode "advisor", params {id, ...}  (id = an advisor id, or none for the council picker)
 //   URL hash: #advisor=<id> ("council" for the picker)
@@ -12,6 +12,25 @@ import { emblem } from "./core/emblems.js";
 import { frameNation } from "./core/frame.js";
 import { esc, el } from "./core/util.js";
 import { icon } from "../../ui/icon.js";
+import { dataAbsent } from "../../app/locale.js";
+
+// has(app): whether the data build holds what the advisor's dashboard shows. An advisor without data is left out
+// (no tab, no council card, #advisor=<id> falls back to the council), rather than drawn empty. In the AU M0 build
+// only Land has data (world.json land-cover shares); the rest return as their files arrive (M1–M4).
+const fin = Number.isFinite;
+const stats = (app) => fin(app.data.nation?.nation?.population) || (app.data.cities || []).length > 0;
+const HAS = {
+  energy: (app) => (app.data.resources?.items || []).length > 0,
+  economy: (app) => fin(app.data.nation?.nation?.gdp) || (app.data.cities || []).length > 0,
+  people: stats,
+  prosperity: (app) => fin(app.data.nation?.nation?.median_income) || (app.data.cities || []).length > 0,
+  knowledge: stats,
+  land: (app) => !!app.w?.raw?.pct,
+  military: () => !dataAbsent("military"),
+  commerce: () => !dataAbsent("trade") || !dataAbsent("infrastructure"),
+  culture: () => !dataAbsent("wonders") || !dataAbsent("counties"),
+  explorer: stats,
+};
 
 export const ADVISORS = [
   { id: "energy", name: "Energy & Resources", role: "Minister of Power", color: "#d98a2b", dark: "#3a1f08", blurb: "Where the power comes from, and what lies underground.", load: () => import("./views/energy.js") },
@@ -25,7 +44,9 @@ export const ADVISORS = [
   { id: "culture", name: "Culture", role: "Keeper of Wonders", color: "#c25b9a", dark: "#2e0c22", blurb: "Wonders of the land, faith and wellbeing, and the disasters places endure.", load: () => import("./views/culture.js") },
   { id: "explorer", name: "Explorer", role: "Cartographer", color: "#9a7bc9", dark: "#1e1236", blurb: "Slice and dice every number: any level, any columns, any chart.", load: () => import("./views/explorer.js") },
 ];
-const byId = new Map(ADVISORS.map((a) => [a.id, a]));
+// The advisors this data build supports (set in install()); every lookup goes through these.
+let avail = ADVISORS;
+let byId = new Map(ADVISORS.map((a) => [a.id, a]));
 // The council picker groups its advisors (any advisor not listed here is added to the last group).
 const COUNCIL = (() => {
   const g = [
@@ -51,6 +72,14 @@ function injectCss() {
 }
 
 export function install(app) {
+  avail = ADVISORS.filter((a) => {
+    try { return HAS[a.id] ? !!HAS[a.id](app) : true; } catch { return false; }
+  });
+  byId = new Map(avail.map((a) => [a.id, a]));
+  if (!avail.length) {
+    app.advisors = { list: [], open() {}, get current() { return null; }, data: () => null, ensureData: () => Promise.resolve(null) };
+    return; // nothing to advise on: no top-bar button
+  }
   injectCss();
   let data = null, dataP = null;
   let dock = null;
@@ -61,6 +90,9 @@ export function install(app) {
   let lastId = null;
   let framedFor = null; // the advisor the map was last framed for
   let prevCam = null; // the camera when the advisors opened
+  // True while the URL hash (page load, Back/Forward, a pasted link) is opening or closing an advisor rather than
+  // the viewer. A hash that carries `at=` owns the camera then: no framing, no flying back on exit.
+  let hashDriven = false;
   const link = createLinker(app);
   const tip = createMapTip();
   const canvas = document.getElementById("map");
@@ -89,7 +121,7 @@ export function install(app) {
       <div class="adv-grip" aria-hidden="true"></div>
       <header class="adv-head">
         <button type="button" class="adv-council-btn" data-adv="council" title="All advisors">${icon("g-people", "👥", { size: 14 })}<span>Council</span></button>
-        <nav class="adv-tabs" role="tablist" aria-label="Advisors">${ADVISORS.map((a) => `<button type="button" role="tab" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
+        <nav class="adv-tabs" role="tablist" aria-label="Advisors">${avail.map((a) => `<button type="button" role="tab" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
         <button type="button" class="icon-btn adv-close" aria-label="Close the advisors (Esc)" title="Close (Esc)">${icon("close", "✕", { size: 12 })}</button>
       </header>
       <div class="adv-main" tabindex="-1"></div>`;
@@ -138,7 +170,19 @@ export function install(app) {
 
   async function show(id, params) {
     const my = ++token;
+    const fromHash = hashDriven;
+    const hashAt = fromHash && app.hash.value("at") != null;
+    // On load the hash camera is set without a flight; opening the dock would then re-centre it (main.js keeps the
+    // middle of the usable area in the middle). With `at=` in the hash, keep exactly the camera the link names.
+    const cam = app.cam;
+    const held = hashAt && !cam.moving ? { x: cam.x, y: cam.y, scale: cam.scale } : null;
     const root = shell();
+    if (held && cam.moving) {
+      cam.stop();
+      Object.assign(cam, held);
+      cam.clamp?.();
+      app.requestDraw?.();
+    }
     const adv = id ? byId.get(id) : null;
     current = adv ? adv.id : "council";
     if (adv) lastId = adv.id;
@@ -151,10 +195,11 @@ export function install(app) {
     root.querySelector(".adv-council-btn").setAttribute("aria-pressed", String(!adv));
     teardownView();
     // Every advisor is national in scope: frame the whole country beside the dock when one opens (or the council
-    // first appears), not when the same advisor is re-shown with new parameters.
+    // first appears), not when the same advisor is re-shown with new parameters. An advisor restored from a hash
+    // that names a view (`at=`) keeps that view: the link wins.
     if (current !== framedFor) {
       framedFor = current;
-      requestAnimationFrame(() => { if (my === token && app.mode === "advisor") frameNation(app); });
+      if (!hashAt) requestAnimationFrame(() => { if (my === token && app.mode === "advisor") frameNation(app); });
     }
     const main = root.querySelector(".adv-main");
     main.scrollTop = 0;
@@ -246,9 +291,16 @@ export function install(app) {
   function councilHtml() {
     return `<div class="adv-title council"><div class="adv-titles"><div class="adv-kind">Your council</div><h2>Advisors</h2>
       <p>Each advisor opens a dashboard on one part of the real economy. Hover anything to see it on the map; hover the map to find it in the charts; click to drill in.</p></div></div>
-      ${COUNCIL.map((g) => `<h4 class="adv-council-h">${esc(g.label)}</h4><div class="adv-council">${g.ids.map((id) => byId.get(id)).filter(Boolean).map((a) => `<button type="button" class="adv-card" data-adv="${a.id}" style="--adv:${a.color}">
+      ${COUNCIL.map((g) => ({ g, list: g.ids.map((id) => byId.get(id)).filter(Boolean) })).filter((x) => x.list.length).map(({ g, list }) => `<h4 class="adv-council-h">${esc(g.label)}</h4><div class="adv-council">${list.map((a) => `<button type="button" class="adv-card" data-adv="${a.id}" style="--adv:${a.color}">
         ${emblem(a, 48)}<span class="t"><span class="r">${esc(a.role)}</span><b>${esc(a.name)}</b><span class="d">${esc(a.blurb)}</span></span></button>`).join("")}</div>`).join("")}
-      <p class="adv-note pad">All figures are public data: Census ACS and population estimates, BEA GDP, BLS QCEW, EIA and MSHA site lists, USGS land cover, DoD installation and spending files, FHWA freight flows, USACE and FAA traffic, NPS visits, NSF research spending, the U.S. Religion Census, CDC PLACES, FEMA and NOAA. Each dashboard lists its sources and caveats at the bottom.</p>`;
+      ${avail.length < ADVISORS.length ? `<p class="adv-note pad">More advisors join the council as their data arrives in later milestones.</p>` : ""}
+      <p class="adv-note pad">All figures are public data${sourceList()}. Each dashboard lists its sources and caveats at the bottom.</p>`;
+  }
+
+  // The publishers in sources.json, for the council's credit line.
+  function sourceList() {
+    const pubs = [...new Set((app.data.sources || []).map((s) => String(s.publisher || "").replace(/\s*\(.*\)\s*$/, "").trim()).filter(Boolean))];
+    return pubs.length ? `: ${esc(pubs.join(", "))}` : "";
   }
 
   // --- map → dashboard --------------------------------------------------------------------------------------------
@@ -298,6 +350,8 @@ export function install(app) {
       // A switch between advisors is exit() + enter() in one go: keep the dock and only rebuild its content.
       pendingTeardown = true;
       token++;
+      // Closed by the hash (e.g. Back, or a link with only `at=`): the hash has already placed the camera.
+      const viaHash = hashDriven;
       queueMicrotask(() => {
         if (!pendingTeardown) return;
         pendingTeardown = false;
@@ -307,7 +361,7 @@ export function install(app) {
         // Back to the view the advisors were opened from (unless another mode, e.g. the City view, took over).
         const p = prevCam;
         prevCam = null;
-        if (p && app.mode == null) {
+        if (p && app.mode == null && !viaHash) {
           const fs = app.cam.fitScale;
           if (fs > 0 && Math.abs(p.scale / fs - 1) < 0.03) app.home();
           else { app.cam.flyTo(p.x, p.y, p.scale, 650); app.requestDraw(); }
@@ -330,12 +384,17 @@ export function install(app) {
   app.hash.register("advisor", {
     get: () => (app.mode === "advisor" ? current || "council" : null),
     set(v) {
-      if (v) {
-        const id = byId.has(v) ? v : null;
-        if (app.mode !== "advisor" || (id || "council") !== current) app.setMode("advisor", { id });
-      } else if (app.mode === "advisor") app.setMode(null);
+      hashDriven = true;
+      try {
+        if (v) {
+          const id = byId.has(v) ? v : null;
+          if (app.mode !== "advisor" || (id || "council") !== current) app.setMode("advisor", { id });
+        } else if (app.mode === "advisor") app.setMode(null);
+      } finally {
+        hashDriven = false;
+      }
     },
   });
 
-  app.advisors = { list: ADVISORS, open: (id, params) => switchTo(id, params), get current() { return current; }, data: () => data, ensureData };
+  app.advisors = { list: avail, open: (id, params) => switchTo(id, params), get current() { return current; }, data: () => data, ensureData };
 }
