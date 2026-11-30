@@ -52,22 +52,69 @@ export const COVER_AU = {
 };
 
 // AU cover defaults, used where world.json's tables.cover omits a field. The colours are the flat tile colours that
-// render/art/terrain.js paints over (closed canopy, olive open forest, golden savanna, red-earth mallee, ochre
-// spinifex, white salt crust, wheat, wetland, urban, red desert).
+// render/art/terrain.js paints over (closed canopy, olive open forest, olive-green savanna woodland, red-earth mallee,
+// burnt-ochre spinifex, white salt crust, light wheat, wetland, urban, red sand). Palette: docs/STYLE_AU.md §2.1, the
+// same values as pipeline/build/world.py AU_COVER; every pair is at least ΔE 14 (CIE76) apart.
 export const DEFAULT_COVER_AU = [
   { id: 0, key: "none", name: "Unknown" },
   { id: 1, key: "forest_closed", name: "Closed forest", color: "#30573a" },
-  { id: 2, key: "forest_open", name: "Open forest", color: "#66814b" },
-  { id: 3, key: "woodland", name: "Savanna woodland", color: "#aaa052" },
-  { id: 4, key: "scrub", name: "Scrub & mallee", color: "#b08458" },
-  { id: 5, key: "grassland", name: "Grassland & spinifex", color: "#c6a45c" },
-  { id: 6, key: "salt_pan", name: "Salt lake", color: "#e6ddd3" },
-  { id: 7, key: "cropland", name: "Cropland", color: "#c9b25a" },
+  { id: 2, key: "forest_open", name: "Open forest", color: "#5f7d45" },
+  { id: 3, key: "woodland", name: "Savanna woodland", color: "#88924a" },
+  { id: 4, key: "scrub", name: "Scrub & mallee", color: "#a8805a" },
+  { id: 5, key: "grassland", name: "Grassland & spinifex", color: "#cc8d4c" },
+  { id: 6, key: "salt_pan", name: "Salt lake", color: "#ece6dc" },
+  { id: 7, key: "cropland", name: "Cropland", color: "#e0c870" },
   { id: 8, key: "wetland", name: "Wetland & mangrove", color: "#4f7f68" },
   { id: 9, key: "urban", name: "Urban", color: "#8c8780" },
-  { id: 10, key: "barren", name: "Bare ground", color: "#c06d3e" },
+  { id: 10, key: "barren", name: "Bare ground", color: "#b9562f" },
   { id: 11, key: "ice", name: "Ice & snow", color: "#e8eef2" },
 ];
+
+// AU grassland is one data class drawn in three regional art variants (STYLE_AU.md §3.3). The arid variant is the
+// table's own grassland colour; these two replace it in the tropics and the temperate south-east, south-west and
+// Tasmania. Art only: legends and the Almanac keep the data class name.
+export const AU_GRASS_VARIANT = Object.freeze({ tropical: "#c4a050", temperate: "#b9be72" });
+/** Grass zones of an AU cell (world.js prepareWorld → w.zone): 0 no projection / not AU, then arid, tropical, temperate. */
+export const ZONE = Object.freeze({ NONE: 0, ARID: 1, TROPICAL: 2, TEMPERATE: 3 });
+
+/** Inverse of the pipeline's Albers equal-area conic (pipeline/core/geo.py Albers + MapProjection) for a world.json
+ *  `projection`: (x, y) map km (origin top-left, y down) → [lon, lat] in degrees. */
+export function albersInverse(p) {
+  const RAD = Math.PI / 180, RE = p.sphere_km ?? 6371.0088;
+  const p1 = p.lat1 * RAD, p2 = p.lat2 * RAD, p0 = p.lat0 * RAD;
+  const n = (Math.sin(p1) + Math.sin(p2)) / 2;
+  const c = Math.cos(p1) ** 2 + 2 * n * Math.sin(p1);
+  const rho0 = (RE * Math.sqrt(c - 2 * n * Math.sin(p0))) / n, sign = n > 0 ? 1 : -1;
+  const margin = p.margin ?? 0;
+  return (x, y) => {
+    const X = x + p.min_x - margin, Y = p.max_y + margin - y;
+    const dy = rho0 - Y, rho = Math.hypot(X, dy);
+    const s = (c - ((rho * n) / RE) ** 2) / (2 * n);
+    return [p.lon0 + Math.atan2(sign * X, sign * dy) / n / RAD, Math.asin(Math.max(-1, Math.min(1, s))) / RAD];
+  };
+}
+
+/** AU climate zones per cell, for the regional art (STYLE_AU.md §3.3–3.5): {lon, lat, zone, tropic}, where
+ *  tropic (0..1) blends the tropical grass variant in between 21°S and 19°S. Temperate: Tasmania (state fips "6"),
+ *  south of 31°S and east of 140°E or west of 121°E, and high country (mean ≥ 700 m) south of 28°S. The 28°S limit
+ *  keeps the MacDonnell and Hamersley tablelands (700–780 m) arid. Null for a world without a projection. */
+export function auZones(world, grid) {
+  if (!world.projection) return null;
+  const inv = albersInverse(world.projection);
+  const n = grid.size;
+  const lon = new Float32Array(n), lat = new Float32Array(n), tropic = new Float32Array(n), zone = new Uint8Array(n);
+  const tasIdx = (world.states || []).findIndex((s) => s.fips === "6");
+  for (let i = 0; i < n; i++) {
+    const [lo, la] = inv(grid.cx(i), grid.cy(i));
+    lon[i] = lo;
+    lat[i] = la;
+    tropic[i] = Math.min(1, Math.max(0, (la + 21) / 2));
+    const temperate = (tasIdx >= 0 && world.owner[i] === tasIdx) || la < -39.2
+      || (la < -31 && (lo > 140 || lo < 121)) || (world.elev[i] >= 700 && la < -28);
+    zone[i] = temperate ? ZONE.TEMPERATE : tropic[i] >= 0.5 ? ZONE.TROPICAL : ZONE.ARID;
+  }
+  return { lon, lat, tropic, zone };
+}
 
 // Map regions: "us" = usaciv's lower 48 (the default); "au" = Australia (Australian Albers, EPSG:3577 parameters).
 export const REGION = Object.freeze({ US: "us", AU: "au" });
