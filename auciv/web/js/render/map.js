@@ -614,11 +614,17 @@ function drawStateLabels(ctx, vp, w, Rpx) {
   const au = w.region === "au";
   for (const lbl of order) {
     let a = stateLabelAlpha(lbl, Rpx, s, au);
-    if (a < 0.02) continue;
-    let px = Math.min(lbl.size * s, 110);
     const abbr = lbl.text.length <= 3;
+    if (a < 0.02 && !(au && abbr)) continue;
+    let px = Math.min(lbl.size * s, 110);
     if (au && !abbr) px = Math.max(px, AU_LABEL_MIN_PX);
-    if (abbr) {
+    if (abbr && au) {
+      // AU (STYLE_AU.md §3.2): the ACT is the only abbreviation; it sits at the 9 px floor from the national view
+      // until the state names fade out, beside its tiny territory rather than inside it.
+      px = 9 + Math.min(4, Math.max(0, (Rpx - 6) * 0.5));
+      a = smoothstep(3.5, 4.5, Rpx) * (1 - smoothstep(13, 22, Rpx));
+      if (a < 0.02) continue;
+    } else if (abbr) {
       // Small states (DE, RI, CT, NJ, MD, DC...): a modest postal code that must fit the state on screen.
       const extent = Math.sqrt(cells[lbl.state] || 1) * Rpx * 1.6;
       px = Math.min(px, 15, extent * 0.42);
