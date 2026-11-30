@@ -15,7 +15,7 @@ import math
 from collections import Counter
 
 from ..core import region as regions
-from ..core.geo import AlbersEllipsoid, Shape, ShapeIndex
+from ..core.geo import AlbersEllipsoid, Shape, ShapeIndex, ring_contains
 from ..core.hexgrid import SQRT3, HexGrid
 from ..core.store import load_interim, save_interim, write_web
 
@@ -74,10 +74,12 @@ LAND_MIN_ALT_M = -100  # ETOPO samples below this inside a land hex are treated 
 # Relief thresholds (metres) per region. Australia is old and worn (Kosciuszko 2,228 m): peaks stay unreachable, and
 # the US mountain thresholds left only 33 of 4,748 Australian land hexes as mountains (Snowy Mountains, Victorian Alps,
 # western Tasmania), so AU mountains start at a 200 m spread or a 1,000 m mean, which adds New England, the Barrington
-# Tops, the Blue Mountains plateau edge, the Monaro and the Wet Tropics ranges.
+# Tops, the Blue Mountains plateau edge, the Monaro and the Wet Tropics ranges. AU hills start at a 50 m spread: at the
+# ~9 km ETOPO sampling the Hamersley and MacDonnell Ranges give 50–120 m (median 53 and 67), so the US 85 m left 58 of
+# 70 Hamersley hexes flat, while the Nullarbor and Barkly plateaus stay under 35 m (90th percentile).
 RELIEF_THRESHOLDS = {
     "us": {"hills_std": 85, "mountains_std": 260, "mountains_mean": 2300, "peaks_mean": 2700},
-    "au": {"hills_std": 85, "mountains_std": 200, "mountains_mean": 1000, "peaks_mean": 2700},
+    "au": {"hills_std": 50, "mountains_std": 200, "mountains_mean": 1000, "peaks_mean": 2700},
 }
 RELIEF = RELIEF_THRESHOLDS[REGION.key]
 
@@ -148,15 +150,15 @@ DEA_NODATA = 255
 SALT_PAN_ID = 6
 AU_COVER = [
     (1, "forest_closed", "Closed forest", "#30573a", [27], "Forest (27+28+29) is the largest group and closed forest (27: woody cover over 65%) the largest forest type."),
-    (2, "forest_open", "Open forest", "#66814b", [28], "Forest is the largest group and open forest (28: woody cover 40–65%) the largest forest type."),
-    (3, "woodland", "Savanna woodland", "#aaa052", [29], "Forest is the largest group and woodland (29: woody cover 15–40%) the largest forest type."),
-    (4, "scrub", "Scrub & mallee", "#b08458", list(AU_SCRUB), "Sparse and scattered woody vegetation (30, 31) plus sparsely vegetated ground (95, 96) is the largest group: mallee, mulga, saltbush."),
-    (5, "grassland", "Grassland & spinifex", "#c6a45c", list(AU_GRASS), "Natural herbaceous vegetation (21, 32–36) is the largest group: tussock and hummock grasslands (Mitchell grass, spinifex)."),
-    (6, "salt_pan", "Salt lake", "#e6ddd3", [], "The hex lies in a Natural Earth salt lake (centre or at least 4 of its 7 sample points; Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome …) and bare ground (94–97, counting the sparsely vegetated 95 and 96 that DEA gives most dry salt-lake beds) or water (98–104) is its largest DEA group, water counted as a group."),
-    (7, "cropland", "Cropland", "#c9b25a", list(AU_CROP), "Cultivated vegetation (1–18, including sown pasture, plantations and orchards) is the largest group."),
+    (2, "forest_open", "Open forest", "#5f7d45", [28], "Forest is the largest group and open forest (28: woody cover 40–65%) the largest forest type."),
+    (3, "woodland", "Savanna woodland", "#88924a", [29], "Forest is the largest group and woodland (29: woody cover 15–40%) the largest forest type."),
+    (4, "scrub", "Scrub & mallee", "#a8805a", list(AU_SCRUB), "Sparse and scattered woody vegetation (30, 31) plus sparsely vegetated ground (95, 96) is the largest group: mallee, mulga, saltbush."),
+    (5, "grassland", "Grassland & spinifex", "#cc8d4c", list(AU_GRASS), "Natural herbaceous vegetation (21, 32–36) is the largest group: tussock and hummock grasslands (Mitchell grass, spinifex)."),
+    (6, "salt_pan", "Salt lake", "#ece6dc", [], "The hex lies in a Natural Earth 1:10m salt lake (centre or at least 4 of its 7 sample points; Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome, Amadeus, Barlee …) and, among its DEA points inside the lake, bare ground (94–97, counting the sparsely vegetated 95 and 96 that DEA gives most dry salt-lake beds) or water (98–104) is the largest group, water counted as a group."),
+    (7, "cropland", "Cropland", "#e0c870", list(AU_CROP), "Cultivated vegetation (1–18, including sown pasture, plantations and orchards) is the largest group."),
     (8, "wetland", "Wetland & mangrove", "#4f7f68", list(AU_WETLAND), "Natural aquatic vegetation (55–92: mangroves, saltmarsh, swamps) is the largest group."),
     (9, "urban", "Urban", "#8c8780", list(AU_URBAN), f"Artificial surface (93) is ≥ {URBAN_MIN_PCT}% of the hex's land, whatever else is there."),
-    (10, "barren", "Bare ground", "#c06d3e", list(AU_BARREN), "Natural bare surface (94, 97: rock, sand, red desert, dry lake beds) is the largest group."),
+    (10, "barren", "Bare ground", "#b9562f", list(AU_BARREN), "Natural bare surface (94, 97: rock, sand, red desert, dry lake beds) is the largest group."),
     (11, "ice", "Ice & snow (unused)", "#e8eef2", [], "Reserved: there is no perennial ice on the Australian mainland or Tasmania."),
 ]
 AU_COVER_NOTE = (
@@ -179,6 +181,9 @@ AU_PCT = {
 }
 SALT_LAKE_FEATURECLA = "Alkaline Lake"
 SALT_MIN_SAMPLES = 4  # of the 7 ownership sample points (or the centre alone)
+# A salt lake at least this big (about 0.6 of a 25 km hex) that wins no hex by the 7-point test, because it straddles
+# hexes (Lake Amadeus, Lake Carey), claims the hex holding most of its DEA points if the in-lake DEA test passes there.
+SALT_CLAIM_MIN_KM2 = 1000
 DEA_STEP_KM = 2.0
 
 US_SPEC = {"urban": (22, 23, 24), "groups": GROUPS, "forest": FOREST_ID, "group_id": GROUP_ID}
@@ -247,13 +252,44 @@ def in_salt_lake(hits: list[bool]) -> bool:
     return bool(hits) and (hits[0] or sum(hits) >= SALT_MIN_SAMPLES)
 
 
-def au_cover(counts: Counter, salt: bool) -> tuple[int, int]:
+def au_cover(counts: Counter, salt: bool, lake_counts: Counter | None = None) -> tuple[int, int]:
     """(cover id, land sample count) for an Australian land hex from its DEA level-4 counts; `salt` = it lies in a
-    Natural Earth salt lake."""
+    Natural Earth salt lake. `lake_counts`: the DEA counts of the hex's points inside the salt-lake polygon; the salt
+    test uses them when there are any (a narrow lake such as Barlee fills only a third of a hex, and the shoreline's
+    sparse grass and scrub would otherwise outvote the bare lake bed), else the whole hex's counts."""
     land = sum(n for code, n in counts.items() if code not in AU_WATER and code != DEA_NODATA)
-    if salt and salt_pan_candidate(counts):
+    if salt and salt_pan_candidate(lake_counts if lake_counts and sum(lake_counts.values()) else counts):
         return SALT_PAN_ID, land
     return dominant_cover(counts, land, AU_SPEC), land
+
+
+def ring_area(ring: list[tuple[float, float]]) -> float:
+    """Shoelace area of a ring in map km² (equal-area projection)."""
+    return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]))) / 2
+
+
+def shape_area(rings: list[list[tuple[float, float]]]) -> float:
+    """Area (km²) of a bag of rings under the even-odd rule: a ring inside an odd number of others is a hole."""
+    total = 0.0
+    for j, r in enumerate(rings):
+        depth = sum(ring_contains(o, *r[0]) for k, o in enumerate(rings) if k != j)
+        total += -ring_area(r) if depth % 2 else ring_area(r)
+    return total
+
+
+def claim_salt_lakes(cover: list[int], per_lake: list[dict[int, Counter]], areas: list[float]) -> list[tuple[int, int]]:
+    """Big salt lakes that won no salt hex. per_lake[k] = {hex: DEA counts of its points inside lake k} (land hexes
+    only); areas[k] in km². A lake of at least SALT_CLAIM_MIN_KM2 with no cover-6 hex among those it reaches gets
+    the hex holding most of its points, if the salt DEA test passes on them. Changes `cover`; returns [(lake, hex)]."""
+    claimed = []
+    for k, hexes in enumerate(per_lake):
+        if areas[k] < SALT_CLAIM_MIN_KM2 or not hexes or any(cover[i] == SALT_PAN_ID for i in hexes):
+            continue
+        i = max(hexes, key=lambda h: (sum(hexes[h].values()), -h))
+        if salt_pan_candidate(hexes[i]):
+            cover[i] = SALT_PAN_ID
+            claimed.append((k, i))
+    return claimed
 
 
 def simplify(points: list[tuple[float, float]], min_km: float) -> list[tuple[float, float]]:
@@ -439,8 +475,11 @@ def nlcd_cover(grid, proj, owner) -> tuple[list[int], dict]:
     return cover, pct
 
 
-def dea_cover(grid, proj, owner, dea: dict, salt_hits: list[list[bool]]) -> tuple[list[int], dict]:
-    """AU: cover ids and pct shares from the DEA Land Cover level-4 mosaic (lon/lat, 0.02°), plus the salt_pan rule."""
+def dea_cover(grid, proj, owner, dea: dict, salt_hits: list[list[bool]], salt_idx=None,
+              salt_areas: list[float] | None = None) -> tuple[list[int], dict]:
+    """AU: cover ids and pct shares from the DEA Land Cover level-4 mosaic (lon/lat, 0.02°), plus the salt_pan rule
+    (`salt_idx`: the salt-lake ShapeIndex, so a salt hex's test uses only its DEA points inside the lake;
+    `salt_areas`: each salt lake's km², for claim_salt_lakes)."""
     rows = [base64.b64decode(r) for r in dea["rows"]]
     x0, dx, y0, dy = dea["x0"], dea["dx"], dea["y0"], dea["dy"]
     ncols, nrows = dea["cols"], len(rows)
@@ -448,24 +487,37 @@ def dea_cover(grid, proj, owner, dea: dict, salt_hits: list[list[bool]]) -> tupl
     cover = [0] * grid.size
     pct = {k: [0] * grid.size for k in AU_PCT}
     no_cover, unmapped = 0, Counter()
+    per_lake: list[dict[int, Counter]] = [{} for _ in (salt_areas or [])]
     grouped = {c for codes in AU_PCT.values() for c in codes} | set(AU_BARREN) | set(AU_WATER) | {DEA_NODATA}
     for i in range(grid.size):
         if owner[i] < 0:
             continue
         cx, cy = grid.center(*grid.col_row(i))
         counts: Counter = Counter()
+        lake_counts: Counter = Counter()
+        salt = in_salt_lake(salt_hits[i])
+        near = salt_idx is not None and any(salt_hits[i])  # any of the 7 points in a salt lake
         for ox, oy in lattice:
             lon, lat = proj.inverse(cx + ox, cy + oy)
             c, r = round((lon - x0) / dx), round((lat - y0) / dy)
             if 0 <= c < ncols and 0 <= r < nrows:
-                counts[rows[r][c]] += 1
+                code = rows[r][c]
+                counts[code] += 1
+                if near and (k := salt_idx.locate(cx + ox, cy + oy)) >= 0:
+                    if salt:
+                        lake_counts[code] += 1
+                    if per_lake:
+                        per_lake[k].setdefault(i, Counter())[code] += 1
         unmapped.update({k: v for k, v in counts.items() if k not in grouped})
-        cover[i], land = au_cover(counts, in_salt_lake(salt_hits[i]))
+        cover[i], land = au_cover(counts, salt, lake_counts)
         if not land:
             no_cover += 1
             continue
         for k, codes in AU_PCT.items():
             pct[k][i] = round(100 * sum(counts[c] for c in codes) / land)
+    if per_lake:
+        claimed = claim_salt_lakes(cover, per_lake, salt_areas)
+        print(f"    {len(claimed)} big salt lakes with no hex claimed one: {claimed}")
     print(f"    {len(lattice)} DEA points per hex; {no_cover} Australian hexes without land samples; "
           f"codes outside the cover table: {dict(unmapped.most_common(8)) or 'none'}")
     return cover, pct
@@ -492,7 +544,9 @@ def build() -> None:
     # Australia: salt lakes ("Alkaline Lake") are land (cover salt_pan), not lake water; permanent lakes stay water.
     is_salt = [IS_AU and l.get("featurecla") == SALT_LAKE_FEATURECLA for l in ne["lakes"]]
     lake_idx = ShapeIndex([shape(l["rings"]) for l, salt in zip(ne["lakes"], is_salt) if not salt])
-    salt_idx = ShapeIndex([shape(l["rings"]) for l, salt in zip(ne["lakes"], is_salt) if salt])
+    salt_shapes = [shape(l["rings"]) for l, salt in zip(ne["lakes"], is_salt) if salt]
+    salt_idx = ShapeIndex(salt_shapes)
+    salt_areas = [shape_area(sh.rings) for sh in salt_shapes]
     if IS_AU:
         print(f"    {sum(is_salt)} Natural Earth salt lakes (land), {len(is_salt) - sum(is_salt)} permanent lakes (water)")
 
@@ -670,7 +724,7 @@ def build() -> None:
 
     # --- land cover ------------------------------------------------------------------------------
     if IS_AU:
-        cover, pct = dea_cover(grid, proj, owner, inp["dea"], salt_hits)
+        cover, pct = dea_cover(grid, proj, owner, inp["dea"], salt_hits, salt_idx, salt_areas)
     else:
         cover, pct = nlcd_cover(grid, proj, owner)
     print(f"    cover ids of home land hexes: {dict(sorted(Counter(cover[i] for i in home).items()))}")

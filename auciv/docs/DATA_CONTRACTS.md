@@ -2,6 +2,16 @@
 
 ## AU changelog
 
+* 2026-12-01 world.json (AU): salt_pan uses Natural Earth **1:10m** salt lakes (`ne_10m_lakes` +
+  `ne_10m_lakes_australia`; adds Amadeus, Carnegie, Lefroy …) instead of 1:50m, and its DEA test counts only the
+  cell's DEA points inside the lake polygon (Barlee failed on shoreline grass); a salt lake ≥ 1,000 km² that wins
+  no cell claims its best one. Permanent lakes stay 1:50m. Shape unchanged; salt_pan cells 17 → 45.
+* 2026-12-01 world.json (AU): relief hills threshold 85 m → **50 m** elevation standard deviation (mountains
+  unchanged: 200 m std or 1,000 m mean). Hills 306 → 683 home hexes; Hamersley 12 → 35 of 70, MacDonnell
+  6 → 16 of 27; Nullarbor and Barkly stay flat. Shape unchanged; `tables.relief[].rule` text follows.
+* 2026-12-01 world.json (AU): `tables.cover[].color` takes the STYLE_AU §2.1 (T4) palette: forest_open #5f7d45,
+  woodland #88924a, scrub #a8805a, grassland #cc8d4c, salt_pan #ece6dc, cropland #e0c870, barren #b9562f (forest_closed,
+  wetland, urban, ice unchanged). Shape unchanged.
 * 2026-11-30 world.json (AU): salt_pan test widened: DEA 95/96 count as bare (with 94, 97) for the salt-lake test
   only, since DEA classes most dry salt-lake beds as sparsely vegetated. Shape unchanged; more hexes get cover 6.
 * 2026-11-30 world.json (AU): fixed `tables.cover[].color` per AU key (renderer palette); salt-lake hexes are
@@ -139,15 +149,15 @@ and `pipeline check` validates each file against the region named there.
   |---|---|---|---|---|
   | 0 | none | None | — | water, foreign land, or no DEA land pixels |
   | 1 | forest_closed | Closed forest | #30573a | 27 |
-  | 2 | forest_open | Open forest | #66814b | 28 |
-  | 3 | woodland | Savanna woodland | #aaa052 | 29 |
-  | 4 | scrub | Scrub & mallee | #b08458 | 30, 31, 95, 96 |
-  | 5 | grassland | Grassland & spinifex | #c6a45c | 21, 32–36 |
-  | 6 | salt_pan | Salt lake | #e6ddd3 | rule below |
-  | 7 | cropland | Cropland | #c9b25a | 1–18 (includes plantations and orchards) |
+  | 2 | forest_open | Open forest | #5f7d45 | 28 |
+  | 3 | woodland | Savanna woodland | #88924a | 29 |
+  | 4 | scrub | Scrub & mallee | #a8805a | 30, 31, 95, 96 |
+  | 5 | grassland | Grassland & spinifex | #cc8d4c | 21, 32–36 |
+  | 6 | salt_pan | Salt lake | #ece6dc | rule below |
+  | 7 | cropland | Cropland | #e0c870 | 1–18 (includes plantations and orchards) |
   | 8 | wetland | Wetland & mangrove | #4f7f68 | 55–92 |
   | 9 | urban | Urban | #8c8780 | 93 (≥ 30% of land samples) |
-  | 10 | barren | Bare ground | #c06d3e | 94, 97 |
+  | 10 | barren | Bare ground | #b9562f | 94, 97 |
   | 11 | ice | (reserved, unused in AU) | #e8eef2 | — |
 
   `tables.cover[].key` and `.color` are exactly as above (the AU terrain art keys off `key`).
@@ -157,9 +167,14 @@ and `pipeline check` validates each file against the region named there.
   NLCD water is). A cell is **urban** when 93 is ≥ 30% of its land samples. Codes outside the table count as land but
   join no group.
 * **salt_pan (6)**: a land cell (owner ≥ 0) whose centre, or at least 4 of its 7 sample points, lies inside a Natural
-  Earth 1:50m **salt lake** polygon (featurecla "Alkaline Lake": Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome,
-  Mackay, Disappointment, Barlee …), and whose largest DEA group in this salt test is **bare (94, 95, 96, 97)** or
-  **water (98–104)**. For this test only, 95/96 (natural surface, sparsely / very sparsely vegetated: how DEA classes
+  Earth **1:10m salt lake** polygon (featurecla "Alkaline Lake" in `ne_10m_lakes` plus its Australian supplement
+  `ne_10m_lakes_australia`: Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome, Mackay, Disappointment, Amadeus,
+  Carnegie, Barlee, Lefroy …), and whose largest DEA group in this salt test is **bare (94, 95, 96, 97)** or
+  **water (98–104)**. The test counts only the cell's DEA points (2 km lattice) that lie **inside the salt-lake
+  polygon** (all its points if none do), so a narrow lake's shoreline vegetation does not outvote its bed.
+  **Big-lake claim:** a salt lake of at least 1,000 km² that straddles hexes so that none of the cells it reaches
+  gets cover 6 (Lake Amadeus, Lake Carey) gives cover 6 to the land cell holding most of its DEA points, if the same
+  DEA test passes on that cell's in-lake points (the salt-lake counterpart of the ACT's claimed hex). For this test only, 95/96 (natural surface, sparsely / very sparsely vegetated: how DEA classes
   most dry salt-lake beds) count as bare, and the groups are forest (27–29), scrub (30, 31 only), grassland, cropland,
   wetland, bare (94–97) and water. Everywhere else 95/96 stay in scrub (cover 4 and `pct.shrub`).
   Salt-lake polygons count as land of the state containing them when ownership is decided.
@@ -172,7 +187,9 @@ and `pipeline check` validates each file against the region named there.
   the cell's land samples; 0 on non-AU cells. Of these keys only `forest` (read by the art as the forest share) and
   `wetland` coincide with AU cover keys; no other `pct` keys are added (no `woodland` or `salt_pan` share).
 * `relief`: same ids and rules, AU thresholds (Australia's highest point is 2,228 m): hills = elevation standard
-  deviation ≥ 85 m; mountains = standard deviation ≥ 200 m or mean ≥ 1,000 m (US: 260 m / 2,300 m, which left only
+  deviation ≥ 50 m (US 85 m: at ~9 km ETOPO sampling Australia's worn ranges give 50–120 m, so 85 m left the
+  Hamersley and MacDonnell Ranges flat; the Nullarbor and Barkly plateaus stay under 35 m at the 90th percentile);
+  mountains = standard deviation ≥ 200 m or mean ≥ 1,000 m (US: 260 m / 2,300 m, which left only
   33 Australian mountain hexes); peaks = mean ≥ 2,700 m, so none. The rule text is also in `tables.relief[].rule`.
 * Land-cover year: DEA Land Cover (Landsat C3) calendar year 2025 (`time=2025-01-01`), level 4, resampled by DEA's WCS
   to 0.02° (~2 km).

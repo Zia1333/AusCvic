@@ -74,29 +74,54 @@ AU_BBOX = (100.0, -50.0, 166.0, -3.0)  # lon/lat window around the Australian ma
 # Australia and its external territories are not foreign land (sovereign "AU1": e.g. Ashmore and Cartier Islands,
 # the Indian Ocean Territories, Norfolk Island, Heard Island); the map's states cover what is on the map.
 AU_SOVEREIGN = "AU1"
+SALT_LAKE_FEATURECLA = "Alkaline Lake"
+# Natural Earth 1:10m lakes plus its Australian supplement (the regional file adds Lefroy, Austin, Callabonna, Blanche,
+# Macleod …; the global one has Amadeus, Carnegie, Carey, Wells, Moore …). Only their salt lakes are used.
+SALT_FILES = ["ne_10m_lakes", "ne_10m_lakes_australia"]
+
+
+def salt_lakes(feature_lists, bbox) -> list[dict]:
+    """Salt lakes ("Alkaline Lake") with a ring in `bbox` from several Natural Earth lake files, as interim lake dicts."""
+    out = []
+    for features in feature_lists:
+        for f in features:
+            p = f["properties"]
+            if p.get("featurecla") != SALT_LAKE_FEATURECLA or not f.get("geometry"):
+                continue
+            rings = [r for r in geojson_rings(f["geometry"]) if bbox_intersects(r, bbox)]
+            if rings:
+                out.append({"name": p.get("name"), "featurecla": SALT_LAKE_FEATURECLA,
+                            "scalerank": p.get("scalerank"), "rings": rings})
+    return out
 
 
 class NaturalEarthAU(NaturalEarth):
     info = SourceInfo(
         id="natural_earth_au",
-        title="Natural Earth 1:50m (countries, lakes, rivers): Australian window",
+        title="Natural Earth 1:50m (countries, lakes, rivers) and 1:10m salt lakes: Australian window",
         publisher="Natural Earth",
         homepage="https://www.naturalearthdata.com/",
         license="Public domain",
-        description="Neighbouring countries (Papua New Guinea, Indonesia, Timor-Leste; shown fogged), large lakes "
-        "(salt lakes such as Kati Thanda–Lake Eyre, Torrens, Gairdner and Frome, and permanent lakes such as Lake "
-        "Argyle) and major rivers (Murray, Darling …). Natural Earth's 1:50m rivers omit many Australian rivers (the "
-        f"Murrumbidgee, Lachlan, Cooper Creek …). Files are pinned to the natural-earth-vector release {TAG}.",
+        description="Neighbouring countries (Papua New Guinea, Indonesia, Timor-Leste; shown fogged), permanent lakes "
+        "such as Lake Argyle and major rivers (Murray, Darling …) at 1:50m. Salt lakes (Kati Thanda–Lake Eyre, Torrens, "
+        "Gairdner, Frome, Amadeus, Carnegie, Barlee, Lefroy …) come from the 1:10m lakes file and its Australian "
+        "supplement, since the 1:50m file lacks many of them. Natural Earth's 1:50m rivers omit many Australian rivers "
+        f"(the Murrumbidgee, Lachlan, Cooper Creek …). Files are pinned to the natural-earth-vector release {TAG}.",
         used_for=["Foreign land (Papua New Guinea, Indonesia, Timor-Leste)", "Lakes and salt lakes", "Rivers"],
     )
     BBOX = AU_BBOX
+    FILES = NaturalEarth.FILES + SALT_FILES
 
     def is_home(self, props: dict) -> bool:
         return props.get("ADM0_A3") == "AUS" or props.get("SOV_A3") == AU_SOVEREIGN
 
     def process(self):
         out = super().process()
-        out["vintage"] = f"Natural Earth {TAG} (1:50m), Australian window"
+        # Salt lakes come from the 1:10m files instead: the 1:50m lakes lack Amadeus, Carnegie, Lefroy and others.
+        # Permanent lakes and reservoirs stay 1:50m, so the map's open water is unchanged.
+        out["lakes"] = [l for l in out["lakes"] if l["featurecla"] != SALT_LAKE_FEATURECLA]
+        out["lakes"] += salt_lakes((self._features(n) for n in SALT_FILES), self.BBOX)
+        out["vintage"] = f"Natural Earth {TAG} (1:50m; salt lakes 1:10m), Australian window"
         print(f"    foreign: {sorted(c['name'] for c in out['countries'])}")
         print(f"    lakes: {sorted((l['name'] or '?', l['featurecla']) for l in out['lakes'])}")
         return out

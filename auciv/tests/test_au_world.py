@@ -189,12 +189,49 @@ class AuCoverTest(unittest.TestCase):
         """The AU table the renderer keys off: ids, keys and colours exactly as in the contract."""
         from pipeline.build.world import AU_COVER
 
-        want = {1: ("forest_closed", "#30573a"), 2: ("forest_open", "#66814b"), 3: ("woodland", "#aaa052"),
-                4: ("scrub", "#b08458"), 5: ("grassland", "#c6a45c"), 6: ("salt_pan", "#e6ddd3"),
-                7: ("cropland", "#c9b25a"), 8: ("wetland", "#4f7f68"), 9: ("urban", "#8c8780"),
-                10: ("barren", "#c06d3e"), 11: ("ice", "#e8eef2")}
+        want = {1: ("forest_closed", "#30573a"), 2: ("forest_open", "#5f7d45"), 3: ("woodland", "#88924a"),
+                4: ("scrub", "#a8805a"), 5: ("grassland", "#cc8d4c"), 6: ("salt_pan", "#ece6dc"),
+                7: ("cropland", "#e0c870"), 8: ("wetland", "#4f7f68"), 9: ("urban", "#8c8780"),
+                10: ("barren", "#b9562f"), 11: ("ice", "#e8eef2")}
         self.assertEqual({cid: (key, color) for cid, key, _, color, _, _ in AU_COVER}, want)
         self.assertEqual([k for _, k, *_ in AU_COVER], check.AU_COVER_KEYS[1:])
+
+    def test_au_relief_thresholds(self):
+        """AU relief: hills from a 50 m spread (worn ranges at ~9 km sampling), plateaus stay flat; US unchanged."""
+        from pipeline.build.world import FLAT, HILLS, MOUNTAINS, RELIEF_THRESHOLDS, classify_relief, relief_table
+
+        au, us = RELIEF_THRESHOLDS["au"], RELIEF_THRESHOLDS["us"]
+        self.assertEqual((au["hills_std"], au["mountains_std"], au["mountains_mean"]), (50, 200, 1000))
+        self.assertEqual((us["hills_std"], us["mountains_std"], us["mountains_mean"]), (85, 260, 2300))
+        # Per-hex (mean, std) samples from the 2026-12-01 build.
+        self.assertEqual(classify_relief(587, 104, au), HILLS)   # Hamersley, 117.6°E 22.1°S
+        self.assertEqual(classify_relief(645, 61, au), HILLS)    # Hamersley, 117.4°E 22.4°S (flat under 85 m)
+        self.assertEqual(classify_relief(633, 67, au), HILLS)    # MacDonnell median
+        self.assertEqual(classify_relief(138, 8, au), FLAT)      # Nullarbor median
+        self.assertEqual(classify_relief(239, 33, au), FLAT)     # Barkly 90th percentile
+        self.assertEqual(classify_relief(422, 15, au), FLAT)     # Fortescue Marsh
+        self.assertEqual(classify_relief(738, 253, au), MOUNTAINS)  # New England 90th percentile
+        self.assertEqual(classify_relief(1050, 30, au), MOUNTAINS)  # high plateau by mean
+        self.assertEqual(classify_relief(645, 61, us), FLAT)     # the US rule is untouched
+        self.assertIn("≥ 50 m", relief_table(au, au=True)[1]["rule"])
+
+    def test_cover_palette_separation(self):
+        """STYLE_AU T4: every pair of used AU cover colours (ice is reserved) is at least CIE76 ΔE 14 apart."""
+        from pipeline.build.world import AU_COVER
+
+        def lab(hexcol):
+            rgb = [int(hexcol[k:k + 2], 16) / 255 for k in (1, 3, 5)]
+            r, g, b = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+            xyz = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b, \
+                (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+            f = [t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116 for t in xyz]
+            return 116 * f[1] - 16, 500 * (f[0] - f[1]), 200 * (f[1] - f[2])
+
+        used = [(key, lab(color)) for _, key, _, color, _, _ in AU_COVER if key != "ice"]
+        for i, (ka, a) in enumerate(used):
+            for kb, b in used[i + 1:]:
+                de = sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5
+                self.assertGreaterEqual(de, 14, f"{ka} vs {kb}: ΔE {de:.1f}")
 
     def test_salt_pan_rule(self):
         bare = Counter({94: 300, 97: 50, 95: 100})
@@ -225,6 +262,57 @@ class AuCoverTest(unittest.TestCase):
         self.assertEqual(au_cover(flooded, False), (5, 30))  # the water is ignored for ordinary cover
         self.assertEqual(au_cover(grassy, True)[0], 5)  # vegetated: not a salt pan even inside the outline
         self.assertEqual(au_cover(Counter({255: 10}), True), (0, 0))  # no data
+
+    def test_salt_test_uses_in_lake_points(self):
+        """Lake Barlee (DEA 2025): the whole hex is shoreline grass, its points inside the lake are bare bed."""
+        whole = Counter({35: 186, 95: 89, 30: 62, 96: 35, 97: 22, 27: 2, 1: 11})
+        in_lake = Counter({95: 78, 96: 9, 35: 5, 97: 5, 36: 1})
+        self.assertEqual(au_cover(whole, True)[0], 4)  # the old whole-hex test: not salt (ordinary cover scrub)
+        self.assertEqual(au_cover(whole, True, in_lake), (SALT_PAN_ID, 407))  # land count is still the whole hex
+        self.assertEqual(au_cover(whole, True, Counter())[0], 4)  # no in-lake points: falls back to the whole hex
+        self.assertEqual(au_cover(whole, False, in_lake)[0], 4)  # outside the 7-point test: never salt
+        self.assertEqual(au_cover(whole, True, Counter({35: 50, 95: 10}))[0], 4)  # vegetated lake bed: not salt
+
+    def test_big_salt_lake_claims_a_hex(self):
+        """Lake Amadeus (~1,070 km²) straddles three hexes, 2 of 7 points each; it takes the one with most points."""
+        from pipeline.build.world import SALT_CLAIM_MIN_KM2, claim_salt_lakes
+
+        bed = Counter({95: 40, 96: 20, 97: 10})
+        cover = [4, 4, 4, 5, SALT_PAN_ID, 4]
+        per_lake = [
+            {0: Counter({95: 30}), 1: bed, 2: Counter({95: 20, 96: 5})},  # Amadeus-like: no salt hex yet
+            {3: bed},                                                      # too small to claim
+            {4: bed, 5: bed},                                              # already has a salt hex
+            {5: Counter({35: 80, 95: 10})},                                # vegetated: DEA test fails
+        ]
+        areas = [1067, SALT_CLAIM_MIN_KM2 - 1, 5000, 2000]
+        self.assertEqual(claim_salt_lakes(cover, per_lake, areas), [(0, 1)])
+        self.assertEqual(cover, [4, SALT_PAN_ID, 4, 5, SALT_PAN_ID, 4])
+
+    def test_shape_area_even_odd(self):
+        from pipeline.build.world import shape_area
+
+        sq = lambda x, y, s: [(x, y), (x + s, y), (x + s, y + s), (x, y + s)]
+        self.assertAlmostEqual(shape_area([sq(0, 0, 10)]), 100)
+        self.assertAlmostEqual(shape_area([sq(0, 0, 10), sq(2, 2, 2)]), 96)  # hole
+        self.assertAlmostEqual(shape_area([sq(0, 0, 10), sq(20, 0, 5)]), 125)  # two parts
+
+    def test_natural_earth_salt_lakes(self):
+        """Salt lakes from the 1:10m files: only 'Alkaline Lake' features with a ring in the window."""
+        from pipeline.sources.natural_earth import AU_BBOX, salt_lakes
+
+        def lake(name, cla, lon, lat):
+            ring = [[lon, lat], [lon + 0.5, lat], [lon + 0.5, lat + 0.3], [lon, lat]]
+            return {"properties": {"name": name, "featurecla": cla, "scalerank": 7},
+                    "geometry": {"type": "Polygon", "coordinates": [ring]}}
+
+        ten = [lake("Lake Amadeus", "Alkaline Lake", 130.4, -25.0), lake("Lake Argyle", "Reservoir", 128.5, -16.8),
+               lake("Great Salt Lake", "Alkaline Lake", -112.9, 40.7)]
+        supplement = [lake("Lake Lefroy", "Alkaline Lake", 121.6, -31.5), {"properties": {"featurecla": "Alkaline Lake"},
+                                                                            "geometry": None}]
+        out = salt_lakes([ten, supplement], AU_BBOX)
+        self.assertEqual([l["name"] for l in out], ["Lake Amadeus", "Lake Lefroy"])
+        self.assertTrue(all(l["featurecla"] == "Alkaline Lake" and l["rings"] for l in out))
 
 
 class SmallTerritoryTest(unittest.TestCase):
