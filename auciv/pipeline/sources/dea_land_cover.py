@@ -1,8 +1,15 @@
-"""DEA Land Cover (Landsat Collection 3), calendar year 2025, level 4, from the DEA web coverage service.
+"""DEA Land Cover (Landsat Collection 3), calendar year 2025, level 4, from the DEA web coverage service, with
+cultivated-versus-natural status taken from the 2021–2025 majority.
 
 The WCS refuses large requests (5° boxes return HTTP 400), so the continent comes down as 3° × 3° GeoTIFF tiles of
 150 × 150 pixels (0.02°, about 2 km; nearest neighbour from the 30 m product), each cached with provenance, and is
-mosaicked here into one lon/lat raster. See docs/AU_SOURCES.md "dea_land_cover".
+mosaicked here into one lon/lat raster per year. See docs/AU_SOURCES.md "dea_land_cover".
+
+Persistence rule (see persist_cultivated): one year can mislabel floodplains as cultivated (in 2025, after the
+Channel Country floods, about 17% of the Cooper Creek and Diamantina country read as cultivated, against 0–6% in
+2018–2024). So a 2025 pixel keeps DEA's lifeform and cover, but whether its vegetation is cultivated (1–18) or
+natural (19–36) follows the majority of the years 2021–2025 that have data there. DEA's level-4 codes put each
+natural class exactly 18 after its cultivated twin (17 cultivated herbaceous sparse ↔ 35 natural herbaceous sparse).
 """
 
 from __future__ import annotations
@@ -14,7 +21,11 @@ from collections import Counter
 from ..core.source import Source, SourceInfo
 from ..core.tiff import read_tiff
 
-YEAR = 2025
+YEAR = 2025  # the base year: lifeform, cover, water, bare and urban come from this year
+HISTORY = (2021, 2022, 2023, 2024)  # with YEAR, the vote on cultivated vs natural
+CULTIVATED = range(1, 19)  # DEA level 4 cultivated terrestrial vegetation
+NATURAL = range(19, 37)  # natural terrestrial vegetation, in the same order (natural = cultivated + 18)
+TWIN = 18
 COVERAGE = "ga_ls_landcover_c3"
 TILE_DEG = 3
 PIXELS = 150  # per tile side → 0.02°
@@ -36,17 +47,17 @@ CLASSES = {  # DEA level 4 code groups used by auciv (docs/AU_SOURCES.md; full l
 MIN_TILE_DEG = 0.75  # a tile the server refuses ("too many datasets", HTTP 400) is split in four, down to this
 
 
-def tile_url(lon: float, lat: float, deg: float = TILE_DEG) -> str:
+def tile_url(lon: float, lat: float, deg: float = TILE_DEG, year: int = YEAR) -> str:
     px = round(deg / STEP)
     return (
         "https://ows.dea.ga.gov.au/?service=WCS&version=1.0.0&request=GetCoverage"
         f"&coverage={COVERAGE}&crs=EPSG:4326&bbox={lon:g},{lat:g},{lon + deg:g},{lat + deg:g}"
-        f"&width={px}&height={px}&format=GeoTIFF&time={YEAR}-01-01&measurements=level4"
+        f"&width={px}&height={px}&format=GeoTIFF&time={year}-01-01&measurements=level4"
     )
 
 
-def tile_file(lon: float, lat: float, deg: float = TILE_DEG) -> str:
-    return f"{YEAR}/level4_{lon:g}_{lat:g}.tif" if deg == TILE_DEG else f"{YEAR}/level4_{lon:g}_{lat:g}_{deg:g}deg.tif"
+def tile_file(lon: float, lat: float, deg: float = TILE_DEG, year: int = YEAR) -> str:
+    return f"{year}/level4_{lon:g}_{lat:g}.tif" if deg == TILE_DEG else f"{year}/level4_{lon:g}_{lat:g}_{deg:g}deg.tif"
 
 
 def tiles() -> list[tuple[int, int]]:
@@ -96,67 +107,112 @@ def decode_rows(interim: dict) -> list[bytes]:
 class DeaLandCover(Source):
     info = SourceInfo(
         id="dea_land_cover",
-        title=f"DEA Land Cover (Landsat Collection 3), calendar year {YEAR}",
+        title=f"DEA Land Cover (Landsat Collection 3), calendar year {YEAR}, cultivation by the {HISTORY[0]}–{YEAR} majority",
         publisher="Geoscience Australia (Digital Earth Australia)",
         homepage="https://knowledge.dea.ga.gov.au/data/product/dea-land-cover-landsat/",
         license="CC BY 4.0. © Commonwealth of Australia (Geoscience Australia). Tissott, B. et al., 2025, DEA Land "
         "Cover 30m, Geoscience Australia, Canberra, https://doi.org/10.26186/149976",
         description=f"Land cover for calendar year {YEAR} (DEA Land Cover level 4, time={YEAR}-01-01), resampled by "
         "the DEA web coverage service (nearest neighbour) from 30 m to 0.02° (~2 km) and downloaded as 3° × 3° "
-        "GeoTIFF tiles. Each hex's biome (closed and open forest, savanna woodland, scrub & mallee, grassland & "
-        "spinifex, cropland, wetland & mangrove, urban, bare ground, salt lake) and its land-cover shares come from "
-        "about 500 points sampled inside it. One calendar year can be skewed by drought or flood (ephemeral lakes, "
-        "crops versus fallow); DEA does not separate sown pasture from native grassland, and plantations count as "
-        "cropland.",
+        f"GeoTIFF tiles. Whether a pixel's vegetation counts as cultivated or natural follows the majority of the years "
+        f"{HISTORY[0]}–{YEAR} (the same tiles fetched for each year), because a single year can mislabel flooded "
+        "country as cultivated: in 2025 the Channel Country floodplains of Cooper Creek and the Diamantina read as "
+        "cultivated. Each hex's biome (closed and open forest, savanna woodland, scrub & mallee, grassland & spinifex, "
+        "cropland, wetland & mangrove, urban, bare ground, salt lake) and its land-cover shares come from about 400 "
+        "points sampled inside it. One calendar year can still be skewed by drought or flood (ephemeral lakes, bare "
+        "fallow); DEA does not separate sown pasture from native grassland, and plantations count as cropland.",
         used_for=["Hex land cover (biomes)", "Forest / cropland / developed shares", "Salt lakes (with Natural Earth)"],
     )
 
-    def _fetch_box(self, lon: float, lat: float, deg: float, force: bool) -> None:
+    def _fetch_box(self, lon: float, lat: float, deg: float, force: bool, year: int = YEAR) -> None:
         """One tile; if the server refuses it (HTTP 400: too many source datasets) or, offline, only its quarters are
         cached, fetch the four quarters instead."""
-        f = tile_file(lon, lat, deg)
-        cached_quarters = not (self.raw_dir / f).exists() and (self.raw_dir / tile_file(*quarters(lon, lat, deg)[0])).exists()
+        f = tile_file(lon, lat, deg, year)
+        q0 = quarters(lon, lat, deg)[0]
+        cached_quarters = not (self.raw_dir / f).exists() and (self.raw_dir / tile_file(*q0, year)).exists()
         if not cached_quarters or force:
             try:
-                self.download(tile_url(lon, lat, deg), f, force=force, expect_binary=True)
+                self.download(tile_url(lon, lat, deg, year), f, force=force, expect_binary=True)
                 return
             except urllib.error.HTTPError as exc:
                 if exc.code != 400 or deg / 2 < MIN_TILE_DEG:
                     raise
-                print(f"      {deg:g}° tile at {lon:g},{lat:g} refused (HTTP 400); fetching its quarters")
+                print(f"      {year} {deg:g}° tile at {lon:g},{lat:g} refused (HTTP 400); fetching its quarters")
         for q in quarters(lon, lat, deg):
-            self._fetch_box(*q, force=force)
+            self._fetch_box(*q, force=force, year=year)
 
     def fetch(self, force=False):
-        for lon, lat in tiles():
-            self._fetch_box(lon, lat, TILE_DEG, force)
+        for year in (*HISTORY, YEAR):
+            for lon, lat in tiles():
+                self._fetch_box(lon, lat, TILE_DEG, force, year)
 
-    def _boxes(self, lon: float, lat: float, deg: float) -> list[tuple[float, float, float]]:
+    def _boxes(self, lon: float, lat: float, deg: float, year: int = YEAR) -> list[tuple[float, float, float]]:
         """The cached tiles covering a box: itself, else its quarters (recursively)."""
-        if (self.raw_dir / tile_file(lon, lat, deg)).exists() or deg / 2 < MIN_TILE_DEG:
+        if (self.raw_dir / tile_file(lon, lat, deg, year)).exists() or deg / 2 < MIN_TILE_DEG:
             return [(lon, lat, deg)]
-        return [b for q in quarters(lon, lat, deg) for b in self._boxes(*q)]
+        return [b for q in quarters(lon, lat, deg) for b in self._boxes(*q, year)]
 
-    def process(self):
-        decoded, files, comps = [], [], Counter()
+    def _mosaic(self, year: int, files: list[str], comps: Counter) -> dict:
+        decoded = []
         for lon, lat in tiles():
-            for box in self._boxes(lon, lat, TILE_DEG):
-                f = tile_file(*box)
+            for box in self._boxes(lon, lat, TILE_DEG, year):
+                f = tile_file(*box, year)
                 r = read_tiff((self.raw_dir / f).read_bytes())
                 comps[r.compression] += 1
                 decoded.append((box[0], box[1], r))
                 files.append(f)
-        out = mosaic(decoded)
-        hist = Counter()
-        for row in decode_rows(out):
-            hist.update(row)
-        print(f"    {len(files)} tiles (compression {dict(comps)}); mosaic {out['cols']}×{out['rows_n']}; "
-              f"{sum(n for v, n in hist.items() if v != NODATA):,} pixels with data")
+        return mosaic(decoded)
+
+    def process(self):
+        files, comps = [], Counter()
+        out = self._mosaic(YEAR, files, comps)
+        base = decode_rows(out)
+        history = [decode_rows(self._mosaic(y, files, comps)) for y in HISTORY]
+        base_hist, hist, flips = Counter(), Counter(), Counter()
+        rows = []
+        for r, line in enumerate(base):
+            base_hist.update(line)
+            new, f = persist_cultivated(line, [h[r] for h in history])
+            flips.update(f)
+            hist.update(new)
+            rows.append(base64.b64encode(new).decode("ascii"))
+        out["rows"] = rows
+        print(f"    {len(files)} tiles over {len(HISTORY) + 1} years (compression {dict(comps)}); mosaic "
+              f"{out['cols']}×{out['rows_n']}; {sum(n for v, n in hist.items() if v != NODATA):,} pixels with data")
+        print(f"    {YEAR} cultivated pixels {sum(base_hist[c] for c in CULTIVATED):,} → "
+              f"{sum(hist[c] for c in CULTIVATED):,} after the {HISTORY[0]}–{YEAR} majority "
+              f"({flips['to_natural']:,} to natural, {flips['to_cultivated']:,} to cultivated)")
         return {
-            "vintage": f"DEA Land Cover C3, calendar year {YEAR}, level 4, resampled to 0.02°",
+            "vintage": f"DEA Land Cover C3, calendar year {YEAR}, level 4, cultivated vs natural by the "
+                       f"{HISTORY[0]}–{YEAR} majority, resampled to 0.02°",
             "_files": files,
             "year": YEAR,
+            "cultivation_years": [*HISTORY, YEAR],
             **out,
             "histogram": {str(k): v for k, v in sorted(hist.items())},
+            "histogram_base_year": {str(k): v for k, v in sorted(base_hist.items())},
+            "flips": {"to_natural": flips["to_natural"], "to_cultivated": flips["to_cultivated"]},
             "classes": CLASSES,
         }
+
+
+def persist_cultivated(base: bytes, history: list[bytes]) -> tuple[bytes, Counter]:
+    """One mosaic row: the base year's codes, with each terrestrial-vegetation pixel's cultivated/natural status set by
+    the majority of the years that have data there (the base year plus `history`; a tie keeps the base year's status).
+    A flipped pixel takes its twin code (natural = cultivated + 18), so lifeform and cover stay the base year's.
+    Every other code (aquatic vegetation, urban, bare, water, no data) is unchanged."""
+    out = bytearray(base)
+    flips = Counter()
+    for c, v in enumerate(base):
+        cult = v in CULTIVATED
+        if not cult and v not in NATURAL:
+            continue
+        votes = [cult] + [h[c] in CULTIVATED for h in history if h[c] != NODATA]
+        yes = sum(votes)
+        if cult and 2 * yes < len(votes):
+            out[c] = v + TWIN
+            flips["to_natural"] += 1
+        elif not cult and 2 * yes > len(votes):
+            out[c] = v - TWIN
+            flips["to_cultivated"] += 1
+    return bytes(out), flips

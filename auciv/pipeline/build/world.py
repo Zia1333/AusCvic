@@ -4,8 +4,8 @@ Also saves interim "_world" (grid + projection + per-cell state/county/water/cov
 so the other builders can drop their data onto the same hexes.
 
 Two regions (pipeline/core/region.py): the US (Census outlines, NLCD 2021, counties) and Australia (ABS STE 2021,
-DEA Land Cover 2025 with the Australian cover table and salt lakes; no small areas until M2). Ownership, elevation,
-relief, water classes and rivers are the same code for both.
+DEA Land Cover 2025, cultivation by the 2021–2025 majority, with the Australian cover table and salt lakes; no small
+areas until M2). Ownership, elevation, relief, water classes and rivers are the same code for both.
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ AU_COVER = [
     (4, "scrub", "Scrub & mallee", "#a8805a", list(AU_SCRUB), "Sparse and scattered woody vegetation (30, 31) plus sparsely vegetated ground (95, 96) is the largest group: mallee, mulga, saltbush."),
     (5, "grassland", "Grassland & spinifex", "#cc8d4c", list(AU_GRASS), "Natural herbaceous vegetation (21, 32–36) is the largest group: tussock and hummock grasslands (Mitchell grass, spinifex)."),
     (6, "salt_pan", "Salt lake", "#ece6dc", [], "The hex lies in a Natural Earth 1:10m salt lake (centre or at least 4 of its 7 sample points; Kati Thanda–Lake Eyre, Torrens, Gairdner, Frome, Amadeus, Barlee …) and, among its DEA points inside the lake, bare ground (94–97, counting the sparsely vegetated 95 and 96 that DEA gives most dry salt-lake beds) or water (98–104) is the largest group, water counted as a group."),
-    (7, "cropland", "Cropland", "#e0c870", list(AU_CROP), "Cultivated vegetation (1–18, including sown pasture, plantations and orchards) is the largest group."),
+    (7, "cropland", "Cropland", "#e0c870", list(AU_CROP), "Cultivated vegetation (1–18, including sown pasture, plantations and orchards) is the largest group. A pixel counts as cultivated only if DEA classed it cultivated in most of the years 2021–2025 (otherwise it takes the matching natural class), so one flood or drought year does not paint farms in the outback."),
     (8, "wetland", "Wetland & mangrove", "#4f7f68", list(AU_WETLAND), "Natural aquatic vegetation (55–92: mangroves, saltmarsh, swamps) is the largest group."),
     (9, "urban", "Urban", "#8c8780", list(AU_URBAN), f"Artificial surface (93) is ≥ {URBAN_MIN_PCT}% of the hex's land, whatever else is there."),
     (10, "barren", "Bare ground", "#b9562f", list(AU_BARREN), "Natural bare surface (94, 97: rock, sand, red desert, dry lake beds) is the largest group."),
@@ -163,9 +163,11 @@ AU_COVER = [
 ]
 AU_COVER_NOTE = (
     "From DEA Land Cover (Landsat Collection 3), calendar year 2025, level 4, resampled by the DEA web coverage service "
-    "to 0.02° (~2 km) and sampled on a 2 km lattice inside each Australian hex (about 500 points). Water (98–104) and "
+    "to 0.02° (~2 km) and sampled on a 2 km lattice inside each Australian hex (about 400 points). Water (98–104) and "
     "no-data pixels are ignored; shares are of the remaining land points, rounded to whole percent, and the urban "
-    "threshold is applied to the rounded developed share. One year can be skewed by drought or flood. DEA does not "
+    "threshold is applied to the rounded developed share. One year can be skewed by drought or flood, so whether a "
+    "pixel's vegetation is cultivated or natural follows the majority of the years 2021–2025 (in 2025 DEA read the "
+    "flooded Channel Country as cultivated); its lifeform and cover stay 2025's. DEA does not "
     "separate sown pasture from native grassland, so there is no pasture biome; plantations count as cropland. DEA "
     "covers only Australia, so foreign hexes (Papua New Guinea, Indonesia, Timor-Leste) have cover 0 (none)."
 )
