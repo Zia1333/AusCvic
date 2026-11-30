@@ -1,0 +1,341 @@
+# auciv visual style guide (STYLE_AU)
+
+Owner: au-art-director. Status: M0 review, 2026-12-01, against `dev` @ 7572fd7 and the live reference
+(karpathy.ai/usaciv). Other agents implement from this file; change a rule here before changing the art.
+
+## 0. Principles
+
+1. **Same game, different continent.** Keep usaciv's look: dark navy UI, gold serif headings, painted hex terrain,
+   bronze city banners, medallions, NW light. Australia should come through in the terrain and the names. The UI chrome
+   stays the same.
+2. **Data first, art second.** Art may *interpret* a data class (a tropical grassland hex gets a few trees), but it
+   never relabels one. Legends and the Almanac keep the data class name, and any art variant is explained in the
+   Almanac Terrain section.
+3. **Original only.** Everything is drawn in code (Canvas 2D, SVG paths in `icons.js`). No assets, icons, fonts,
+   textures or names from any commercial game, and no game branding. "Inspired by 4X strategy games" is the limit.
+4. **First Nations places.** Use the official name, and dual names in the official order where one exists ("Uluru",
+   "Kati Thanda–Lake Eyre", "Uluru-Kata Tjuta National Park"). Don't invent sacred-site imagery, rock art, ceremonial
+   motifs or Aboriginal-style dot painting. Show landforms only as landforms.
+5. **Readable at every zoom.** Each biome must be identifiable by flat colour alone at country zoom (the glyphs are a
+   bonus). Lenses must survive colour-blindness and greyscale.
+
+## 1. UI tokens (inherited, do not change)
+
+From `auciv/web/css/style.css :root`. These match the reference; keep them.
+
+| Token | Value | Use |
+|---|---|---|
+| `--ink` | `#efe4c6` | body text on panels |
+| `--ink-dim` | `#b9ab88` | secondary text |
+| `--gold` | `#c9a45c` | headings, frames, rules |
+| `--gold-bright` | `#ecd08e` | hover, active, yield values |
+| `--panel` / `--panel-2` | `rgba(16,25,35,.98)` / `rgba(28,41,56,.98)` | panel backgrounds |
+| `--line` | `rgba(201,164,92,.55)` | hairlines |
+| `--serif` | Palatino stack | titles, state names, banner names |
+| `--sans` | system stack | numbers |
+
+Water (world.json `tables.water`): ocean `#1b4266`, coast `#2d6d97`, lake `#3a80b0`. Same as the reference.
+
+## 2. Terrain palette
+
+### 2.1 Cover tile colours (flat colour under the glyphs)
+
+These come from `world.json tables.cover[].color`, set in `pipeline/build/world.py AU_COVER` and mirrored in
+`web/js/terrain.js DEFAULT_COVER_AU`. **M0 finding:** savanna woodland, grassland and cropland are within ΔE 9–11 of
+each other (CIE76). They merge into one yellow at country zoom, and the interior reads khaki rather than red. Proposed
+values below: every pair is at least ΔE 14, checked with a CIE76 script on these hex values.
+
+| id | key | current | **proposed** | Reads as |
+|---|---|---|---|---|
+| 1 | forest_closed | `#30573a` | `#30573a` (keep) | dark wet eucalypt / rainforest canopy |
+| 2 | forest_open | `#66814b` | `#5f7d45` | olive open forest |
+| 3 | woodland | `#aaa052` | `#88924a` | olive-green savanna woodland (trees on grass) |
+| 4 | scrub | `#b08458` | `#a8805a` | mulga / mallee: red-brown earth under sage shrubs |
+| 5 | grassland | `#c6a45c` | `#cc8d4c` | **burnt-ochre spinifex country (the red centre)** |
+| 6 | salt_pan | `#e6ddd3` | `#ece6dc` | white salt crust |
+| 7 | cropland | `#c9b25a` | `#e0c870` | light wheat gold |
+| 8 | wetland | `#4f7f68` | `#4f7f68` (keep) | marsh / mangrove teal-green |
+| 9 | urban | `#8c8780` | `#8c8780` (keep) | grey |
+| 10 | barren | `#c06d3e` | `#b9562f` | red sand / gibber, the reddest tone on the map |
+| 11 | ice | `#e8eef2` | (unused) | reserved |
+
+Art-only variants of grassland (§3.3), not data classes:
+
+| variant | tile colour | where |
+|---|---|---|
+| tropical tussock savanna | `#c4a050` | grassland north of 20°S (blend 19–21°S) |
+| temperate pasture / tussock | `#b9be72` | grassland in the temperate zone (§3.3) |
+| arid hummock (spinifex) | `#cc8d4c` | every other grassland hex |
+
+### 2.2 Biome ramps (base → light → shade, plus glyph accents)
+
+Use these for the sprite painters in `render/art/terrain.js`. "light" is the NW-lit face, "shade" the SE face.
+
+| biome | base | light | shade | glyph accents |
+|---|---|---|---|---|
+| closed forest | `#30573a` | `#4a7a4e` | `#1f3d28` | crowns `#2e6b3c`/`#447f4a`; tropical palms `#3f8a4a` |
+| open forest | `#5f7d45` | `#7d9a5c` | `#435a30` | pale trunks `#e6dccb`, crowns `#6c8f52` |
+| savanna woodland | `#88924a` | `#a5ab62` | `#636b33` | lone eucalypt crowns `#5f7a3e`, termite mounds `#b36a3a` |
+| tropical tussock | `#c4a050` | `#d8b868` | `#9c7c3a` | scattered trees `#6a7f3e`, tussocks `#d9c07a` |
+| spinifex | `#cc8d4c` | `#dca466` | `#a2683a` | hummock rings `#9a9a52`, desert bloodwood `#6f7a42` |
+| mulga / mallee scrub | `#a8805a` | `#c0997a` | `#7f5c40` | sage shrubs `#8c9a6e`, red soil flecks `#b4603a` |
+| red sand / dunes | `#b9562f` | `#d8774a` | `#8c3c20` | crests `#e08a5a`, interdune clay `#cfa070` |
+| gibber plain | `#a8603e` | `#c08060` | `#7c4630` | stones `#5a3a2a` with `#e0b090` glints |
+| salt crust | `#ece6dc` | `#f8f4ee` | `#d8ccc0` | crackle `#a08a7d` 35%, pink brine `#e8a0aa` 40%, sheet water `#96b4c4` 38% |
+| wheat belt | `#e0c870` | `#eedc94` | `#b89e50` | see §3.7 for the paddock palette |
+| temperate pasture | `#b9be72` | `#cfd28c` | `#8f9450` | tussock `#c8c088`, fence lines `#8a7a5a` 40% |
+| wetland / mangrove | `#4f7f68` | `#6a9a80` | `#36584a` | reeds `#8aa070`, mangrove `#2f5a40` |
+| alpine snow (§3.4) | `#f2f4f6` | `#ffffff` | `#c8d2dc` | only on the upper third of peak sprites |
+
+Per-hex tint jitter in AU should stay at ±2% lightness, against ±4% now (see T9). The reference's neighbouring
+same-cover hexes differ by less than the AU ones do, so AU reads as a quilt.
+
+## 3. Rules (decisions on the M0 issues)
+
+### 3.1 Salt lakes are one lake bed, not white tiles
+A connected group of `salt_pan` hexes is drawn as **one** surface:
+- The crust is one flat tone (`#ede4dc`, near the tile colour), with no per-hex vignette and no per-hex shoreline
+  rings. *(Done in this review: `paintSaltPan`, see §6.)*
+- Strand lines (old shorelines) and the lobed outline run only along edges that face non-salt hexes, inset 10–25% into
+  the pan so the outline is irregular and not a hexagon.
+- One brine patch (pink or grey-blue) per lake component, never one per hex.
+- A lone salt hex is an irregular pan covering about 55–70% of the hex, surrounded by its neighbour's ground, not a
+  full white hexagon.
+- Names: "Kati Thanda–Lake Eyre" (official dual name), Lake Torrens, Lake Frome, Lake Gairdner, Lake Mackay.
+  → T1.
+
+### 3.2 State and territory names
+All eight names must show at the national view (ACT may be omitted there and must appear when zoomed in). The
+cause is in the label code, not the data: `computeStateLabels` (world.js) places SA, NT and TAS fine, but
+`drawStateLabels` (render/map.js) drops labels by colliding their **axis-aligned** boxes. A 35°-rotated QUEENSLAND or
+WESTERN AUSTRALIA gets a box that covers half the neighbouring state, so SA is dropped (blocked by QUEENSLAND) and NT
+is dropped (blocked by WESTERN AUSTRALIA). TASMANIA is 7.7 px at the fit zoom and falls under the 8 px fade-in. Rules:
+- Collide oriented rectangles (the text's own rotated box), not their bounding boxes.
+- The minimum readable size for a full name is 9 px. A name that fits its state at 9 px is shown at 9 px rather than
+  hidden.
+- Tall, narrow territories (NT) may stack in two lines (NORTHERN / TERRITORY) when that fits at a larger size than one
+  rotated line.
+- Abbreviations (ACT) only for the ACT and only once the full name can't fit.
+  → T2.
+
+### 3.3 The north is savanna: grassland gets regional art, the data stays honest
+DEA Level 4 at 25 km honestly puts most of the north in "grassland": 743 of 992 land hexes north of 20°S are grassland,
+median woody cover (`pct.forest`) 1%, the 90th percentile 28%, and 0 woodland hexes north of 20°S. Ecologically it's
+tropical savanna, and the sparse trees are real. **Decision:** keep the data class. Don't relabel it, and don't move
+the DEA thresholds to manufacture woodland. Draw grassland in three regional variants instead:
+- **Tropical tussock savanna** (north of 20°S, blended 19–21°S): gold-green ground `#c4a050`, lone eucalypts scaled by
+  `pct.forest + 0.5·pct.shrub` (at mid zoom 1 tree at ≥5%, 2 at ≥15%; near 2–4; close 3–6), termite mounds up close.
+  No spinifex rings.
+- **Temperate pasture and tussock**: grassland south of 31°S and either east of 140°E or west of 121°E, any grassland
+  hex at mean elevation ≥ 700 m, and all of Tasmania. Green-gold ground `#b9be72`, soft tussock tufts, the odd fence
+  line. Never ochre. (Covers Monaro, the Tasmanian Midlands and King Island, which now draw as red desert.)
+- **Arid hummock spinifex**: everything else, at the redder `#cc8d4c`.
+
+Also give savanna woodland (the real DEA class 29 hexes) about 50% more trees than now and the greener `#88924a`, so
+woodland stays distinct from tropical grass. The legend keeps "Grassland & spinifex"; the Almanac Terrain section adds
+one sentence explaining the three art variants.
+  → T3, with palette in T4.
+
+### 3.4 Snow on the Australian Alps
+AU heights never reach the US snow thresholds (`emax > 3000`). Use an AU rule. `elev_max` is a sampled maximum
+(Kosciuszko shows as 1909 m, not 2228 m), so the threshold is set against the samples:
+- `region === "au"` and `elev_max ≥ 1500` and latitude south of 35°S → **snow dusting** on peak sprites.
+- `region === "au"` and `elev_max ≥ 1200` and latitude south of 41°S → dusting (Tasmanian highlands).
+- Dusting covers the upper third of each peak sprite, with white `#f2f4f6` and blue-grey shade `#c8d2dc`. Never the
+  full white alpine peak of the Rockies, and never on hills.
+On the current world.json this marks about 8 hexes: the Main Range, Jagungal, the Bogong High Plains, Mt Buller and
+Baw Baw, plus Ben Lomond in Tasmania. The New England tablelands (about 30°S, up to 1477 m) stay bare.
+  → T5.
+
+### 3.5 Mountain colour and ridge trend
+- **Ochre** (red-rock) ranges only in the arid zone: cover spinifex, scrub or barren, and not in the temperate zone of
+  §3.3. Flinders, MacDonnell, Musgrave and Hamersley are ochre. The Snowy Mountains, Monaro and Great Dividing Range
+  are eucalypt-green or grey rock, with snow as in §3.4. (M0 shows orange ochre pyramids among the Snowy Mountains,
+  around 148.8°E 36.3°S.)
+- **Ridge trend**: the fixed AU bias (N–S/NNE) was a compromise. Sprites stay upright, as in the reference. The trend
+  is expressed by *where* massifs and bridges are placed: string them along the local ridge axis, from a PCA of
+  relief ≥ 1 cells within 2 rings, or perpendicular to the smoothed elevation gradient. Expected trends:
+  Victorian Alps roughly E–W, the NSW and Qld Great Dividing Range NNE, Flinders Ranges N–S, MacDonnell Ranges E–W,
+  Hamersley WNW–ESE.
+  → T6, T7.
+
+### 3.6 Country-zoom palette and the red centre
+At the national view the interior should read as **red-ochre with a darker red sand core and white salt lakes**,
+ringed by olive scrub and woodland. A green and gold coastal fringe should sit along the east, south-east and south-west.
+M0 reads khaki-gold. The causes are grassland `#c6a45c` (2,233 hexes, the largest class) and scrub `#b08458`. Adopting
+§2.1 fixes most of it; T8 and T9 remove the "stickers" (isolated striped dune hexes) and the quilting.
+
+### 3.7 Cropland (wheat belt and sown pasture)
+The AU cropland class includes sown pasture, plantations and orchards (DEA 1–18). The paddock patchwork is too loud:
+near-pure canola yellow and brick-red fallow dominate SE Australia at state zoom. The paddock palette is wheat
+`#d9c27a`, stubble `#cdb98e`, canola `#d8c548` (at most 1 paddock in 8), fallow `#a8704e`, and sown pasture `#9fae5e`.
+Sown pasture should be at least 30% of the paddocks south of 30°S and east of 140°E. Silos stay. → T10.
+
+## 4. Lens colour scales
+
+Lenses replace the terrain colour (`world.js applyLens`). Rules:
+- **Sequential ramps change monotonically in lightness** (checked in greyscale), and hue never carries the meaning
+  alone.
+- **Direction.** Every lens declares `higher_is: "better" | "worse" | "neutral"`. The ramp is chosen by direction, but
+  dark and saturated always means *more of the measure*. Good and bad come from the legend's ▲/▼ caption and the ramp
+  family, never from a red/green pair.
+  - better → **cool**: `#f1eedc → #b9d3c2 → #6fa7a8 → #3b7596 → #1f3f6e`
+  - worse → **warm**: `#f6edd5 → #ecc98f → #d9925a → #b45a34 → #6e2a1c`
+  - neutral → **dusk**: `#f3e9c8 → #c4b48a → #8f7f8e → #5a4f7c → #2b2550`
+- **Diverging** (change, growth, z-scores): `#2f6aa3 → #9cc0dc → #ece6d4 → #e3a46a → #b2532a`. Blue–orange stays
+  separable for protan, deutan and tritan viewers. Never red–green.
+- **No data** `#55534d`; out-of-band dimming as in the code now.
+- Test each new ramp with a deuteranopia and protanopia simulation and a greyscale pass at country zoom; the five stops
+  must stay in order.
+- Categorical lenses ("largest tradition" and the like) use at most 8 hues from: `#4e79a7 #f28e2b #59a14f #b07aa1
+  #edc948 #76b7b2 #9c755f #bab0ac`, and every category also gets a legend label.
+
+## 5. Guidance for M1 and later
+
+### 5.1 City banners (M1)
+- Frame, cap and medallion exactly as in usaciv (`render/banners.js`). The cap takes the **state colour**.
+- **Population:** `5.4M`, `812K`, `64K` (one decimal for millions, none for thousands, no space). Growth is a signed
+  percentage with one decimal (`+2.1%`), using the existing chevron set. The intercensal period is 2016→2021 Census
+  unless the pipeline provides ERP; the tooltip says which.
+- **Money:** always `A$` in panels, tooltips, the top bar and Almanac text (`A$2.6T`, `A$412B`, `A$88K`). In the
+  banner yield row the gold coin icon stands for currency, so the value is just `412B`, with no `$` and no `A$`. Never
+  write a bare `$` anywhere.
+- Names are Title Case in data and small caps on the banner. Use the ABS SUA or GCCSA name trimmed of suffixes
+  ("Greater Sydney" → "Sydney"). The full official name goes in the City View header.
+- Capitals get the existing star. National capital: Canberra.
+- Specialty badges use plain Australian words: "Mining town", "Port city", "Capital", "University city",
+  "Defence town", "Tourism town", "Farm town", "Finance capital". Keep the reference's tab style.
+- Metric only: km, km², ha, t, ML, MW and GWh.
+
+### 5.2 Resource icons (M3)
+Glyphs go in `web/js/icons.js` (24×24, the two-tone layers tone, main and detail, stroke weights 2.2 and 1.6) and sit
+on the existing round medallion. Each glyph must be identifiable by **silhouette**, so colour is a secondary cue.
+
+| resource | silhouette | medallion colour | notes |
+|---|---|---|---|
+| iron ore | stepped open-pit benches (3 terraces) with one ore lump | rust `#a5482a` | the Pilbara is the archetype; don't use a train |
+| coal | three angular lumps in a pile | charcoal `#3a3633`, light glyph | thermal and metallurgical share the icon; the type goes in the tooltip |
+| LNG / gas | spherical storage tank on legs plus a flame tip | teal `#2f7f86` | offshore fields: same glyph, marker on a water hex |
+| lithium | battery outline with three hexagonal crystals inside | pale violet `#7a6aa8` | spodumene; not the generic battery storage icon |
+| gold | stacked bar (trapezoid) with one engraved line | gold `#c9a032`, dark glyph | not coins (coins mean the Gold yield) |
+| bauxite | rounded pisolite pebbles (4 circles of varying size) | brick-pink `#b46a5a` | keep it distinct from iron ore by the round shapes |
+| uranium | ore lump with three small orbit arcs | yellow-green `#9aa63a` | no trefoil hazard symbol |
+| rare earths | periodic-table tile ("Ln") with a small crystal | slate blue `#4f6a8f` | |
+
+Inclusion thresholds and units come from the pipeline's `resources.json` and are shown in the tooltip; the art never
+implies scale beyond the medallion's rank ring.
+
+### 5.3 Wonders (M3)
+Wonders are painted map art on their hex, plus a named medallion. All original, simplified and respectful:
+- **Uluru-Kata Tjuta** (label "Uluru-Kata Tjuta"; for the rock alone, "Uluru"). A low red monolith silhouette with the
+  domes of Kata Tjuta to the west, in red ochre `#b4502a` with a warm NW light. No climbers, path, chain or people. No
+  surface detail beyond broad shading, no imitation of rock art or Anangu designs, and no sunset tourism framing. The
+  Almanac notes it is a sacred place for the Anangu traditional owners and that the climb closed in 2019.
+- **Great Barrier Reef.** Painted in the coastal water hexes along the Queensland shelf (about 10.5–24.5°S), not as a
+  single icon: scattered turquoise reef patches (`#4fc0c0` over `#2d6d97`) with pale sand cays, densest in the outer
+  reef. One medallion near Cairns or Townsville for the label. At country zoom it reads as a dotted turquoise ribbon
+  offshore.
+- **Sydney Opera House.** A small, stylised group of white shell roofs (`#f3efe6`, shade `#c8c4bc`) on a podium at
+  the harbour edge of the Sydney hex. Draw it from simple geometry, not traced from a photo, and don't use the venue's
+  logo or wordmark. Label "Sydney Opera House". It's factual map content; if the project ever goes commercial, check
+  the venue's trademark policy first.
+- **Kakadu.** Sandstone escarpment cliffs (ochre `#b07040` with dark gaps) along the edge of green floodplain and
+  wetland hexes, plus a few paperbarks and a waterbird silhouette. No rock-art figures or imitations of them, and
+  nothing that suggests restricted sites. Label "Kakadu".
+- Any future wonder on Country with a First Nations name uses the official dual name and gets the same review; if
+  unsure, draw the landform only.
+
+## 6. Changes made by the art director (M0)
+
+- `auciv/web/js/render/art/terrain.js paintSaltPan`: removed the per-hex radial vignette (now one flat crust tone
+  `#ede4dc`) and the per-hex concentric shoreline rings. Adjacent salt-pan hexes now join into one bed (the Lake Eyre
+  cluster has no inner seams at s = 3). The outer hex edge is still straight; that is T1.
+
+## 7. Open tasks for au-map-renderer
+
+Each task gives location, problem, fix and acceptance check. Coordinates are lon/lat; "s" is `cam.scale`
+(fit ≈ 0.236 at a 1792×963 canvas).
+
+**T1. Salt lakes as one bed.** *Location:* `render/art/terrain.js` (`planAUGround`, `paintSaltPan`), new outline pass
+modelled on lakes in `render/art/water.js`. *Problem:* each salt hex is a full white hexagon with straight edges, so
+Kati Thanda–Lake Eyre (137.3, −28.4), Torrens and Frome read as tiles. *Fix:* §3.1: connected components of
+`salt_pan`; a world-anchored crust pattern (`makePattern`); a lobed shoreline inset 10–25% only on edges facing
+non-salt hexes, with strand lines on that edge; one brine patch per component; a lone hex drawn as an irregular pan at
+55–70%. *Acceptance:* at s = 0.9 and s = 3 the Lake Eyre North cluster shows no straight hex edge on its outline and
+no inner seams. The lone pan at 122.8, −23.5 (Lake Disappointment) is an irregular white shape inside red ground. dev/art.html has a 3-hex
+cluster specimen and a lone-hex specimen.
+
+**T2. State labels: oriented collision and a 9 px floor.** *Location:* `render/map.js drawStateLabels`,
+`stateLabelAlpha`; `world.js computeStateLabels` for two-line stacking. *Problem:* the AABB collision drops SA
+(blocked by QUEENSLAND) and NT (blocked by WESTERN AUSTRALIA) at s = 0.236 and still at s = 0.45. TASMANIA is
+7.7 px (< 8 px fade-in) at the fit zoom. *Fix:* §3.2: test overlap of the rotated rectangles (separating-axis test on
+two 4-corner boxes); show a full name at a 9 px floor when it fits inside the state; allow a two-line NT.
+*Acceptance:* at the fit zoom, WA, NT, SA, QLD, NSW, VIC and TAS are all drawn with no overlaps, and at s = 0.45 SA
+and NT are drawn. The US world (reference data) never loses a label it drew before.
+
+**T3. Regional grassland art.** *Location:* `render/art/terrain.js planAUCover` (grassland case), with a zone helper
+next to `tropical()`. *Problem:* the north reads as bare grassland; Monaro, the Tasmanian Midlands and King Island read
+as ochre desert. *Fix:* §3.3: three art variants (tropical savanna trees scaled by `pct.forest`, temperate
+pasture/tussock, arid spinifex); woodland gets +50% trees. Tile colours go through the T4 palette and the variant tint
+in `world.js landRGB` (AU only). *Acceptance:* at s = 0.9 centred on 132.5, −13.5, every grassland hex at mid LOD with
+`pct.forest ≥ 5` shows at least 1 tree. 149.0, −36.5 (Monaro), 147.3, −42.0 (Midlands) and 144.0, −39.9 (King
+Island) show green-gold ground with no spinifex rings. An Almanac sentence is filed with au-ui-panels.
+
+**T4. AU palette.** *Location:* `web/js/terrain.js DEFAULT_COVER_AU` and, via au-pipeline-engineer,
+`pipeline/build/world.py AU_COVER` plus a world.json rebuild (a separate `pipeline:` commit). *Problem:* §2.1,
+grass/crop/woodland ΔE 9–11. *Fix:* adopt the proposed column of §2.1 and the variant colours. *Acceptance:* every
+pair of cover and variant colours is ≥ ΔE 14 (CIE76). At the fit zoom the interior reads red-ochre and woodland, tropical
+grass and wheat belt are separable by eye. `pipeline check` passes.
+
+**T5. Alpine snow (AU rule).** *Location:* `render/art/terrain.js`, the `snowy` computation (around line 917) and
+`mtnStyle`. *Problem:* no snow anywhere in Australia. *Fix:* §3.4 thresholds gated on `w.region === "au"`, with a new
+"dusting" peak style (upper third white). *Acceptance:* at s = 2.2 around 147.5, −36.5 about 6–8 mountain hexes
+(Main Range 148.3, −36.4; Bogong 147.2, −36.8; Jagungal 148.5, −36.0; …) show dusted peaks; no hex north of 35°S does;
+Ben Lomond (147.9, −41.6) is dusted. The US art is unchanged.
+
+**T6. Ochre mountains only in the arid zone.** *Location:* `mtnStyle` and the `desert` flag in
+`render/art/terrain.js`. *Problem:* bright orange ochre pyramids in the Snowy Mountains and Monaro (around 148.8,
+−36.3; screenshot at s = 2.2). *Fix:* §3.5: the AU desert/ochre style requires an arid cover and not the temperate
+zone. *Acceptance:* no ochre mountain sprites south of 33°S and east of 141°E; the Flinders (138.6, −31.5) and the
+MacDonnells (133.5, −23.7) stay ochre.
+
+**T7. Ridge trend from data.** *Location:* `planMountains`, `planHills` and the bridge placement in
+`render/art/terrain.js`. *Problem:* a fixed N–S/NNE bias, and the sprites can't lean. *Fix:* §3.5: a local ridge axis
+from a 2-ring PCA of relief ≥ 1 cells (fallback: perpendicular to the elevation gradient); place massifs and bridges
+along it; sprites stay upright. *Acceptance:* at s = 1.3 the Victorian Alps chain runs about E–W, the MacDonnells E–W,
+the Flinders N–S and the NSW Great Dividing Range NNE. No change for the US world (gated on region).
+
+**T8. Dune fields without hex seams or stickers.** *Location:* `planAUGround` and `paintLinearDunes`. *Problem:* the
+dune stripes stop at every hex edge, with a tint jump against neighbouring gibber hexes, and isolated single barren
+hexes read as orange striped stickers (Pilbara, s = 0.9). *Fix:* a world-anchored dune pattern so the stripes run on
+across edges; dunes only where at least 2 of 6 neighbours are also barren-dune, otherwise gibber or plain red ground;
+feather the dune texture 15% into non-dune neighbours. *Acceptance:* at s = 3 over the Simpson (137.5, −25.5) the
+stripes are continuous across hex boundaries; at s = 0.9 over the Pilbara (118.5, −22.3) no lone striped hex.
+
+**T9. Less quilting.** *Location:* `world.js terrainRGB` and `landRGB`, AU only. *Problem:* adjacent hexes of the
+same cover differ noticeably more than in the reference. *Fix:* hash jitter ±2% (from ±4%) for AU, plus one
+neighbour-average pass (the cell at 60%, the 6 neighbours at 40% total, same-cover neighbours only).
+*Acceptance:* the median ΔE between adjacent same-cover AU hexes is < 4; the US world is unchanged.
+
+**T10. Calmer wheat belt.** *Location:* the wheat-belt tile painter (`render/art/terrain.js`, around line 727).
+*Problem:* pure yellow canola and brick-red fallow dominate SE Australia at state zoom. *Fix:* §3.7 paddock palette,
+with sown pasture green at ≥ 30% of paddocks in the SE. *Acceptance:* at s = 0.9 around 146, −35 no paddock is more
+saturated than `#d8c548`, and the Riverina reads as a mixed gold and green patchwork.
+
+**T11. Gallery upkeep.** *Location:* `web/dev/art.html`. *Problem:* the title still says "United States atlas", and
+there are no specimens for T1, T3 and T5. *Fix:* retitle to an AU atlas title; add rows for the salt cluster, the 3
+grassland variants and the dusted Alps. *Acceptance:* the new rows render; no console errors.
+
+## 8. Handoffs to other agents (from the M0 review)
+
+- **au-ui-panels:** `index.html` still says "usaciv — the United States as a strategy game" (title, meta, og/twitter,
+  `aria-label`) and the brand reads "UNITED STATES". The Advisors council text is still the US version ("metros",
+  "GDP"); expected before M1, but list it. The Almanac Terrain needs the sentence from §3.3.
+- **au-pipeline-engineer:** (1) the T4 palette in `AU_COVER`. (2) Relief thresholds: the Hamersley Range block
+  (116.5–120.5°E, 21–23.5°S) is 60 of 70 hexes "flat", so check the σ thresholds for AU (parity item "thresholds tuned
+  for Australia"). (3) Salt lakes that look missing: Lake Amadeus (130.4, −24.8), Lake Carnegie (122.4, −26.2), Lake
+  Barlee (119.9, −29.1) and Lake Lefroy (121.7, −31.3). Only 17 salt hexes; verify
+  against Natural Earth.
+
+## Changelog
+- 2026-12-01: first version (M0 review).
