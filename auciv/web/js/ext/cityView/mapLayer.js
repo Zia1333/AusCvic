@@ -5,7 +5,7 @@
 import { drawIcon, hasIcon } from "../../icons.js";
 import { compact } from "./fmt.js";
 import { css } from "../../color.js";
-import { LAND, resourceValue } from "./model.js";
+import { LAND, landGroupRGB, resourceValue } from "./model.js";
 
 const SANS = "-apple-system, 'Segoe UI', system-ui, sans-serif";
 const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
@@ -419,7 +419,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
 
   const LAND_COLORS = {};
   for (const g of LAND) {
-    const rgb = app.w.coverRGB?.[g.cover];
+    const rgb = landGroupRGB(app.w, g);
     // Lifted a little so the glyph reads on the dark pill.
     LAND_COLORS[g.key] = rgb ? css(rgb.map((v) => Math.min(255, v * 0.55 + 255 * 0.45))) : "#d8cfb4";
   }

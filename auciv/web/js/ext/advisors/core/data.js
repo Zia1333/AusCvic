@@ -7,6 +7,7 @@
 //   field = {key, label, format, unit, higher_is, source, description, lens?, group, derived?}
 import { fin, ratio } from "./util.js";
 import { frameBox } from "./frame.js";
+import { landKeys, landLabel, landColor, landSource, landOtherLabel } from "../../../app/locale.js";
 
 const COUNTY_LENS = {
   density: "density", income: "income", home_value: "home", poverty: "poverty", median_age: "age", foreign_born: "foreign_born",
@@ -22,18 +23,16 @@ const APPROX = new Set(["median_age", "commute", "faith", "amenities"]);
 // County counts summed to states and metros, with their share recomputed from the implied denominators
 // (count ÷ share = the county's base population), so the area's share is exact, not a mean of county shares.
 const SUMS = [["veterans", "veterans_pct"], ["armed_forces", "armed_forces_pct"]];
-const LAND_KEYS = ["forest", "crop", "pasture", "grass", "shrub", "wetland", "developed"];
-export const LAND_LABEL = {
-  forest: "Forest", crop: "Cropland", pasture: "Pasture & hay", grass: "Grassland", shrub: "Scrub & desert", wetland: "Wetland", developed: "Built-up",
-};
-export const LAND_COLOR = {
-  forest: "#3f7a3a", crop: "#d2c457", pasture: "#93b852", grass: "#b9b06a", shrub: "#c9a874", wetland: "#4f9a86", developed: "#9a8f9e",
-};
-export { LAND_KEYS };
+// Land-cover share keys come from the data (world.json `pct`, states.json `land`: the AU build has no `pasture`);
+// their wording and chart colours from app/locale.js, per region.
+export const landKeysOf = (w, states) =>
+  landKeys(w?.raw?.pct || (Array.isArray(states) ? states.find((s) => s?.land)?.land : null));
+export { landLabel, landColor, landSource, landOtherLabel };
 
 export function buildData(app) {
   const { cities = [], states = [], nation = {}, counties, resources, sources = [] } = app.data;
   const w = app.w;
+  const LAND_KEYS = landKeysOf(w, states);
   const grid = w.grid;
   const owner = w.raw.owner;
   const countyOf = w.raw.county || [];
@@ -186,7 +185,9 @@ export function buildData(app) {
       energy_mw: s.energy ? s.energy.total : null,
     },
   }));
-  const landFields = LAND_KEYS.map((k) => F(`land_${k}`, LAND_LABEL[k], "pct", { unit: "share of land", source: "nlcd", group: "Land", description: `Share of the land in ${LAND_LABEL[k].toLowerCase()} (NLCD, mean over the area's hexes).`, lens: k === "forest" ? "forest" : k === "developed" ? "developed" : null }));
+  const landSrc = landSource();
+  const landSrcName = srcTitle.get(landSrc)?.title || "land cover";
+  const landFields = LAND_KEYS.map((k) => F(`land_${k}`, landLabel(k), "pct", { unit: "share of land", source: landSrc, group: "Land", description: `Share of the land in ${landLabel(k).toLowerCase()} (${landSrcName}, mean over the area's hexes).`, lens: k === "forest" ? "forest" : k === "developed" ? "developed" : null }));
   const energyField = F("energy_mw", "Mapped power", "mw", { unit: "MW of mapped sites", source: "eia_860m", group: "Energy", description: "Capacity of the power sites mapped as resources (each type above its size threshold): not the total generating capacity." });
   const states_ = makeLevel({
     id: "states", label: "States", noun: "state",
@@ -273,7 +274,7 @@ export function buildData(app) {
 
   const countiesOffMap = counties_ ? counties_.rows.filter((r) => !counties_.cellsOf(r).length).length : 0; // no hex, not even a stand-in
   return {
-    app, nation, nat, vintage, countyVintage, countiesOffMap,
+    app, nation, nat, vintage, countyVintage, countiesOffMap, landKeys: LAND_KEYS,
     levels: { states: states_, metros, counties: counties_ },
     stateCells, countyCells, cellMetro, metroByCity,
     items, typeById,
