@@ -77,11 +77,11 @@ static site that you can upload to any static host (Netlify, S3, GitHub Pages…
 To make a deploy package:
 
 ```bash
-uv run python -m pipeline package      # → usaciv.zip: one file to upload
+uv run python -m pipeline package      # → auciv.zip: one file to upload
 ```
 
-`usaciv.zip` unzips to a `usaciv/` folder: `web/` without the dev pages, plus `usaciv-source.zip`: this whole project, minus downloads and
-caches, which the in-app help links to. If you publish your own copy, change the address `karpathy.ai/usaciv` in
+`auciv.zip` unzips to an `auciv/` folder: `web/` without the dev pages, plus `auciv-source.zip`: this whole project, minus downloads and
+caches, which the in-app help links to. (`dist/auciv/` is the same folder unzipped, for local testing.) If you publish your own copy, change the address `karpathy.ai/usaciv` in
 `web/index.html` (the social-card tags), in `SITE_URL` in `web/js/app/share.js` (printed on share images) and in
 `web/dev/trailer/storyboard.js`.
 
@@ -145,7 +145,7 @@ uv run python -m pipeline build --force               # rebuild everything
 uv run python -m pipeline check                       # validate web/data + data-quality report (exit 1 on FAIL)
 uv run python -m pipeline all [--offline]             # fetch + process + build + check
 uv run python -m pipeline serve [--port 8765]         # serve web/
-uv run python -m pipeline package                     # usaciv.zip: the site to upload, with the source inside
+uv run python -m pipeline package                     # auciv.zip: the site to upload, with the source inside
 uv run python -m unittest discover -s tests           # tests
 ```
 
