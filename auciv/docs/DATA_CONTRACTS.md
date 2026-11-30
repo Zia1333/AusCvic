@@ -2,6 +2,9 @@
 
 ## AU changelog
 
+* 2026-12-01 world.json (AU): relief hills threshold 85 m → **50 m** elevation standard deviation (mountains
+  unchanged: 200 m std or 1,000 m mean). Hills 306 → 683 home hexes; Hamersley 12 → 35 of 70, MacDonnell
+  6 → 16 of 27; Nullarbor and Barkly stay flat. Shape unchanged; `tables.relief[].rule` text follows.
 * 2026-12-01 world.json (AU): `tables.cover[].color` takes the STYLE_AU §2.1 (T4) palette: forest_open #5f7d45,
   woodland #88924a, scrub #a8805a, grassland #cc8d4c, salt_pan #ece6dc, cropland #e0c870, barren #b9562f (forest_closed,
   wetland, urban, ice unchanged). Shape unchanged.
@@ -175,7 +178,9 @@ and `pipeline check` validates each file against the region named there.
   the cell's land samples; 0 on non-AU cells. Of these keys only `forest` (read by the art as the forest share) and
   `wetland` coincide with AU cover keys; no other `pct` keys are added (no `woodland` or `salt_pan` share).
 * `relief`: same ids and rules, AU thresholds (Australia's highest point is 2,228 m): hills = elevation standard
-  deviation ≥ 85 m; mountains = standard deviation ≥ 200 m or mean ≥ 1,000 m (US: 260 m / 2,300 m, which left only
+  deviation ≥ 50 m (US 85 m: at ~9 km ETOPO sampling Australia's worn ranges give 50–120 m, so 85 m left the
+  Hamersley and MacDonnell Ranges flat; the Nullarbor and Barkly plateaus stay under 35 m at the 90th percentile);
+  mountains = standard deviation ≥ 200 m or mean ≥ 1,000 m (US: 260 m / 2,300 m, which left only
   33 Australian mountain hexes); peaks = mean ≥ 2,700 m, so none. The rule text is also in `tables.relief[].rule`.
 * Land-cover year: DEA Land Cover (Landsat C3) calendar year 2025 (`time=2025-01-01`), level 4, resampled by DEA's WCS
   to 0.02° (~2 km).
