@@ -263,6 +263,57 @@ class AuCoverTest(unittest.TestCase):
         self.assertEqual(au_cover(grassy, True)[0], 5)  # vegetated: not a salt pan even inside the outline
         self.assertEqual(au_cover(Counter({255: 10}), True), (0, 0))  # no data
 
+    def test_salt_test_uses_in_lake_points(self):
+        """Lake Barlee (DEA 2025): the whole hex is shoreline grass, its points inside the lake are bare bed."""
+        whole = Counter({35: 186, 95: 89, 30: 62, 96: 35, 97: 22, 27: 2, 1: 11})
+        in_lake = Counter({95: 78, 96: 9, 35: 5, 97: 5, 36: 1})
+        self.assertEqual(au_cover(whole, True)[0], 4)  # the old whole-hex test: not salt (ordinary cover scrub)
+        self.assertEqual(au_cover(whole, True, in_lake), (SALT_PAN_ID, 407))  # land count is still the whole hex
+        self.assertEqual(au_cover(whole, True, Counter())[0], 4)  # no in-lake points: falls back to the whole hex
+        self.assertEqual(au_cover(whole, False, in_lake)[0], 4)  # outside the 7-point test: never salt
+        self.assertEqual(au_cover(whole, True, Counter({35: 50, 95: 10}))[0], 4)  # vegetated lake bed: not salt
+
+    def test_big_salt_lake_claims_a_hex(self):
+        """Lake Amadeus (~1,070 km²) straddles three hexes, 2 of 7 points each; it takes the one with most points."""
+        from pipeline.build.world import SALT_CLAIM_MIN_KM2, claim_salt_lakes
+
+        bed = Counter({95: 40, 96: 20, 97: 10})
+        cover = [4, 4, 4, 5, SALT_PAN_ID, 4]
+        per_lake = [
+            {0: Counter({95: 30}), 1: bed, 2: Counter({95: 20, 96: 5})},  # Amadeus-like: no salt hex yet
+            {3: bed},                                                      # too small to claim
+            {4: bed, 5: bed},                                              # already has a salt hex
+            {5: Counter({35: 80, 95: 10})},                                # vegetated: DEA test fails
+        ]
+        areas = [1067, SALT_CLAIM_MIN_KM2 - 1, 5000, 2000]
+        self.assertEqual(claim_salt_lakes(cover, per_lake, areas), [(0, 1)])
+        self.assertEqual(cover, [4, SALT_PAN_ID, 4, 5, SALT_PAN_ID, 4])
+
+    def test_shape_area_even_odd(self):
+        from pipeline.build.world import shape_area
+
+        sq = lambda x, y, s: [(x, y), (x + s, y), (x + s, y + s), (x, y + s)]
+        self.assertAlmostEqual(shape_area([sq(0, 0, 10)]), 100)
+        self.assertAlmostEqual(shape_area([sq(0, 0, 10), sq(2, 2, 2)]), 96)  # hole
+        self.assertAlmostEqual(shape_area([sq(0, 0, 10), sq(20, 0, 5)]), 125)  # two parts
+
+    def test_natural_earth_salt_lakes(self):
+        """Salt lakes from the 1:10m files: only 'Alkaline Lake' features with a ring in the window."""
+        from pipeline.sources.natural_earth import AU_BBOX, salt_lakes
+
+        def lake(name, cla, lon, lat):
+            ring = [[lon, lat], [lon + 0.5, lat], [lon + 0.5, lat + 0.3], [lon, lat]]
+            return {"properties": {"name": name, "featurecla": cla, "scalerank": 7},
+                    "geometry": {"type": "Polygon", "coordinates": [ring]}}
+
+        ten = [lake("Lake Amadeus", "Alkaline Lake", 130.4, -25.0), lake("Lake Argyle", "Reservoir", 128.5, -16.8),
+               lake("Great Salt Lake", "Alkaline Lake", -112.9, 40.7)]
+        supplement = [lake("Lake Lefroy", "Alkaline Lake", 121.6, -31.5), {"properties": {"featurecla": "Alkaline Lake"},
+                                                                            "geometry": None}]
+        out = salt_lakes([ten, supplement], AU_BBOX)
+        self.assertEqual([l["name"] for l in out], ["Lake Amadeus", "Lake Lefroy"])
+        self.assertTrue(all(l["featurecla"] == "Alkaline Lake" and l["rings"] for l in out))
+
 
 class SmallTerritoryTest(unittest.TestCase):
     def test_act_takes_its_best_hex(self):
