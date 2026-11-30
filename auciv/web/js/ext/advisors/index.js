@@ -1,4 +1,4 @@
-// Advisors: Civ-style exploration dashboards docked beside the map, linked both ways with it.
+// Advisors: strategy-game-style exploration dashboards docked beside the map, linked both ways with it.
 //
 //   app mode "advisor", params {id, ...}  (id = an advisor id, or none for the council picker)
 //   URL hash: #advisor=<id> ("council" for the picker)
@@ -90,6 +90,9 @@ export function install(app) {
   let lastId = null;
   let framedFor = null; // the advisor the map was last framed for
   let prevCam = null; // the camera when the advisors opened
+  // True while the URL hash (page load, Back/Forward, a pasted link) is opening or closing an advisor rather than
+  // the viewer. A hash that carries `at=` owns the camera then: no framing, no flying back on exit.
+  let hashDriven = false;
   const link = createLinker(app);
   const tip = createMapTip();
   const canvas = document.getElementById("map");
@@ -167,7 +170,19 @@ export function install(app) {
 
   async function show(id, params) {
     const my = ++token;
+    const fromHash = hashDriven;
+    const hashAt = fromHash && app.hash.value("at") != null;
+    // On load the hash camera is set without a flight; opening the dock would then re-centre it (main.js keeps the
+    // middle of the usable area in the middle). With `at=` in the hash, keep exactly the camera the link names.
+    const cam = app.cam;
+    const held = hashAt && !cam.moving ? { x: cam.x, y: cam.y, scale: cam.scale } : null;
     const root = shell();
+    if (held && cam.moving) {
+      cam.stop();
+      Object.assign(cam, held);
+      cam.clamp?.();
+      app.requestDraw?.();
+    }
     const adv = id ? byId.get(id) : null;
     current = adv ? adv.id : "council";
     if (adv) lastId = adv.id;
@@ -180,10 +195,11 @@ export function install(app) {
     root.querySelector(".adv-council-btn").setAttribute("aria-pressed", String(!adv));
     teardownView();
     // Every advisor is national in scope: frame the whole country beside the dock when one opens (or the council
-    // first appears), not when the same advisor is re-shown with new parameters.
+    // first appears), not when the same advisor is re-shown with new parameters. An advisor restored from a hash
+    // that names a view (`at=`) keeps that view: the link wins.
     if (current !== framedFor) {
       framedFor = current;
-      requestAnimationFrame(() => { if (my === token && app.mode === "advisor") frameNation(app); });
+      if (!hashAt) requestAnimationFrame(() => { if (my === token && app.mode === "advisor") frameNation(app); });
     }
     const main = root.querySelector(".adv-main");
     main.scrollTop = 0;
@@ -334,6 +350,8 @@ export function install(app) {
       // A switch between advisors is exit() + enter() in one go: keep the dock and only rebuild its content.
       pendingTeardown = true;
       token++;
+      // Closed by the hash (e.g. Back, or a link with only `at=`): the hash has already placed the camera.
+      const viaHash = hashDriven;
       queueMicrotask(() => {
         if (!pendingTeardown) return;
         pendingTeardown = false;
@@ -343,7 +361,7 @@ export function install(app) {
         // Back to the view the advisors were opened from (unless another mode, e.g. the City view, took over).
         const p = prevCam;
         prevCam = null;
-        if (p && app.mode == null) {
+        if (p && app.mode == null && !viaHash) {
           const fs = app.cam.fitScale;
           if (fs > 0 && Math.abs(p.scale / fs - 1) < 0.03) app.home();
           else { app.cam.flyTo(p.x, p.y, p.scale, 650); app.requestDraw(); }
@@ -366,10 +384,15 @@ export function install(app) {
   app.hash.register("advisor", {
     get: () => (app.mode === "advisor" ? current || "council" : null),
     set(v) {
-      if (v) {
-        const id = byId.has(v) ? v : null;
-        if (app.mode !== "advisor" || (id || "council") !== current) app.setMode("advisor", { id });
-      } else if (app.mode === "advisor") app.setMode(null);
+      hashDriven = true;
+      try {
+        if (v) {
+          const id = byId.has(v) ? v : null;
+          if (app.mode !== "advisor" || (id || "council") !== current) app.setMode("advisor", { id });
+        } else if (app.mode === "advisor") app.setMode(null);
+      } finally {
+        hashDriven = false;
+      }
     },
   });
 

@@ -3,6 +3,8 @@ import { icon } from "../ui/icon.js";
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
 const MOD = isMac ? "⌘" : "Ctrl";
+// Written next to index.html by `python -m pipeline package` (pipeline/package.py, SOURCE_ZIP).
+const SOURCE_ZIP = "auciv-source.zip";
 
 // has: {cities, lenses, resources}: rows for features the data build lacks are left out (AU before M1–M3).
 const rows = (has) => [
@@ -45,7 +47,16 @@ export function initHelp(opts = {}) {
       The link in the address bar always reopens this exact view.
       auciv is an Australian fork of <a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a>
       by Andrej Karpathy, used under the MIT licence.
-      Source code: <a href="usaciv-source.zip" download>usaciv-source.zip</a> (MIT; run it with uv, see its README).</p>`;
+      <span class="help-src">Source code: ${SOURCE_ZIP} (in deployed builds; MIT, run it with uv, see its README).</span></p>`;
+  // The source zip is made by `pipeline package` for the deployed site; a local dev server has none. Show it as a
+  // download link only once a HEAD request finds it, so there is never a dead link.
+  fetch(SOURCE_ZIP, { method: "HEAD", cache: "no-store" })
+    .then((r) => {
+      if (!r.ok) return;
+      const src = card.querySelector(".help-src");
+      if (src) src.innerHTML = `Source code: <a href="${SOURCE_ZIP}" download>${SOURCE_ZIP}</a> (MIT; run it with uv, see its README).`;
+    })
+    .catch(() => {});
 
   const close = () => {
     if (modal.hidden) return;
@@ -58,8 +69,13 @@ export function initHelp(opts = {}) {
   });
   modal.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return;
-    e.preventDefault(); // the only focusable control is the close button
-    card.querySelector("[data-close]").focus();
+    // Keep focus inside the card: the close button and the footer links.
+    const f = [...card.querySelectorAll("button, a[href]")];
+    if (!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    const at = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1);
+    e.preventDefault();
+    f[at].focus();
   });
 
   return {

@@ -83,7 +83,7 @@ function auPages(data, { h2, srcName }) {
       licences are listed under <i>Sources</i>.</p>`,
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}
-      <p>Civilization's yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}</p>
+      <p>Strategy-game yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}</p>
       <table>${nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
       <p class="muted">Each yield's definition, its Australian source and its caveats are added here when the figures arrive.</p>`,
     States: () => `
@@ -156,7 +156,7 @@ function usPages(data, { h2, srcName }) {
       or to download a picture.</p>`,
     Yields: () => `
       ${h2("y-production", "⚙️", "Yields")}
-      <p>Civilization's yields mapped onto real measures. Job-based yields count <i>residents</i> employed in an industry
+      <p>Strategy-game yields mapped onto real measures. Job-based yields count <i>residents</i> employed in an industry
       (where workers live, not where they work). <b>Gold is GDP</b>: output per year, counted where the work is done.</p>
       <table>${data.nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
       <h4>Amenities &amp; housing</h4>
@@ -237,6 +237,30 @@ function usPages(data, { h2, srcName }) {
 }
 
 // --- shared -----------------------------------------------------------------------------------------------------------
+// Sizes: MB with one decimal, or KB under 0.1 MB (a 2 KB tile is not "0.0 MB"); unknown sizes are left blank.
+function fmtBytes(b) {
+  if (!Number.isFinite(b) || b < 0) return "";
+  if (b < 1e5) return `${Math.max(1, Math.round(b / 1e3)).toLocaleString()} KB`;
+  return `${(b / 1e6).toFixed(1)} MB`;
+}
+const day = (f) => String(f.retrieved || "").slice(0, 10);
+// A source with more files than this (e.g. a tiled raster) gets one summary row that expands into the list.
+const FILES_INLINE = 6;
+
+function filesTable(files) {
+  return `<table>${files.map((f) => `<tr><td><code>${esc(f.url)}</code></td><td class="muted" style="white-space:nowrap">${esc(day(f))}<br>${fmtBytes(f.bytes)}</td></tr>`).join("")}</table>`;
+}
+
+function filesHtml(files) {
+  if (files.length <= FILES_INLINE) return filesTable(files);
+  const sized = files.filter((f) => Number.isFinite(f.bytes));
+  const total = sized.reduce((a, f) => a + f.bytes, 0);
+  const days = [...new Set(files.map(day).filter(Boolean))].sort();
+  const when = days.length ? ` · retrieved ${esc(days[0])}${days.length > 1 ? `–${esc(days[days.length - 1])}` : ""}` : "";
+  const size = sized.length ? `, ${fmtBytes(total)} total${sized.length < files.length ? ` (${sized.length.toLocaleString()} sized)` : ""}` : "";
+  return `<details class="src-files"><summary>${files.length.toLocaleString()} files${size}${when}</summary>${filesTable(files)}</details>`;
+}
+
 function sourcesPage(data, h2) {
   return `
       ${h2("pedia", "📖", "Sources")}
@@ -245,7 +269,7 @@ function sourcesPage(data, h2) {
         <p>${esc(s.description)}<br>
         <span class="muted">${esc(s.publisher)} · ${esc(s.license)}${s.vintage ? " · " + esc(s.vintage) : ""} ·
         <a href="${esc(s.homepage)}" target="_blank" rel="noopener">homepage</a></span></p>
-        <table>${(s.files || []).map((f) => `<tr><td><code>${esc(f.url)}</code></td><td class="muted" style="white-space:nowrap">${esc((f.retrieved || "").slice(0, 10))}<br>${((f.bytes || 0) / 1e6).toFixed(1)} MB</td></tr>`).join("")}</table>`).join("")}`;
+        ${filesHtml(s.files || [])}`).join("")}`;
 }
 
 function mountPedia(pages, { modal, card, nav, body }) {
