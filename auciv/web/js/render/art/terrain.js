@@ -3110,12 +3110,8 @@ function paintSaltPan(g, upx, v) {
   const r = rng(v * 331 + 53);
   const px = 1 / upx;
   hexClip(g, 1);
-  // Crust.
-  const gr = g.createRadialGradient(-0.25, -0.3, 0.05, 0, 0, 1.1);
-  gr.addColorStop(0, "#fbf8f3");
-  gr.addColorStop(0.6, "#f1e7e0");
-  gr.addColorStop(1, "#e3d2c6");
-  g.fillStyle = gr;
+  // Crust: one flat tone close to the tile colour, so neighbouring pan hexes join into one lake bed (STYLE_AU.md).
+  g.fillStyle = "#ede4dc";
   g.fillRect(-1.1, -1.1, 2.2, 2.2);
   for (let k = 0; k < 6; k++) {
     blobPath(g, (r() - 0.5) * 1.3, (r() - 0.5) * 1.4, 0.16 + r() * 0.2, 0.1 + r() * 0.12, r);
@@ -3128,14 +3124,7 @@ function paintSaltPan(g, upx, v) {
     g.fillStyle = v % 4 === 0 ? "rgba(232,160,170,.4)" : "rgba(150,180,196,.38)";
     g.fill();
   }
-  // Shoreline rings: old strand lines, concentric and faint.
-  const seed = Math.floor(r() * 1e6), cx = (r() - 0.5) * 0.2, cy = (r() - 0.5) * 0.2;
-  for (const [f, col] of [[0.55, "rgba(190,160,140,.18)"], [0.74, "rgba(170,140,120,.16)"]]) {
-    blobPath(g, cx, cy, f, f * 0.95, rng(seed), 11, 0.18);
-    g.strokeStyle = col;
-    g.lineWidth = Math.max(px * 1.2, 0.012);
-    g.stroke();
-  }
+  // (No per-hex shoreline rings: strand lines belong on the lake's outer edge only; see STYLE_AU.md task T1.)
   // Polygon crackle up close.
   if (upx > 30) {
     g.strokeStyle = "rgba(160,135,125,.35)";
