@@ -165,6 +165,14 @@ def check_world(r: Report, w) -> dict | None:
     for k in ("width", "height", "margin"):
         if k in w and not is_num(w[k]):
             r.fail(f"world.json {k}: not a number ({w[k]!r})")
+    if "projection" in w:  # optional (AU changelog 2026-11-30); the browser falls back to the US constants without it
+        p = w["projection"]
+        keys = ["lat1", "lat2", "lat0", "lon0", "min_x", "max_y", "margin", "sphere_km"]
+        if need_keys(r, "world.json projection", p, keys + ["name", "crs"]):
+            if not all(is_num(p[k]) for k in keys) or p["sphere_km"] <= 0 or p["lat1"] == -p["lat2"]:
+                r.fail(f"world.json projection: bad values {p}")
+            elif is_num(w.get("margin")) and p["margin"] != w["margin"]:
+                r.fail(f"world.json projection: margin {p['margin']} differs from world.json margin {w['margin']}")
 
     states, counties = w.get("states") or [], w.get("counties") or []
     if not all(isinstance(s, dict) and {"fips", "abbr", "name"} <= s.keys() for s in states):
