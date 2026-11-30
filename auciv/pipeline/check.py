@@ -983,8 +983,28 @@ def builder_checks() -> list[tuple[str, object]]:
     return out
 
 
-def run_builder_checks(r: Report, web_dir: Path, checks=None) -> None:
-    """Run each builder's check(web_dir) and add its lines to the report (prefixed with the builder name)."""
+def builder_in_region(name: str, region: str | None) -> bool:
+    """False only for a pipeline/build module whose REGIONS leaves out `region` (a US-only builder in an AU
+    build); unknown names, helpers and region None count as in the region."""
+    if region is None:
+        return True
+    import importlib
+
+    from .build import runs_in
+
+    try:
+        mod = importlib.import_module(f"{__package__}.build.{name}")
+    except ImportError:
+        return True
+    return runs_in(mod, region)
+
+
+def run_builder_checks(r: Report, web_dir: Path, checks=None, region: str | None = None) -> None:
+    """Run each builder's check(web_dir) and add its lines to the report (prefixed with the builder name).
+
+    region: the world.json region. A builder that does not run in it (REGIONS) still has its check run, so a stale
+    file it wrote is still checked; but when that check only has NOTEs (its file or inputs are missing, as expected),
+    they collapse into one NOTE saying the builder is not part of this region's build, instead of naming its inputs."""
     checks = builder_checks() if checks is None else checks
     if not checks:
         return
@@ -994,6 +1014,11 @@ def run_builder_checks(r: Report, web_dir: Path, checks=None) -> None:
             lines = fn(web_dir) or []
         except Exception as exc:  # a broken check must not hide the rest of the report
             r.fail(f"{name}: check() raised {type(exc).__name__}: {exc}")
+            continue
+        if not builder_in_region(name, region) and all(
+                isinstance(it, (tuple, list)) and len(it) == 2 and str(it[0]).upper() == "NOTE" for it in lines):
+            r.note(f"{name}: not part of the {region.upper()} build yet "
+                   f"({len(lines)} note(s) on its missing inputs or output skipped)")
             continue
         for item in lines:
             try:
@@ -1069,7 +1094,7 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         quality_growth(r, f"states ({len(states) - 1} + DC)" if any(s.get("abbr") == "DC" for s in states)
                        else "states", states)
     quality_rivers(r, ctx)
-    run_builder_checks(r, web_dir, builder_checks_)
+    run_builder_checks(r, web_dir, builder_checks_, ctx["region"])
     return r
 
 
