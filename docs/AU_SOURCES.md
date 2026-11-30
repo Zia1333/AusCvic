@@ -186,6 +186,9 @@ SA1, SA2, SA3, SA4, SAL, SED, SOS, SOSR, STE, SUA, TR, UCL (each MapServer + Fea
   year such as 2020 or 2021 (matching Census 2021), and note it in the Almanac. Tile seams need care (pixel-centre
   alignment). Coverage is mainland + Tasmania + near islands only (extent 112.34–155.07°E, 9.40–44.34°S), so PNG,
   Indonesia and NZ have no land cover (the same as Canada/Mexico in usaciv).
+- **Years in use (since 2026-12-01):** 2025 is the base year. The 2021–2024 tiles (same WCS, `time=<year>-01-01`, about
+  4.4 MB more cache) are also fetched, so each pixel can be classed cultivated or natural by its 2021–2025 majority. This
+  removes the 2025 flood-year "cropland" in the Channel Country. The rule is in DATA_CONTRACTS.md.
 - Verified on 2026-11-30: GetCapabilities (4 land cover coverages: `ga_ls_landcover`, `ga_ls_landcover_descriptors`,
   `ga_ls_landcover_c3`, `ga_ls_landcover_c3_descriptors`; Fees NONE, AccessConstraints NONE). DescribeCoverage for
   `ga_ls_landcover_c3` (formats GeoTIFF, netCDF; CRSs incl. EPSG:4326, EPSG:3577; nearest neighbour only; bands
