@@ -23,6 +23,7 @@ import { drawIcon, hasIcon } from "../icons.js";
 import { compact, popShort } from "../ext/cityView/fmt.js"; // format.js plus a 1000K → 1.0M roll-over fix
 import { isCapital } from "../world.js";
 import { cityIsDot } from "./art/city.js";
+import { watchCanvas } from "./canvasLoss.js";
 
 const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const SANS = "-apple-system, system-ui, sans-serif";
@@ -503,12 +504,17 @@ const SPRITE_MAX = 500;
 const sprites = new Map(); // key -> {m, canvas, cssW, cssH}
 
 function newCanvas(w, h) {
-  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
+  if (typeof OffscreenCanvas !== "undefined") return watchCanvas(new OffscreenCanvas(w, h));
   if (typeof document === "undefined") return null;
   const cv = document.createElement("canvas");
   cv.width = w;
   cv.height = h;
-  return cv;
+  return watchCanvas(cv);
+}
+
+/** Drop every cached banner plate (after a canvas context loss blanked them). */
+export function clearBannerSprites() {
+  sprites.clear();
 }
 
 function bannerSprite(key, m, L, col, W, H, scale, flags) {

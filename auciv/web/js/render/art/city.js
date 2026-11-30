@@ -45,6 +45,7 @@ import { isCapital } from "../../world.js";
 import { ART } from "../../terrain.js";
 import { lodFor } from "./lod.js";
 import { rng } from "./sprites.js";
+import { newCanvas } from "../canvasLoss.js";
 
 /** Cities draw as a dot (on top of the terrain) rather than a full tile when hexes are small. */
 export const cityIsDot = (city, Rpx) =>
@@ -1495,15 +1496,6 @@ const BIG_KEEP_MS = 500;
 const makeCache = (budget) => ({ map: new Map(), px: 0, budget }); // map: key -> {cv, k, t}; insertion order = LRU
 const spriteCache = makeCache(BUDGET_PX), bigSpriteCache = makeCache(BIG_BUDGET_PX);
 
-const newCanvas = (wd, ht) => {
-  if (typeof document !== "undefined") {
-    const cv = document.createElement("canvas");
-    cv.width = wd;
-    cv.height = ht;
-    return cv;
-  }
-  return new OffscreenCanvas(wd, ht);
-};
 
 /** Drop every cached city sprite (e.g. after changing the art at runtime). */
 export function clearCitySprites() {

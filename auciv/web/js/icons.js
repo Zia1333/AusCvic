@@ -17,6 +17,8 @@
 //
 // All drawings are original.
 
+import { watchCanvas } from "./render/canvasLoss.js";
+
 // ---------------------------------------------------------------- helpers
 const f = (n) => +n.toFixed(2);
 
@@ -1273,12 +1275,12 @@ const SPRITE_MAX = 1200;
 const sprites = new Map(); // key -> {canvas, logical}
 
 function newCanvas(w, h) {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  if (typeof OffscreenCanvas !== 'undefined') return watchCanvas(new OffscreenCanvas(w, h));
   if (typeof document !== 'undefined') {
     const cv = document.createElement('canvas');
     cv.width = w;
     cv.height = h;
-    return cv;
+    return watchCanvas(cv);
   }
   return null;
 }
