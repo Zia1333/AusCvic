@@ -26,8 +26,10 @@ export const INDUSTRY = {
   other: { short: "Other services", color: "#4b4b4b" },
   public_admin: { short: "Government", color: "#3a5a4a" },
   government: { short: "Government", color: "#3a5a4a" },
+  // AU (DATA_CONTRACTS.md "AU M3"): ownership of dwellings, an ABS GVA industry with no jobs (gdp_by_industry only).
+  dwellings: { short: "Dwellings", color: "#5e4a3a" },
 };
-export const industryIcon = (k) => `i-${k === "government" ? "public_admin" : k}`;
+export const industryIcon = (k) => (k === "dwellings" ? "l-home" : `i-${k === "government" ? "public_admin" : k}`);
 
 // Land-use groups shown as a hex's "tile yield" (world.json pct keys → group; a key the build lacks, such as AU's
 // absent `pasture`, simply adds nothing). `cover` lists land-cover keys (world.json tables.cover[].key) whose map
@@ -215,10 +217,20 @@ export function placeDistricts(m, list) {
   m.districts = ds;
   m.placed = [];
   m.inCity = [];
-  ds.forEach((d, k) => {
-    if (k < m.free.length) m.placed.push({ ...d, cell: m.free[k] });
+  // AU M3: a district's own hex (districts.json `cell`: the footprint hex with most of its place-of-work jobs) wins;
+  // the others take the free hexes nearest the city, as before.
+  const own = new Map();
+  for (const d of ds) {
+    if (d.cell != null && m.mask.has(d.cell) && d.cell !== m.city.cell && !own.has(d.cell)) own.set(d.cell, d);
+  }
+  const taken = new Set(own.keys());
+  const free = m.free.filter((c) => !taken.has(c));
+  let k = 0;
+  for (const d of ds) {
+    if (own.get(d.cell) === d) m.placed.push({ ...d });
+    else if (k < free.length) m.placed.push({ ...d, cell: free[k++] });
     else m.inCity.push(d);
-  });
+  }
 }
 
 /** Population series [{year, value}] from pop_series (null years dropped). */
@@ -247,5 +259,7 @@ export function resourceValue(item, type, compact) {
   if (u === "employees") return `${compact(v)} workers`;
   if (/tons/.test(u)) return `${compact(v)} t/yr`;
   if (/km²/.test(u)) return `${compact(v)} km² play`;
-  return `${compact(v)} ${u}`.trim();
+  // Small values in a coarse unit keep a decimal ("2.5 Mt/yr", not "3 Mt/yr").
+  const num = Math.abs(v) < 100 && !Number.isInteger(v) ? String(+v.toFixed(1)) : compact(v);
+  return `${num} ${u}`.trim();
 }
