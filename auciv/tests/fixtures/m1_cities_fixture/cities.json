@@ -1,0 +1,628 @@
+[
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "id": "1GSYD",
+  "kind": "gccsa",
+  "name": "Sydney",
+  "full": "Greater Sydney (Greater Capital City Statistical Area)",
+  "states": [
+   "NSW"
+  ],
+  "metro": true,
+  "capital": false,
+  "x": 4192.4,
+  "y": 3093.0,
+  "cell": 9937,
+  "population": 5500000,
+  "census_population": 5092000,
+  "employed": 2444000,
+  "yields": {
+   "food": 5900,
+   "production": 365230,
+   "gold": 548625000000,
+   "science": 310260,
+   "culture": 37750
+  },
+  "jobs": {
+   "agriculture": 5900,
+   "mining": 8970,
+   "manufacturing": 139200,
+   "utilities": 28310,
+   "construction": 217060,
+   "wholesale": 66060,
+   "retail": 217060,
+   "accommodation": 141560,
+   "transportation": 117970,
+   "information": 49550,
+   "finance": 151000,
+   "real_estate": 37750,
+   "professional": 260710,
+   "admin": 77860,
+   "public_admin": 160440,
+   "education": 212340,
+   "health": 353900,
+   "arts": 37750,
+   "other": 87300
+  },
+  "median_income": 104000,
+  "median_rent": 1950,
+  "home_value": null,
+  "unemployment": 0.05,
+  "rent_burden": 0.225,
+  "gdp": 548625000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0476,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [
+   "gdp",
+   "yields.gold"
+  ],
+  "counties": [
+   "102011028",
+   "102011029",
+   "102011030",
+   "102011031",
+   "102011032",
+   "102011033",
+   "102011034",
+   "102011035"
+  ],
+  "pop_series": {
+   "2021": 5250000,
+   "2022": 5312500,
+   "2023": 5375000,
+   "2024": 5437500,
+   "2025": 5500000
+  },
+  "footprint": [
+   9816,
+   9936,
+   9937,
+   10055,
+   10056
+  ],
+  "ranks": {
+   "population": 1,
+   "gdp": 1,
+   "gdp_per_capita": 2,
+   "growth": 6,
+   "food": 1,
+   "production": 1,
+   "gold": 1,
+   "science": 1,
+   "culture": 2
+  },
+  "peers": [
+   "2GMEL",
+   "3007",
+   "8ACTE",
+   "2008",
+   "3017"
+  ]
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "id": "2GMEL",
+  "kind": "gccsa",
+  "name": "Melbourne",
+  "full": "Greater Melbourne (Greater Capital City Statistical Area)",
+  "states": [
+   "VIC"
+  ],
+  "metro": true,
+  "capital": false,
+  "x": 3611.4,
+  "y": 3462.2,
+  "cell": 11123,
+  "population": 5350000,
+  "census_population": 4802000,
+  "employed": 2305000,
+  "yields": {
+   "food": 5700,
+   "production": 350720,
+   "gold": 477488000000,
+   "science": 276400,
+   "culture": 43770
+  },
+  "jobs": {
+   "agriculture": 5700,
+   "mining": 6500,
+   "manufacturing": 134500,
+   "utilities": 27360,
+   "construction": 209720,
+   "wholesale": 63830,
+   "retail": 209720,
+   "accommodation": 136780,
+   "transportation": 113980,
+   "information": 34190,
+   "finance": 109420,
+   "real_estate": 36470,
+   "professional": 242210,
+   "admin": 75230,
+   "public_admin": 155010,
+   "education": 205170,
+   "health": 341940,
+   "arts": 43770,
+   "other": 84350
+  },
+  "median_income": 98800,
+  "median_rent": 1733,
+  "home_value": null,
+  "unemployment": 0.052,
+  "rent_burden": 0.2105,
+  "gdp": 477488000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0808,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [
+   "gdp",
+   "yields.gold"
+  ],
+  "counties": [
+   "206011106",
+   "206011107",
+   "206011109",
+   "206011495",
+   "206011496",
+   "206011497",
+   "206011498",
+   "206021110"
+  ],
+  "pop_series": {
+   "2021": 4950000,
+   "2022": 5050000,
+   "2023": 5150000,
+   "2024": 5250000,
+   "2025": 5350000
+  },
+  "footprint": [
+   11003,
+   11123,
+   11124,
+   11242,
+   11243,
+   11244
+  ],
+  "ranks": {
+   "population": 2,
+   "gdp": 2,
+   "gdp_per_capita": 4,
+   "growth": 3,
+   "food": 2,
+   "production": 2,
+   "gold": 2,
+   "science": 2,
+   "culture": 1
+  },
+  "peers": [
+   "1GSYD",
+   "3007",
+   "8ACTE",
+   "2008",
+   "3017"
+  ]
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "id": "3007",
+  "kind": "sua",
+  "name": "Gold Coast–Tweed Heads",
+  "full": "Gold Coast - Tweed Heads (Significant Urban Area)",
+  "states": [
+   "QLD",
+   "NSW"
+  ],
+  "metro": true,
+  "capital": false,
+  "x": 4522.7,
+  "y": 2481.5,
+  "cell": 8024,
+  "population": 760000,
+  "census_population": 679000,
+  "employed": 326000,
+  "yields": {
+   "food": 1530,
+   "production": 58670,
+   "gold": 67830000000,
+   "science": 30620,
+   "culture": 7350
+  },
+  "jobs": {
+   "agriculture": 1530,
+   "mining": 1160,
+   "manufacturing": 18070,
+   "utilities": 3670,
+   "construction": 39440,
+   "wholesale": 8570,
+   "retail": 28170,
+   "accommodation": 29400,
+   "transportation": 15310,
+   "information": 4590,
+   "finance": 12250,
+   "real_estate": 4900,
+   "professional": 26030,
+   "admin": 10110,
+   "public_admin": 20820,
+   "education": 27560,
+   "health": 45940,
+   "arts": 7350,
+   "other": 11330
+  },
+  "median_income": 88400,
+  "median_rent": 2167,
+  "home_value": null,
+  "unemployment": 0.055,
+  "rent_burden": 0.2941,
+  "gdp": 67830000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0857,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [
+   "gdp",
+   "yields.gold"
+  ],
+  "counties": [
+   "112031250",
+   "112031254",
+   "112031550",
+   "309011224",
+   "309011225",
+   "309011226",
+   "309011227",
+   "309021230"
+  ],
+  "pop_series": {
+   "2021": 700000,
+   "2022": 715000,
+   "2023": 730000,
+   "2024": 745000,
+   "2025": 760000
+  },
+  "footprint": [
+   8024
+  ],
+  "ranks": {
+   "population": 3,
+   "gdp": 3,
+   "gdp_per_capita": 5,
+   "growth": 2,
+   "food": 3,
+   "production": 3,
+   "gold": 3,
+   "science": 3,
+   "culture": 3
+  },
+  "peers": [
+   "8ACTE",
+   "2008",
+   "3017",
+   "2GMEL",
+   "1GSYD"
+  ]
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "id": "8ACTE",
+  "kind": "gccsa",
+  "name": "Canberra",
+  "full": "Australian Capital Territory (Greater Capital City Statistical Area)",
+  "states": [
+   "ACT"
+  ],
+  "metro": true,
+  "capital": true,
+  "x": 4003.1,
+  "y": 3239.5,
+  "cell": 10532,
+  "population": 480000,
+  "census_population": 441000,
+  "employed": 212000,
+  "yields": {
+   "food": 230,
+   "production": 20550,
+   "gold": 55200000000,
+   "science": 18560,
+   "culture": 2970
+  },
+  "jobs": {
+   "agriculture": 230,
+   "mining": 180,
+   "manufacturing": 3290,
+   "utilities": 2230,
+   "construction": 17080,
+   "wholesale": 5200,
+   "retail": 17080,
+   "accommodation": 11140,
+   "transportation": 9280,
+   "information": 2780,
+   "finance": 7420,
+   "real_estate": 2970,
+   "professional": 15780,
+   "admin": 6130,
+   "public_admin": 50490,
+   "education": 16710,
+   "health": 27840,
+   "arts": 2970,
+   "other": 6870
+  },
+  "median_income": 124800,
+  "median_rent": 2080,
+  "home_value": null,
+  "unemployment": 0.035,
+  "rent_burden": 0.2,
+  "gdp": 55200000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0549,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "counties": [
+   "801011001",
+   "801011002",
+   "801011003",
+   "801011004",
+   "801011005",
+   "801011006",
+   "801011007",
+   "801011008"
+  ],
+  "pop_series": {
+   "2021": 455000,
+   "2022": 461200,
+   "2023": 467500,
+   "2024": 473800,
+   "2025": 480000
+  },
+  "footprint": [
+   10412,
+   10532
+  ],
+  "ranks": {
+   "population": 4,
+   "gdp": 4,
+   "gdp_per_capita": 1,
+   "growth": 4,
+   "food": 6,
+   "production": 5,
+   "gold": 4,
+   "science": 4,
+   "culture": 4
+  },
+  "peers": [
+   "2008",
+   "3007",
+   "3017",
+   "2GMEL",
+   "1GSYD"
+  ]
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "id": "2008",
+  "kind": "sua",
+  "name": "Geelong",
+  "full": "Geelong (Significant Urban Area)",
+  "states": [
+   "VIC"
+  ],
+  "metro": true,
+  "capital": false,
+  "x": 3546.2,
+  "y": 3495.4,
+  "cell": 11241,
+  "population": 305000,
+  "census_population": 272000,
+  "employed": 131000,
+  "yields": {
+   "food": 1250,
+   "production": 23390,
+   "gold": 27221000000,
+   "science": 12460,
+   "culture": 1990
+  },
+  "jobs": {
+   "agriculture": 1250,
+   "mining": 2370,
+   "manufacturing": 9560,
+   "utilities": 1500,
+   "construction": 11460,
+   "wholesale": 3490,
+   "retail": 11460,
+   "accommodation": 7480,
+   "transportation": 6230,
+   "information": 1870,
+   "finance": 4980,
+   "real_estate": 1990,
+   "professional": 10590,
+   "admin": 4110,
+   "public_admin": 8470,
+   "education": 11220,
+   "health": 22430,
+   "arts": 1990,
+   "other": 4610
+  },
+  "median_income": 83200,
+  "median_rent": 1517,
+  "home_value": null,
+  "unemployment": 0.055,
+  "rent_burden": 0.2188,
+  "gdp": 27221000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0893,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [
+   "gdp",
+   "yields.gold"
+  ],
+  "counties": [
+   "203021037",
+   "203021039",
+   "203021040",
+   "203021042",
+   "203021044",
+   "203021045",
+   "203021046",
+   "203021047"
+  ],
+  "pop_series": {
+   "2021": 280000,
+   "2022": 286200,
+   "2023": 292500,
+   "2024": 298800,
+   "2025": 305000
+  },
+  "footprint": [
+   11241
+  ],
+  "ranks": {
+   "population": 5,
+   "gdp": 5,
+   "gdp_per_capita": 6,
+   "growth": 1,
+   "food": 4,
+   "production": 4,
+   "gold": 5,
+   "science": 5,
+   "culture": 5
+  },
+  "peers": [
+   "8ACTE",
+   "3017",
+   "3007",
+   "2GMEL",
+   "1GSYD"
+  ]
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "id": "3017",
+  "kind": "sua",
+  "name": "Townsville",
+  "full": "Townsville (Significant Urban Area)",
+  "states": [
+   "QLD"
+  ],
+  "metro": true,
+  "capital": false,
+  "x": 4000.7,
+  "y": 1415.4,
+  "cell": 4652,
+  "population": 190000,
+  "census_population": 176000,
+  "employed": 84000,
+  "yields": {
+   "food": 960,
+   "production": 13450,
+   "gold": 16958000000,
+   "science": 7660,
+   "culture": 1220
+  },
+  "jobs": {
+   "agriculture": 960,
+   "mining": 1890,
+   "manufacturing": 4520,
+   "utilities": 920,
+   "construction": 7040,
+   "wholesale": 2140,
+   "retail": 7040,
+   "accommodation": 4590,
+   "transportation": 3830,
+   "information": 1150,
+   "finance": 3060,
+   "real_estate": 1220,
+   "professional": 6510,
+   "admin": 2530,
+   "public_admin": 9370,
+   "education": 6890,
+   "health": 13780,
+   "arts": 1220,
+   "other": 2830
+  },
+  "median_income": 85800,
+  "median_rent": 1517,
+  "home_value": null,
+  "unemployment": 0.065,
+  "rent_burden": 0.2121,
+  "gdp": 16958000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0497,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [
+   "gdp",
+   "yields.gold"
+  ],
+  "counties": [
+   "318021467",
+   "318021468",
+   "318021469",
+   "318021470",
+   "318021471",
+   "318021472",
+   "318021474",
+   "318021475"
+  ],
+  "pop_series": {
+   "2021": 181000,
+   "2022": 183200,
+   "2023": 185500,
+   "2024": 187800,
+   "2025": 190000
+  },
+  "footprint": [
+   4652
+  ],
+  "ranks": {
+   "population": 6,
+   "gdp": 6,
+   "gdp_per_capita": 3,
+   "growth": 5,
+   "food": 5,
+   "production": 6,
+   "gold": 6,
+   "science": 6,
+   "culture": 6
+  },
+  "peers": [
+   "2008",
+   "8ACTE",
+   "3007",
+   "2GMEL",
+   "1GSYD"
+  ]
+ }
+]

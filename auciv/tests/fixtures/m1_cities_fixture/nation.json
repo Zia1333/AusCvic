@@ -1,0 +1,131 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+ "vintage": "Census 2021 · ERP 2025",
+ "year": 2025,
+ "census_year": 2021,
+ "gdp_vintage": "ABS State Accounts 2024-25 (cities ≈ estimated)",
+ "currency": "AUD",
+ "nation": {
+  "population": 27320000,
+  "census_population": 24902000,
+  "employed": 11953000,
+  "yields": {
+   "food": 293680,
+   "production": 1997020,
+   "gold": 2575375000000,
+   "science": 1174720,
+   "culture": 187950
+  },
+  "jobs": {
+   "agriculture": 293680,
+   "mining": 223200,
+   "manufacturing": 693080,
+   "utilities": 140970,
+   "construction": 1080740,
+   "wholesale": 328920,
+   "retail": 1080740,
+   "accommodation": 704830,
+   "transportation": 587360,
+   "information": 176210,
+   "finance": 469880,
+   "real_estate": 187950,
+   "professional": 998510,
+   "admin": 387660,
+   "public_admin": 798800,
+   "education": 1057240,
+   "health": 1762070,
+   "arts": 187950,
+   "other": 434640
+  },
+  "median_income": 91000,
+  "median_rent": 1647,
+  "home_value": null,
+  "unemployment": 0.051,
+  "rent_burden": 0.2171,
+  "gdp": 2575375000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0642,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.041,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  }
+ },
+ "yields": [
+  {
+   "key": "food",
+   "icon": "y-food",
+   "emoji": "🌾",
+   "label": "Food",
+   "color": "#7fbf3f",
+   "unit": "workers",
+   "description": "Workers in agriculture, forestry and fishing (ANZSIC A). Counted where they live (ABS Census 2021)."
+  },
+  {
+   "key": "production",
+   "icon": "y-production",
+   "emoji": "⚙️",
+   "label": "Production",
+   "color": "#d9823b",
+   "unit": "workers",
+   "description": "Workers in manufacturing, construction and mining (ANZSIC C, E, B). Counted where they live (ABS Census 2021)."
+  },
+  {
+   "key": "gold",
+   "icon": "y-gold",
+   "emoji": "💰",
+   "label": "Gold",
+   "color": "#f2c94c",
+   "unit": "aud",
+   "description": "Gross domestic product per year, current prices, A$ (ABS State Accounts). States and territories: gross state product as published. Cities: an estimate (≈). The ABS publishes no GDP for cities, so each industry's state output is shared out by the city's share of the state's Census 2021 jobs in that industry (counted where people work); this assumes output per worker in an industry is the same across a state, and mixes 2021 jobs with the GSP year."
+  },
+  {
+   "key": "science",
+   "icon": "y-science",
+   "emoji": "🔬",
+   "label": "Science",
+   "color": "#4fa3e0",
+   "unit": "workers",
+   "description": "Workers in professional, scientific and technical services and in information media and telecommunications (ANZSIC M, J). Counted where they live (ABS Census 2021)."
+  },
+  {
+   "key": "culture",
+   "icon": "y-culture",
+   "emoji": "🎭",
+   "label": "Culture",
+   "color": "#b07ce0",
+   "unit": "workers",
+   "description": "Workers in arts and recreation services (ANZSIC R). Counted where they live (ABS Census 2021)."
+  }
+ ],
+ "industries": {
+  "agriculture": "Agriculture, Forestry and Fishing",
+  "mining": "Mining",
+  "manufacturing": "Manufacturing",
+  "utilities": "Electricity, Gas, Water and Waste Services",
+  "construction": "Construction",
+  "wholesale": "Wholesale Trade",
+  "retail": "Retail Trade",
+  "accommodation": "Accommodation and Food Services",
+  "transportation": "Transport, Postal and Warehousing",
+  "information": "Information Media and Telecommunications",
+  "finance": "Financial and Insurance Services",
+  "real_estate": "Rental, Hiring and Real Estate Services",
+  "professional": "Professional, Scientific and Technical Services",
+  "admin": "Administrative and Support Services",
+  "public_admin": "Public Administration and Safety",
+  "education": "Education and Training",
+  "health": "Health Care and Social Assistance",
+  "arts": "Arts and Recreation Services",
+  "other": "Other Services"
+ }
+}

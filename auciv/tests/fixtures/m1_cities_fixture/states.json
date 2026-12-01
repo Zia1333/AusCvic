@@ -1,0 +1,650 @@
+[
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "1",
+  "abbr": "NSW",
+  "name": "New South Wales",
+  "population": 8500000,
+  "census_population": 7857000,
+  "employed": 3771000,
+  "yields": {
+   "food": 91540,
+   "production": 622460,
+   "gold": 807500000000,
+   "science": 366150,
+   "culture": 58580
+  },
+  "jobs": {
+   "agriculture": 91540,
+   "mining": 69570,
+   "manufacturing": 216030,
+   "utilities": 43940,
+   "construction": 336860,
+   "wholesale": 102520,
+   "retail": 336860,
+   "accommodation": 219690,
+   "transportation": 183080,
+   "information": 54920,
+   "finance": 190400,
+   "real_estate": 58580,
+   "professional": 311230,
+   "admin": 120830,
+   "public_admin": 248980,
+   "education": 329540,
+   "health": 549230,
+   "arts": 58580,
+   "other": 135480
+  },
+  "median_income": 93600,
+  "median_rent": 1820,
+  "home_value": null,
+  "unemployment": 0.05,
+  "rent_burden": 0.2333,
+  "gdp": 807500000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0494,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.04,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 3853.8,
+   "y": 2850.0,
+   "angle": 0.0,
+   "size": 103.1
+  },
+  "land": {
+   "forest": 0.281,
+   "crop": 0.184,
+   "grass": 0.392,
+   "shrub": 0.095,
+   "wetland": 0.0,
+   "developed": 0.001
+  },
+  "energy": null,
+  "ranks": {
+   "food": 1,
+   "production": 1,
+   "gold": 1,
+   "science": 1,
+   "culture": 1
+  }
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "2",
+  "abbr": "VIC",
+  "name": "Victoria",
+  "population": 7000000,
+  "census_population": 6354000,
+  "employed": 3050000,
+  "yields": {
+   "food": 74270,
+   "production": 531340,
+   "gold": 595000000000,
+   "science": 297080,
+   "culture": 47530
+  },
+  "jobs": {
+   "agriculture": 74270,
+   "mining": 56450,
+   "manufacturing": 201570,
+   "utilities": 35650,
+   "construction": 273320,
+   "wholesale": 83180,
+   "retail": 273320,
+   "accommodation": 178250,
+   "transportation": 148540,
+   "information": 44560,
+   "finance": 118830,
+   "real_estate": 47530,
+   "professional": 252520,
+   "admin": 98040,
+   "public_admin": 202020,
+   "education": 267370,
+   "health": 445620,
+   "arts": 47530,
+   "other": 109920
+  },
+  "median_income": 91000,
+  "median_rent": 1603,
+  "home_value": null,
+  "unemployment": 0.05,
+  "rent_burden": 0.2114,
+  "gdp": 595000000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0687,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.04,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 3550.7,
+   "y": 3375.0,
+   "angle": 0.0,
+   "size": 106.6
+  },
+  "land": {
+   "forest": 0.324,
+   "crop": 0.403,
+   "grass": 0.239,
+   "shrub": 0.009,
+   "wetland": 0.0,
+   "developed": 0.012
+  },
+  "energy": null,
+  "ranks": {
+   "food": 3,
+   "production": 2,
+   "gold": 2,
+   "science": 2,
+   "culture": 2
+  }
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "3",
+  "abbr": "QLD",
+  "name": "Queensland",
+  "population": 5600000,
+  "census_population": 5044000,
+  "employed": 2421000,
+  "yields": {
+   "food": 81660,
+   "production": 418810,
+   "gold": 476000000000,
+   "science": 233320,
+   "culture": 37330
+  },
+  "jobs": {
+   "agriculture": 81660,
+   "mining": 66500,
+   "manufacturing": 137660,
+   "utilities": 28000,
+   "construction": 214650,
+   "wholesale": 65330,
+   "retail": 214650,
+   "accommodation": 139990,
+   "transportation": 116660,
+   "information": 35000,
+   "finance": 93330,
+   "real_estate": 37330,
+   "professional": 198320,
+   "admin": 77000,
+   "public_admin": 158660,
+   "education": 209990,
+   "health": 349980,
+   "arts": 37330,
+   "other": 86330
+  },
+  "median_income": 88400,
+  "median_rent": 1733,
+  "home_value": null,
+  "unemployment": 0.055,
+  "rent_burden": 0.2353,
+  "gdp": 476000000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0769,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.045,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 3723.9,
+   "y": 1950.0,
+   "angle": 0.0,
+   "size": 110.0
+  },
+  "land": {
+   "forest": 0.234,
+   "crop": 0.034,
+   "grass": 0.625,
+   "shrub": 0.077,
+   "wetland": 0.003,
+   "developed": 0.001
+  },
+  "energy": null,
+  "ranks": {
+   "food": 2,
+   "production": 3,
+   "gold": 3,
+   "science": 3,
+   "culture": 3
+  }
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "4",
+  "abbr": "SA",
+  "name": "South Australia",
+  "population": 1900000,
+  "census_population": 1746000,
+  "employed": 838000,
+  "yields": {
+   "food": 20470,
+   "production": 144000,
+   "gold": 148200000000,
+   "science": 81870,
+   "culture": 13100
+  },
+  "jobs": {
+   "agriculture": 20470,
+   "mining": 15550,
+   "manufacturing": 53130,
+   "utilities": 9820,
+   "construction": 75320,
+   "wholesale": 22920,
+   "retail": 75320,
+   "accommodation": 49120,
+   "transportation": 40930,
+   "information": 12280,
+   "finance": 32750,
+   "real_estate": 13100,
+   "professional": 69590,
+   "admin": 27020,
+   "public_admin": 55670,
+   "education": 73680,
+   "health": 122800,
+   "arts": 13100,
+   "other": 30290
+  },
+  "median_income": 78000,
+  "median_rent": 1387,
+  "home_value": null,
+  "unemployment": 0.055,
+  "rent_burden": 0.2133,
+  "gdp": 148200000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0556,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.045,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 2749.6,
+   "y": 2437.5,
+   "angle": 0.0,
+   "size": 110.0
+  },
+  "land": {
+   "forest": 0.013,
+   "crop": 0.072,
+   "grass": 0.183,
+   "shrub": 0.382,
+   "wetland": 0.0,
+   "developed": 0.001
+  },
+  "energy": null,
+  "ranks": {
+   "food": 5,
+   "production": 5,
+   "gold": 5,
+   "science": 5,
+   "culture": 5
+  }
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "5",
+  "abbr": "WA",
+  "name": "Western Australia",
+  "population": 3000000,
+  "census_population": 2668000,
+  "employed": 1281000,
+  "yields": {
+   "food": 30030,
+   "production": 261250,
+   "gold": 420000000000,
+   "science": 120120,
+   "culture": 19220
+  },
+  "jobs": {
+   "agriculture": 30030,
+   "mining": 79880,
+   "manufacturing": 70870,
+   "utilities": 14410,
+   "construction": 110500,
+   "wholesale": 33630,
+   "retail": 110500,
+   "accommodation": 72070,
+   "transportation": 60060,
+   "information": 18020,
+   "finance": 48050,
+   "real_estate": 19220,
+   "professional": 102100,
+   "admin": 39640,
+   "public_admin": 81680,
+   "education": 108100,
+   "health": 180170,
+   "arts": 19220,
+   "other": 44440
+  },
+  "median_income": 93600,
+  "median_rent": 1560,
+  "home_value": null,
+  "unemployment": 0.05,
+  "rent_burden": 0.2,
+  "gdp": 420000000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0909,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.04,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 1450.6,
+   "y": 2062.5,
+   "angle": 0.0,
+   "size": 110.0
+  },
+  "land": {
+   "forest": 0.049,
+   "crop": 0.063,
+   "grass": 0.443,
+   "shrub": 0.356,
+   "wetland": 0.001,
+   "developed": 0.001
+  },
+  "energy": null,
+  "ranks": {
+   "food": 4,
+   "production": 4,
+   "gold": 4,
+   "science": 4,
+   "culture": 4
+  }
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "6",
+  "abbr": "TAS",
+  "name": "Tasmania",
+  "population": 580000,
+  "census_population": 548000,
+  "employed": 263000,
+  "yields": {
+   "food": 10180,
+   "production": 43280,
+   "gold": 40600000000,
+   "science": 25460,
+   "culture": 4070
+  },
+  "jobs": {
+   "agriculture": 10180,
+   "mining": 4840,
+   "manufacturing": 15020,
+   "utilities": 3060,
+   "construction": 23420,
+   "wholesale": 7130,
+   "retail": 23420,
+   "accommodation": 15280,
+   "transportation": 12730,
+   "information": 3820,
+   "finance": 10180,
+   "real_estate": 4070,
+   "professional": 21640,
+   "admin": 8400,
+   "public_admin": 17310,
+   "education": 22910,
+   "health": 38190,
+   "arts": 4070,
+   "other": 9420
+  },
+  "median_income": 70200,
+  "median_rent": 1300,
+  "home_value": null,
+  "unemployment": 0.06,
+  "rent_burden": 0.2222,
+  "gdp": 40600000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0265,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.05,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 3702.3,
+   "y": 3937.5,
+   "angle": 0.0,
+   "size": 41.0
+  },
+  "land": {
+   "forest": 0.807,
+   "crop": 0.136,
+   "grass": 0.043,
+   "shrub": 0.007,
+   "wetland": 0.0,
+   "developed": 0.002
+  },
+  "energy": null,
+  "ranks": {
+   "food": 6,
+   "production": 6,
+   "gold": 7,
+   "science": 6,
+   "culture": 6
+  }
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "7",
+  "abbr": "NT",
+  "name": "Northern Territory",
+  "population": 255000,
+  "census_population": 240000,
+  "employed": 115000,
+  "yields": {
+   "food": 2660,
+   "production": 19680,
+   "gold": 31875000000,
+   "science": 10620,
+   "culture": 1700
+  },
+  "jobs": {
+   "agriculture": 2660,
+   "mining": 3630,
+   "manufacturing": 6270,
+   "utilities": 1280,
+   "construction": 9780,
+   "wholesale": 2980,
+   "retail": 9780,
+   "accommodation": 6380,
+   "transportation": 5310,
+   "information": 1590,
+   "finance": 4250,
+   "real_estate": 1700,
+   "professional": 9030,
+   "admin": 3510,
+   "public_admin": 12280,
+   "education": 9560,
+   "health": 15940,
+   "arts": 1700,
+   "other": 3930
+  },
+  "median_income": 109200,
+  "median_rent": 1733,
+  "home_value": null,
+  "unemployment": 0.045,
+  "rent_burden": 0.1905,
+  "gdp": 31875000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0324,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.035,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 2619.7,
+   "y": 1312.5,
+   "angle": 0.0,
+   "size": 75.5
+  },
+  "land": {
+   "forest": 0.083,
+   "crop": 0.002,
+   "grass": 0.564,
+   "shrub": 0.264,
+   "wetland": 0.004,
+   "developed": 0.0
+  },
+  "energy": null,
+  "ranks": {
+   "food": 7,
+   "production": 8,
+   "gold": 8,
+   "science": 8,
+   "culture": 8
+  }
+ },
+ {
+  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+  "fips": "8",
+  "abbr": "ACT",
+  "name": "Australian Capital Territory",
+  "population": 480000,
+  "census_population": 441000,
+  "employed": 212000,
+  "yields": {
+   "food": 220,
+   "production": 29950,
+   "gold": 55200000000,
+   "science": 17610,
+   "culture": 2820
+  },
+  "jobs": {
+   "agriculture": 220,
+   "mining": 3350,
+   "manufacturing": 10390,
+   "utilities": 2110,
+   "construction": 16210,
+   "wholesale": 4930,
+   "retail": 16210,
+   "accommodation": 10570,
+   "transportation": 8810,
+   "information": 2640,
+   "finance": 7050,
+   "real_estate": 2820,
+   "professional": 14970,
+   "admin": 5810,
+   "public_admin": 47920,
+   "education": 15860,
+   "health": 26430,
+   "arts": 2820,
+   "other": 6520
+  },
+  "median_income": 124800,
+  "median_rent": 2080,
+  "home_value": null,
+  "unemployment": 0.035,
+  "rent_burden": 0.2,
+  "gdp": 55200000000,
+  "gdp_year": 2025,
+  "gdp_by_industry": null,
+  "gdp_undisclosed": null,
+  "gdp_estimated": null,
+  "growth": 0.0549,
+  "growth_years": [
+   2021,
+   2025
+  ],
+  "estimates": [],
+  "unemployment_latest": {
+   "rate": 0.025,
+   "period": "2026-10",
+   "basis": "seasonally adjusted",
+   "source": "abs_labour_force"
+  },
+  "label": {
+   "x": 4005.4,
+   "y": 3262.5,
+   "angle": 0.0,
+   "size": 14.0
+  },
+  "land": {
+   "forest": 0.62,
+   "crop": 0.01,
+   "grass": 0.34,
+   "shrub": 0.0,
+   "wetland": 0.0,
+   "developed": 0.02
+  },
+  "energy": null,
+  "ranks": {
+   "food": 8,
+   "production": 7,
+   "gold": 6,
+   "science": 7,
+   "culture": 7
+  }
+ }
+]
