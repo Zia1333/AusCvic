@@ -112,8 +112,8 @@ function auPages(data, { h2, srcName }) {
       lit from the north-west.</p>
       ${notes.relief ? `<p class="muted">${esc(notes.relief)}</p>` : ""}
       <h4>Relief</h4>
-      <p>The thresholds are lower than usaciv's, tuned to Australia's flatter land: with the US ones the continent would have
-      only a few dozen mountain hexes.</p>
+      <p>The thresholds are tuned to Australia's old, worn landforms, so ranges such as the Hamersley and the MacDonnell
+      read as hills and mountains while the Nullarbor stays flat.</p>
       <table>${t.relief.map(row).join("")}</table>
       <h4>${icon("l-forest", "🌲", { size: 16 })} Land cover</h4>
       <p>The base colour of each hex is its dominant land-cover group from ${cite(dea)}: the largest group among the land
