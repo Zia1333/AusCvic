@@ -47,6 +47,12 @@ class M3FixtureTest(unittest.TestCase):
         for p in WEB.glob("*.json"):
             self.assertNotIn('"_fixture"', p.read_text(), f"fixture data leaked into {p}")
 
+    def test_score_positive_and_gdp_sane(self):
+        self.assertTrue(all(0 < it["score"] <= 1 for it in self.res["items"]))
+        nat = self.eco["nation"]["gdp"]
+        for row in self.eco["cities"]:
+            self.assertLess(row["gdp"], nat / 2)  # the old fixture had Sydney at 15,162% of national GDP
+
     def test_coverage(self):
         self.assertGreaterEqual(len({t["group"] for t in self.res["types"]}), 5)
         self.assertTrue(any(it["offshore"] for it in self.res["items"]))
@@ -98,12 +104,17 @@ class M3FixtureTest(unittest.TestCase):
         b = lambda m: self.broken(K.check_au_m3_resources, self.res, m)  # noqa: E731
         self.assertTrue(b(lambda d: d["types"].reverse()))
         self.assertTrue(b(lambda d: typ(d, "iron").update(unit="t")))
-        self.assertTrue(b(lambda d: typ(d, "iron")["threshold"].update(min=None)))
+        self.assertTrue(b(lambda d: typ(d, "gold")["threshold"].update(min=None)))
+        self.assertTrue(b(lambda d: typ(d, "gold").update(value_kind="capacity")))
+        self.assertTrue(b(lambda d: item(d, "iron").update(score=0)))              # every item scores above 0
+        self.assertTrue(b(lambda d: item(d, "iron").update(operator="X")))         # no operator in AU
+        self.assertTrue(b(lambda d: item(d, "iron").update(value_class=None)))
+        self.assertTrue(b(lambda d: d["summary"]["national"]["gold"].update(value=600)))   # classes are never summed
         self.assertTrue(b(lambda d: typ(d, "wind")["threshold"].update(per="cluster")))
         self.assertTrue(b(lambda d: item(d, "coal_plant").update(value=100)))   # below the 500 MW threshold
         self.assertTrue(b(lambda d: item(d, "coal_plant").update(score=0.5)))
         self.assertTrue(b(lambda d: item(d, "coal_plant").update(offshore=True)))
-        self.assertTrue(b(lambda d: item(d, "offshore_gas").update(offshore=False)))  # on a water cell
+        self.assertTrue(b(lambda d: next(i for i in d["items"] if i["offshore"]).update(offshore=False)))  # water cell
         self.assertTrue(b(lambda d: item(d, "battery").update(cbsa=None)))
         self.assertTrue(b(lambda d: d["items"][1].update(id=d["items"][0]["id"])))
         self.assertTrue(b(lambda d: d["groups"].pop()))
@@ -119,6 +130,7 @@ class M3FixtureTest(unittest.TestCase):
         self.assertTrue(b(lambda d: w(d, "whc-154").update(criteria=["xi"])))
         self.assertTrue(b(lambda d: w(d, "whc-154").update(id="gbr")))
         self.assertTrue(b(lambda d: w(d, "whc-154").update(on_map=False)))
+        self.assertTrue(b(lambda d: w(d, "whc-154").update(point_basis=None)))
         self.assertTrue(b(lambda d: w(d, "whc-154").update(description="x" * 201)))
         self.assertTrue(b(lambda d: d["wonders"].reverse()))
         self.assertTrue(b(lambda d: d["wonders"].append(dict(d["wonders"][0], id="whc-1", name="Statue of Liberty"))))
@@ -137,7 +149,8 @@ class M3FixtureTest(unittest.TestCase):
         self.assertTrue(b(lambda d: syd(d)["badge"].update(label="Finance city")))
         self.assertTrue(b(lambda d: syd(d)["badge"].update(label="Capital city")))
         self.assertTrue(b(lambda d: syd(d)["districts"][0].update(cell=0)))               # not in the footprint
-        self.assertTrue(b(lambda d: syd(d)["top"][0].update(median_pay=90000)))           # pay is null in the file
+        self.assertTrue(b(lambda d: (d.update(pay=None), None)[1] or syd(d)["top"][0].update(median_pay=90000)))
+        self.assertTrue(b(lambda d: d["pay"].update(year="2023-24")))                     # pay.year is a number
         self.assertTrue(b(lambda d: syd(d)["top"][0].update(lower_bound=True)))
         self.assertTrue(b(lambda d: d.update(code_system="NAICS 2022")))
 

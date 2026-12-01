@@ -2,11 +2,10 @@
  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m3_fixture.py). Not real data.",
  "version": 1,
  "vintage": {
-  "list": "FIXTURE (fake values): UNESCO World Heritage List",
+  "list": "FIXTURE (fake values): DCCEEW Australia, World Heritage Areas",
   "boundaries": "FIXTURE"
  },
  "sources": [
-  "unesco_whl",
   "dcceew_world_heritage"
  ],
  "rules": [
@@ -45,6 +44,8 @@
  "wonders": [
   {
    "id": "whc-154",
+   "place_id": "105060",
+   "point_basis": "centroid",
    "name": "Great Barrier Reef",
    "short": "Great Barrier Reef",
    "kind": "natural",
@@ -80,11 +81,13 @@
     "extensions": []
    },
    "curated": false,
-   "source": "unesco_whl",
+   "source": "dcceew_world_heritage",
    "place_note": null
   },
   {
    "id": "whc-447",
+   "place_id": "105040",
+   "point_basis": "centroid",
    "name": "Uluṟu-Kata Tjuṯa National Park",
    "short": "Uluṟu-Kata Tjuṯa",
    "kind": "mixed",
@@ -120,11 +123,13 @@
     "extensions": []
    },
    "curated": false,
-   "source": "unesco_whl",
+   "source": "dcceew_world_heritage",
    "place_note": null
   },
   {
    "id": "whc-166",
+   "place_id": "105914",
+   "point_basis": "centroid",
    "name": "Sydney Opera House",
    "short": "Sydney Opera House",
    "kind": "cultural",
@@ -157,7 +162,7 @@
     "extensions": []
    },
    "curated": false,
-   "source": "unesco_whl",
+   "source": "dcceew_world_heritage",
    "place_note": null
   }
  ]

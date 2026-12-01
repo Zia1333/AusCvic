@@ -1,10 +1,11 @@
 {
  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m3_fixture.py). Not real data.",
  "version": 1,
- "vintage": "FIXTURE (fake values): Census 2021, place of work",
+ "vintage": "FIXTURE (fake values): Census 2021, place of work · Jobs in Australia 2023-24",
  "year": 2021,
  "sources": [
-  "abs_census_wpp_2021"
+  "abs_census_wpp_2021",
+  "abs_jobs_in_australia"
  ],
  "code_system": "ANZSIC 2006",
  "levels": [
@@ -27,8 +28,25 @@
   "badge_share": 0.03,
   "text": "FIXTURE (fake values). A district appears when the jobs in its industries have a location quotient of at least 1.25 …"
  },
- "pay": null,
- "change": null,
+ "pay": {
+  "stat": "median",
+  "what": "median employee income per job",
+  "basis": "where workers live",
+  "year": 2024,
+  "estimate": true,
+  "source": "abs_jobs_in_australia",
+  "text": "median income per job, where workers live, 2023–24"
+ },
+ "change": {
+  "years": [
+   2023,
+   2024
+  ],
+  "what": "employee jobs, where workers live",
+  "estimate": true,
+  "source": "abs_jobs_in_australia",
+  "text": "change in employee jobs, 2022–23 to 2023–24, where workers live"
+ },
  "catalog": [
   {
    "id": "knowledge",
@@ -36,14 +54,16 @@
    "icon": "d-knowledge",
    "color": "#4a7bd0",
    "naics": [
-    "69",
+    "54",
+    "59",
     "70",
     "81"
    ],
    "sub": {
-    "69": "Science & professional services",
+    "81": "Universities & TAFE",
     "70": "Computer services",
-    "81": "Universities & TAFE"
+    "59": "Data & web services",
+    "54": "Publishing (incl. software)"
    },
    "badge": {
     "id": "knowledge",
@@ -487,13 +507,13 @@
  "national": {
   "emp": 12000000,
   "avg_pay": null,
-  "median_pay": null
+  "median_pay": 66000
  },
  "cities": {
   "1GSYD": {
    "emp": 2748200,
    "avg_pay": null,
-   "median_pay": null,
+   "median_pay": 68000,
    "counties": [
     373,
     373
@@ -624,8 +644,8 @@
      "emp": 50000,
      "lq": 2.73,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 123000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -634,8 +654,8 @@
      "emp": 150000,
      "lq": 2.62,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 122000,
+     "oty_pct": 0.008,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -644,8 +664,8 @@
      "emp": 90000,
      "lq": 1.96,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 130000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -654,8 +674,8 @@
      "emp": 10500,
      "lq": 0.92,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 66000,
+     "oty_pct": 0.008,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -664,8 +684,8 @@
      "emp": 25200,
      "lq": 0.92,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 68000,
+     "oty_pct": -0.002,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -674,8 +694,8 @@
      "emp": 14700,
      "lq": 0.92,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 81000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -684,8 +704,8 @@
      "emp": 2520,
      "lq": 0.92,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 108000,
+     "oty_pct": 0.008,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -694,8 +714,8 @@
      "emp": 84000,
      "lq": 0.92,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 135000,
+     "oty_pct": 0.006,
      "suppressed": 0,
      "lower_bound": false
     }
@@ -707,7 +727,8 @@
      "emp": 200000,
      "share": 0.073,
      "avg_pay": null,
-     "median_pay": null,
+     "median_pay": 70000,
+     "oty_pct": 0.01,
      "sub": "62",
      "sub_lq": 2.62,
      "sub_emp": 150000,
@@ -724,7 +745,8 @@
      "emp": 142500,
      "share": 0.052,
      "avg_pay": null,
-     "median_pay": null,
+     "median_pay": 75000,
+     "oty_pct": 0.02,
      "sub": "70",
      "sub_lq": 1.96,
      "sub_emp": 90000,
@@ -747,7 +769,7 @@
   "8ACTE": {
    "emp": 313900,
    "avg_pay": null,
-   "median_pay": null,
+   "median_pay": 68000,
    "counties": [
     134,
     134
@@ -878,8 +900,8 @@
      "emp": 85000,
      "lq": 8.12,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 135000,
+     "oty_pct": 0.006,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -888,8 +910,8 @@
      "emp": 9000,
      "lq": 1.38,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 141000,
+     "oty_pct": 0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -898,8 +920,8 @@
      "emp": 1400,
      "lq": 0.76,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 81000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -908,8 +930,8 @@
      "emp": 5000,
      "lq": 0.76,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 122000,
+     "oty_pct": 0.008,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -918,8 +940,8 @@
      "emp": 1600,
      "lq": 0.76,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 123000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -928,8 +950,8 @@
      "emp": 4000,
      "lq": 0.76,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 130000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -938,8 +960,8 @@
      "emp": 600,
      "lq": 0.76,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 150000,
+     "oty_pct": 0.008,
      "suppressed": 0,
      "lower_bound": false
     }
@@ -951,7 +973,8 @@
      "emp": 85000,
      "share": 0.271,
      "avg_pay": null,
-     "median_pay": null,
+     "median_pay": 70000,
+     "oty_pct": 0.01,
      "sub": "75",
      "sub_lq": 8.12,
      "sub_emp": 85000,
@@ -968,7 +991,8 @@
      "emp": 13000,
      "share": 0.041,
      "avg_pay": null,
-     "median_pay": null,
+     "median_pay": 75000,
+     "oty_pct": 0.02,
      "sub": "81",
      "sub_lq": 1.38,
      "sub_emp": 9000,
@@ -991,7 +1015,7 @@
   "3017": {
    "emp": 116460,
    "avg_pay": null,
-   "median_pay": null,
+   "median_pay": 68000,
    "counties": [
     23,
     23
@@ -1122,8 +1146,8 @@
      "emp": 2400,
      "lq": 3.53,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 81000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -1132,8 +1156,8 @@
      "emp": 2500,
      "lq": 2.15,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 68000,
+     "oty_pct": -0.002,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -1142,8 +1166,8 @@
      "emp": 2250,
      "lq": 0.93,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 122000,
+     "oty_pct": 0.008,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -1152,8 +1176,8 @@
      "emp": 720,
      "lq": 0.93,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 123000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -1162,8 +1186,8 @@
      "emp": 1800,
      "lq": 0.93,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 130000,
+     "oty_pct": -0.004,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -1172,8 +1196,8 @@
      "emp": 3600,
      "lq": 0.93,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 135000,
+     "oty_pct": 0.006,
      "suppressed": 0,
      "lower_bound": false
     },
@@ -1182,8 +1206,8 @@
      "emp": 2250,
      "lq": 0.93,
      "avg_pay": null,
-     "median_pay": null,
-     "oty_pct": null,
+     "median_pay": 141000,
+     "oty_pct": 0.004,
      "suppressed": 0,
      "lower_bound": false
     }
@@ -1195,7 +1219,8 @@
      "emp": 2400,
      "share": 0.021,
      "avg_pay": null,
-     "median_pay": null,
+     "median_pay": 75000,
+     "oty_pct": 0.02,
      "sub": "21",
      "sub_lq": 3.53,
      "sub_emp": 2400,
@@ -1212,7 +1237,8 @@
      "emp": 2950,
      "share": 0.025,
      "avg_pay": null,
-     "median_pay": null,
+     "median_pay": 70000,
+     "oty_pct": 0.01,
      "sub": "08",
      "sub_lq": 2.15,
      "sub_emp": 2500,
