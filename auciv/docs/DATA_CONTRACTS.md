@@ -2,6 +2,9 @@
 
 ## AU changelog
 
+* 2026-12-01 AU M3 sources.json: the WA LNG profile is cited as the file of `lng_plants` (no separate
+  `wa_lng_profile` id). Shapes unchanged.
+
 * 2026-12-01 **AU M3, vetted sources** (revises the AU M3 entries below; front-end branches from `31375c5`). Changes:
   * resources.json types: **removed** `offshore_gas` (no current dataset); `bauxite` = bauxite mines only (no alumina
     refineries); thresholds coal ≥ 400 MW, gas ≥ 300 MW, hydro ≥ 250 MW, wind ≥ 400 MW/hex, solar ≥ 300 MW/hex,
@@ -15,7 +18,7 @@
     (resource classes by their place in the class ladder; a null capacity scores 0.5). + top-level `coverage_note`
     ("GA's dataset predates many recent plants; about half of registered wind and solar capacity is not mapped").
     Sources: `ga_major_power_stations` + `nemweb_registration` (NEM status and MW by unit end dates),
-    `ga_battery_storage`, `lng_plants` + `wa_lng_profile`, `ga_aimr_2025` + `ga_operating_mines_2025`.
+    `ga_battery_storage`, `lng_plants` (citing the WA LNG profile), `ga_aimr_2025` + `ga_operating_mines_2025`.
   * wonders.json: source **`dcceew_world_heritage` only** (UNESCO a manual cross-check); + `place_id` (DCCEEW),
     + `point_basis` ("centroid"|"interior"|"curated"); criteria as DCCEEW lists them, `kind` derived from them; point =
     centroid of the largest declared part (interior point if outside); Convict Sites → Port Arthur (curated); marine
@@ -843,8 +846,8 @@ values is in `auciv/tests/fixtures/m3_fixture/` (never copy it to `web/data/`). 
 rules stay valid: resources.json has no types, and there is no wonders.json or districts.json.
 
 **Sources (vetted).** `docs/AU_SOURCES.md` "M3" (researcher branch `docs/m3-sources`) lists URLs, licences and
-caveats. Final source ids: `ga_major_power_stations`, `nemweb_registration`, `ga_battery_storage`, `lng_plants`,
-`wa_lng_profile`, `ga_aimr_2025`, `ga_operating_mines_2025` (resources); `dcceew_world_heritage` (wonders; UNESCO's
+caveats. Final source ids: `ga_major_power_stations`, `nemweb_registration`, `ga_battery_storage`, `lng_plants` (its file is the WA
+LNG profile), `ga_aimr_2025`, `ga_operating_mines_2025` (resources); `dcceew_world_heritage` (wonders; UNESCO's
 own data is a manual cross-check only, never a pipeline source: its open copy is CC BY-SA); `abs_census_wpp_2021`
 (districts, Workforce), `abs_jobs_in_australia` (district pay and 1-year change), `abs_state_accounts` (Economy).
 Readers always take ids from the data.
@@ -900,8 +903,8 @@ minerals (mineral).
 Stations, CC BY 4.0: locations, fuel, technology; WA and NT status and MW), `nemweb_registration` (AEMO MMSDM monthly
 participant registration tables: which NEM units still operate, by unit end date, and their registered capacity;
 licence wording UNVERIFIED), `ga_battery_storage` (GA Battery Storage Facilities, NEM only, CC BY 4.0),
-`lng_plants` (a curated list of the operating LNG export plants; capacities from `wa_lng_profile`, the WA Government
-LNG profile, where vetted), `ga_aimr_2025` (GA Australia's Identified Mineral Resources 2025: producing mines and their
+`lng_plants` (a curated list of the operating LNG export plants; its cited file is the WA Government LNG profile,
+the source of the WA capacities), `ga_aimr_2025` (GA Australia's Identified Mineral Resources 2025: producing mines and their
 resource size class, CC BY 4.0) and `ga_operating_mines_2025` (GA Australian Operating Mines 2025: operating status,
 CC BY 4.0).
 
@@ -943,8 +946,8 @@ stands in. A type with no qualifying site is **absent** (not empty); readers loo
   registered wind and solar capacity is not mapped."**
 * **LNG plants** (`lng`): a curated list of the operating export plants (about 10: North West Shelf, Pluto, Gorgon,
   Wheatstone, Prelude FLNG, Ichthys, Darwin LNG, QCLNG, APLNG, GLNG). Positions are hand-placed at the plant's site,
-  `curated: true`, `estimates: ["point"]` (≈ in the UI). `value` = nameplate capacity in Mt/yr from `wa_lng_profile`
-  where vetted (WA plants), else `null`. Prelude is `offshore: true`. Offshore gas fields are **not** mapped (no current
+  `curated: true`, `estimates: ["point"]` (≈ in the UI). `value` = nameplate capacity in Mt/yr from the WA Government
+  LNG profile (cited by `lng_plants`) for the WA plants, else `null`. Prelude is `offshore: true`. Offshore gas fields are **not** mapped (no current
   official dataset).
 * **Mines** (`resource_class`): the sites are GA AIMR 2025 "Producing mine" rows that GA Operating Mines 2025 lists as
   **"Operating mine"** (matched by name, else the nearest operating mine of the same commodity group within 20 km).
@@ -1252,7 +1255,7 @@ is also the map label on a hex ("Arts precinct ×2.0"). No district id or name c
 #### sources.json (AU M3)
 
 Shape unchanged. It adds every source the M3 build used: `ga_major_power_stations`, `nemweb_registration`,
-`ga_battery_storage`, `lng_plants`, `wa_lng_profile`, `ga_aimr_2025`, `ga_operating_mines_2025`,
+`ga_battery_storage`, `lng_plants`, `ga_aimr_2025`, `ga_operating_mines_2025`,
 `dcceew_world_heritage`, `abs_jobs_in_australia` (and `abs_census_wpp_2021`, `abs_state_accounts` gain files). Each
 entry's `used_for` names what it covers and **starts with the file's area and a colon**: "Resources: …",
 "Wonders: …", "Districts: …", "Economy: …". The browser decides whether to request districts.json and wonders.json from
