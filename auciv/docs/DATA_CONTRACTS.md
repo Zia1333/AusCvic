@@ -2,6 +2,16 @@
 
 ## AU changelog
 
+* 2026-12-01 **AU M1, vetted sources** (additive to the entry below): final source ids (`abs_census_gcp_2021`,
+  `abs_census_wpp_2021`, `abs_erp_regional`, `abs_state_accounts`, `abs_labour_force`, `abs_dwelling_prices`,
+  `rdh_rent_affordability`, `abs_m1_city_set`, `abs_place_points`); city list frozen at 50 (8 GCCSAs + 42 SUAs, ERP
+  30 June 2025, Central Coast out), nation.json adds `city_set`; State Accounts 2025-26 (`gdp_year` 2026); GDP method:
+  dwellings by SA2 ERP 2025, taxes and discrepancy pro rata to GVA; cities add `gdp_by_state` (≈), states add
+  `gdp_outside_cities` (≈, in `estimates`), `pipeline check` reconciles cities + remainder = GSP; `rent_burden` = RAID
+  share of renting households paying **more than 30%** of income; `home_value` = capitals' median established house
+  price, states'/nation's mean dwelling price, SUAs null, + `home_value_basis`; + `median_mortgage` ($/month);
+  `unemployment_latest` required on states (trend) and nation (seasonally adjusted; the top bar shows it); citizens
+  `sources` `["abs_census_gcp_2021"]`, commute/education/nativity rules made exact; lockdown note drops the ACT.
 * 2026-12-01 **AU M1 contract** (cities, states, nation, citizens, sources), see "AU M1" under "Australian region
   (AU)". cities.json: 8 capital GCCSAs (id = GCCSA code) + non-capital SUAs with ERP ≥ 30,000 (id = 4-digit SUA code);
   adds `kind` ("gccsa"|"sua"), `census_population`, `estimates` (list of estimated field paths, ≈ in the UI);
@@ -248,14 +258,17 @@ work is in `auciv/tests/fixtures/m1_cities_fixture/` (never copy it to `web/data
 
 **Vintages (one rule for every M1 file).**
 
-| What | Source (sources.json id: final ids are set in `docs/AU_SOURCES.md`) | Used for |
+| What | Source (sources.json id, as in `docs/AU_SOURCES.md`) | Used for |
 |---|---|---|
-| ABS Census of Population and Housing 2021, General Community Profile (GCP) DataPacks, by place of usual residence | `abs_census_2021` | the four worker yields, `jobs`, `employed`, `census_population`, medians, `unemployment`, `rent_burden`, citizens.json |
-| ABS Census 2021 employment by industry **by place of work** (Working Population Profile or an equivalent place-of-work table), at SA2 | `abs_census_2021_pow` | apportioning GSP to cities (Gold) only |
-| ABS Regional population (Estimated Resident Population, ERP, 30 June), on ASGS 2021 boundaries | `abs_erp` | `population`, `pop_series`, `growth` |
-| ABS Australian National Accounts: State Accounts (cat. 5220.0), gross state product and gross value added by industry, current prices, financial years | `abs_state_accounts` | `gdp` (states, nation; cities as an estimate) |
-| ABS Labour Force, Australia (monthly) | `abs_labour_force` (optional) | `unemployment_latest` (states, nation) |
-| ABS ASGS 2021: GCCSA, SUA and SA2 boundaries and codes; UCL points | `abs_place_points`, `abs_sa2_2021` (+ GCCSA/SUA layers) | city set, members, `x`/`y`, `footprint` |
+| ABS Census of Population and Housing 2021, General Community Profile (GCP) DataPacks (GCCSA, SUA, STE, AUS), by place of usual residence | `abs_census_gcp_2021` | the four worker yields, `jobs`, `employed`, `census_population`, medians, `median_mortgage`, `unemployment`, citizens.json |
+| ABS Census 2021 Working Population Profile (WPP) DataPack, SA2, table W09 industry **by place of work** | `abs_census_wpp_2021` | apportioning GSP to cities (Gold) only |
+| ABS Regional population 2024-25 (cat. 3218.0; ERP at 30 June 2001–2025, 2025 preliminary), on ASGS 2021 boundaries | `abs_erp_regional` | `population`, `pop_series`, `growth`; the city-set threshold; SA2 ERP 2025 for dwellings GVA |
+| ABS Australian National Accounts: State Accounts **2025-26** (cat. 5220.0), GSP and GVA by industry, current prices | `abs_state_accounts` | `gdp` (states, nation; cities as an estimate) |
+| ABS Labour Force, Australia (cat. 6202.0, monthly; tables 1 and 10) | `abs_labour_force` | `unemployment_latest` (nation: seasonally adjusted; states: trend) |
+| ABS Total Value of Dwellings (cat. 6432.0, quarterly; tables 1 and 2) | `abs_dwelling_prices` | `home_value` (capitals: median established house price; states and nation: mean dwelling price) |
+| Regional Data Hub, Census 2021 Rent Affordability Indicator (RAID) by SA2 / state / Australia | `rdh_rent_affordability` | `rent_burden` |
+| ABS ASGS 2021 allocation files (SA2 → SUA, SA2 → GCCSA/STE) | `abs_m1_city_set` | city set, `counties` (members), cross-border parts |
+| ABS ASGS 2021 UCL points and GCCSA/SUA polygons | `abs_place_points` | `x`/`y`/`cell`, `footprint` |
 
 * nation.json `year` = the latest ERP reference year (30 June), e.g. 2025. `vintage` = `"Census 2021 · ERP <year>"`, so
   the top bar reads **"Turn 2025 · Census 2021 · ERP 2025"**. `census_year` **(new)** = 2021. `growth_years` =
@@ -263,8 +276,8 @@ work is in `auciv/tests/fixtures/m1_cities_fixture/` (never copy it to `web/data
 * Census-based values (`employed`, the worker yields, `jobs`, medians, `unemployment`, `rent_burden`, citizens.json) are
   **2021** values even though `population` is the ERP of `year`. Ratios of Census counts must use `census_population`
   **(new)**, the Census 2021 count of usual residents of the same area, never `population`.
-* `gdp_year` = the year in which the State Accounts financial year **ends** (2024-25 → 2025); `gdp_vintage` names the
-  release, e.g. `"ABS State Accounts 2024-25 (cities ≈ estimated)"`.
+* `gdp_year` = the year in which the State Accounts financial year **ends** (2025-26 → 2026); `gdp_vintage` names the
+  release, e.g. `"ABS State Accounts 2025-26 (cities ≈ estimated)"`.
 * Money is **Australian dollars**: nation.json `currency` **(new)** = `"AUD"`, and the Gold yield's `unit` is `"aud"`
   (US: `"usd"`; readers format both as `$`). Census money is nominal 2021 dollars.
 * Census perturbation: the ABS randomly adjusts small cells, so categories do not add up exactly to published totals.
@@ -301,30 +314,63 @@ described" and "not stated" industry are in no key, so `sum(jobs) <= employed`.
 
 Amenities (not a yield) stay `unemployment` and `rent_burden` as below.
 
+**Housing and unemployment (AU M1 decisions).**
+
+* `rent_burden` = renting households paying **more than 30%** of household income on rent ÷ all renting households
+  (Census 2021 RAID, `rdh_rent_affordability`; cities: SA2 counts summed over `counties`; states and nation: the
+  published STATE / AUS rows). The UI and Almanac say "more than 30% of income" (the US measure is "30% or more").
+  It is a share of renting households, not rent ÷ income.
+* `home_value` (AUD) and `home_value_basis` **(new)**:
+  * capitals (`kind` "gccsa"): ABS Total Value of Dwellings table 2, **median price of established house transfers**
+    for the capital city, latest quarter. Official: not an estimate, no ≈;
+  * states and the nation: table 1, **mean price of residential dwellings** (a mean, labelled "mean");
+  * other cities: `null` (no official figure; the UI shows "–"). Never derived from mortgages or "Rest of state".
+  * `home_value_basis` = `{"stat": "median"|"mean", "what": "established house transfers"|"residential dwellings",
+    "period": "2026-Q3", "source": "abs_dwelling_prices"}`, or `null` when `home_value` is null.
+* `median_mortgage` **(new)**: Census 2021 median mortgage repayment, $/month (G02), on every row. A housing-cost line
+  of its own; never shown as home value.
+* `unemployment` (every row) = Census 2021 unemployed ÷ labour force. Cities are compared only with
+  `nation.unemployment` (Census 2021 Australia), never with Labour Force rates.
+* `unemployment_latest` **(new)** on states.json rows and nation.json `nation` (null when not built):
+  `{"rate": 0.0486, "period": "2026-10", "basis": "seasonally adjusted"|"trend", "source": "abs_labour_force"}`.
+  Nation: the seasonally adjusted Australia rate (**the top bar shows this**, labelled with its month). States: the
+  **trend** series for all eight (NT and ACT have no seasonally adjusted series). Cities have none.
+
 **Estimates: the `estimates` list (new).** Every city row, state row and nation.json `nation` carries
 `"estimates": [field paths]`, the fields whose value is a modelled estimate rather than a published statistic. Paths are
 top-level keys (`"gdp"`) or `"yields.<key>"` (`"yields.gold"`). The UI prefixes ≈ to every listed value and to values
 derived from them (GDP per person, `ranks.gdp`, `ranks.gdp_per_capita`, `ranks.gold`, shares of national GDP) and the
 tooltip/Almanac quotes the gold yield's `description` for the method. In AU M1: every city has
-`["gdp", "yields.gold"]`, except a city whose SA2s are a whole state or territory (8ACTE = the ACT): its `gdp` is that
-GSP as published, so `[]`; states and the nation have `[]` (GSP and GDP are published). `[]` means nothing is estimated;
+`["gdp", "yields.gold", "gdp_by_state"]`, except a city whose SA2s are a whole state or territory (8ACTE = the ACT):
+its `gdp` is that GSP as published, so `[]`; states have `["gdp_outside_cities"]` and the nation `[]` (GSP and GDP
+are published). `[]` means nothing is estimated;
 absent (US files) means `[]`. This is separate from the US `gdp_estimated` (a list of *industries* with an apportioned
 county figure), which stays `null` in AU M1.
 
 **City GDP estimate (Gold).** The ABS publishes no GDP for cities. For each city and each state `s` it overlaps (`part`
-= the city's SA2s in `s`; one part except for cross-border SUAs):
+= the city's SA2s in `s`; one part except for the cross-border SUAs 1001 Albury–Wodonga, 2012 Mildura–Buronga and
+3007 Gold Coast–Tweed Heads):
 
 ```
-gdp(part) = Σ_division  GVA(s, division) × jobs_pow(part, division) / jobs_pow(s, division)
-          + GVA(s, ownership of dwellings) × census_population(part) / census_population(s)
-          + (GSP(s) − Σ GVA(s, ·)) × jobs_pow(part) / jobs_pow(s)          // taxes less subsidies, discrepancy
-gdp(city) = Σ parts, rounded to the nearest A$1 million
+gva(part) = Σ_division  GVA(s, division) × jobs_pow(part, division) / jobs_pow(s, division)
+          + GVA(s, ownership of dwellings) × ERP2025(part) / ERP2025(s)      // SA2 ERP at 30 June 2025
+gdp(part) = gva(part) × GSP(s) / Σ GVA(s, ·)        // taxes less subsidies + statistical discrepancy, pro rata
+gdp(city) = Σ parts;  gdp_by_state = {abbr: gdp(part)}, each rounded to the nearest A$1 million
 ```
 
-`GVA`/`GSP` from State Accounts (current prices, `gdp_year`); `jobs_pow` = Census 2021 employed persons by industry
-division **by place of work**, summed over SA2s (persons with no fixed or unstated place of work are left out of both
-numerator and denominator). Assumption, stated in the description: output per worker in a division is the same across
-a state. The description must say "estimate", name the method in one sentence and the year mismatch (Census 2021 jobs ×
+`GVA`/`GSP` from State Accounts 2025-26 (current prices); `Σ GVA(s, ·)` is "Total all industries" (the 19 divisions +
+ownership of dwellings). `jobs_pow` = WPP W09 employed persons by division **by place of work**, summed over SA2s; the
+pseudo place-of-work rows (x9499, x9799) and "inadequately described"/"not stated" industry are left out of numerator
+and denominator, which spreads their output pro rata. Applied to every SA2 of a state the parts add back exactly to
+GSP(s). Assumption, stated in the description: output per worker in a division is the same across a state.
+
+* `gdp_by_state` **(new, cities)**: `{abbr: aud}`, the city's state parts (one key except for the three cross-border
+  cities); the values sum to `gdp` (to rounding). In `estimates` with `gdp`.
+* `gdp_outside_cities` **(new, states)**: `gdp − Σ` of the `gdp_by_state[abbr]` of every city in the state, the ≈ output
+  of the rest of the state (rural areas, mines, towns under 30,000). Listed in the state's `estimates`. The state panel
+  may say "≈ X% of <state> GSP is produced outside its cities".
+* **Reconciliation** (`pipeline check`, FAIL otherwise): for every state, `Σ_cities gdp_by_state[abbr] +
+  gdp_outside_cities == gdp` within A$1 million per city, `gdp_outside_cities >= 0`, and `gdp` is the published GSP. The description must say "estimate", name the method in one sentence and the year mismatch (Census 2021 jobs ×
 GSP `gdp_year`). If State Accounts or place-of-work data is missing for a state, the city's `gdp` and `yields.gold` are
 `null` (never 0) and stay in `estimates`.
 
@@ -332,10 +378,17 @@ GSP `gdp_year`). If State Accounts or place-of-work data is missing for a state,
 
 * the **8 Greater Capital City Statistical Areas** (1GSYD, 2GMEL, 3GBRI, 4GADE, 5GPER, 6GHOB, 7GDAR, 8ACTE), whatever
   their size; and
-* every **Significant Urban Area** with ERP ≥ 30,000 at nation.json `year`, **except** an SUA with at least half of its
-  Census 2021 usual residents inside a capital GCCSA (it is part of that capital: the Sydney, Melbourne … SUAs, Central
-  Coast (in Greater Sydney), Canberra – Queanbeyan (in the ACT)). The "Not in any Significant Urban Area" pseudo-SUAs
-  are never cities. About 50 cities in all.
+* every **Significant Urban Area** with ERP ≥ 30,000 at **30 June 2025** (ABS Regional population 2024-25, released
+  31 March 2026), **except** an SUA with at least half of its Census 2021 usual residents inside a capital GCCSA (it is
+  part of that capital: the capital-city SUAs 1031, 2011, 3002, 4001, 5009, 6003, 7002, 8001, and 1010 Central Coast,
+  wholly inside Greater Sydney). The "Not in any Significant Urban Area" pseudo-SUAs are never cities.
+
+**The list is frozen** (8 GCCSAs + 42 SUAs = **50 cities**) against that ERP vintage, in the pipeline config and here, so
+a later ERP revision cannot silently add or drop a city; changing it is a contract change. nation.json `city_set`
+**(new)** names the rule and vintage for the Almanac. The 42 SUAs: 1001 1003 1005 1006 1011 1012 1021 1025 1026 1027
+1028 1032 1035 1036 2003 2004 2008 2012 2016 2018 2020 2021 3003 3004 3006 3007 3009 3011 3014 3015 3016 3017 4002
+4007 5001 5003 5004 5006 5007 6002 6004 7001. Cross-border cities list both states: 1001 `["NSW", "VIC"]`, 2012
+`["VIC", "NSW"]`, 3007 `["QLD", "NSW"]`.
 
 Per city, every US key with these AU meanings:
 
@@ -357,12 +410,16 @@ Per city, every US key with these AU meanings:
   "jobs": {"agriculture": 1, "...": 1},           // the 19 keys above
   "median_income": 109876,        // Census 2021 median total household income, $/week × 52 (annual)
   "median_rent": 2042,            // Census 2021 median weekly rent × 52 / 12 (monthly, like the US key)
-  "home_value": null,             // null in AU: no free official median home value (the UI shows "–")
+  "median_mortgage": 2427,        // (new) Census 2021 median mortgage repayment, $/month
+  "home_value": 1450000,          // capitals: ABS median established house price; other cities null (see Housing)
+  "home_value_basis": {"stat": "median", "what": "established house transfers", "period": "2026-Q3",
+                       "source": "abs_dwelling_prices"},   // (new) null when home_value is null
   "unemployment": 0.0512,         // Census 2021 unemployed ÷ labour force (15+), place of usual residence
-  "rent_burden": 0.223,           // median_rent × 12 ÷ median_income (= weekly rent ÷ weekly household income)
-  "gdp": 5.2e11, "gdp_year": 2025,                 // estimate (see above); null if unavailable
+  "rent_burden": 0.353,           // renting households paying more than 30% of income on rent (RAID), 0..1
+  "gdp": 5.2e11, "gdp_year": 2026,                 // estimate (see above); null if unavailable
+  "gdp_by_state": {"NSW": 5.2e11},                 // (new) the state parts of the estimate
   "gdp_by_industry": null, "gdp_undisclosed": null, "gdp_estimated": null,   // Economy tab: M3
-  "estimates": ["gdp", "yields.gold"],             // (new) see "Estimates" ([] for 8ACTE)
+  "estimates": ["gdp", "yields.gold", "gdp_by_state"],   // (new) see "Estimates" ([] for 8ACTE)
   "growth": 0.0412, "growth_years": [2021, 2025],  // ERP(year) / ERP(2021) − 1, both on ASGS 2021 borders
   "counties": ["102011028", "..."],                // member SA2 codes (9-digit ASGS 2021), sorted
   "footprint": [1234, 1235],                       // AU land cells, sorted (rule below)
@@ -389,18 +446,19 @@ Per city, every US key with these AU meanings:
 **states.json (AU M1).** One row per world.json state (8, same order), with `fips`, `abbr`, `name`, `label`, `land`,
 `energy` (still `null` until resources, M3) as in M0, and now real values for every economic key, with the same AU
 meanings as a city: `population` (ERP, `year`), `census_population`, `employed`, `yields` (Gold = **GSP**, published,
-not an estimate), `jobs`, `median_income`, `median_rent`, `home_value` (`null`), `unemployment`, `rent_burden`, `gdp`
-(GSP), `gdp_year`, `gdp_by_industry`/`gdp_undisclosed`/`gdp_estimated` (`null`), `growth`, `growth_years`,
-`estimates` (`[]`), and `ranks: {yieldKey: 1..8}` (1 = largest). States use the ABS STE totals: Jervis Bay Territory
-(Other Territories) is **not** added to NSW's statistics even though NSW owns its hex. Plus, optionally:
+not an estimate), `jobs`, `median_income`, `median_rent`, `median_mortgage`, `home_value` (mean dwelling price) +
+`home_value_basis`, `unemployment` (Census 2021), `unemployment_latest` (Labour Force trend), `rent_burden`, `gdp`
+(GSP), `gdp_year`, `gdp_outside_cities`, `gdp_by_industry`/`gdp_undisclosed`/`gdp_estimated` (`null`), `growth`,
+`growth_years`, `estimates` (`["gdp_outside_cities"]`), and `ranks: {yieldKey: 1..8}` (1 = largest). States use the
+ABS STE totals: Jervis Bay Territory (Other Territories) is **not** added to NSW's statistics even though NSW owns its
+hex.
 
 ```jsonc
-"unemployment_latest": {"rate": 0.041, "period": "2026-10", "basis": "seasonally adjusted", "source": "abs_labour_force"}
-                       // (new, optional; null or absent when not built) the latest monthly ABS Labour Force rate
+"unemployment_latest": {"rate": 0.041, "period": "2026-10", "basis": "trend", "source": "abs_labour_force"}
 ```
 
-`unemployment` stays the Census 2021 rate (comparable with cities). A panel or the top bar that shows one headline rate
-may show `unemployment_latest.rate` labelled with its `period`, and keep the Census rate for comparisons with cities.
+`unemployment` stays the Census 2021 rate (comparable with cities); the state panel's headline rate is
+`unemployment_latest.rate`, labelled with its `period` and "trend".
 The state panel's other parts come from existing data: "top industries" from `jobs`, "biggest cities" from
 cities.json rows whose `states` contain the state's `abbr`.
 
@@ -409,9 +467,11 @@ cities.json rows whose `states` contain the state's `abbr`.
 ```jsonc
 {
   "vintage": "Census 2021 · ERP 2025", "year": 2025, "census_year": 2021,          // census_year: (new)
-  "gdp_vintage": "ABS State Accounts 2024-25 (cities ≈ estimated)",
+  "gdp_vintage": "ABS State Accounts 2025-26 (cities ≈ estimated)",
   "currency": "AUD",                                                              // (new)
-  "nation": { /* Australia, the economic shape as a state, "estimates": [], optional "unemployment_latest" */ },
+  "city_set": "8 capital GCCSAs + SUAs with ERP ≥ 30,000 at 30 June 2025 (Regional population 2024-25); frozen",  // (new)
+  "nation": { /* Australia, the economic shape as a state (no gdp_outside_cities), "estimates": [],
+               "unemployment_latest" seasonally adjusted, home_value = mean dwelling price */ },
   "yields": [{"key": "gold", "icon": "y-gold", "emoji": "💰", "label": "Gold", "color": "#f2c94c", "unit": "aud",
               "description": "Gross domestic product … States: … Cities: an estimate …"}],   // the five, AU text
   "industries": {"agriculture": "Agriculture, Forestry and Fishing", "...": "…"}     // the 19 ANZSIC keys
@@ -420,16 +480,17 @@ cities.json rows whose `states` contain the state's `abbr`.
 
 `nation` is Australia as the ABS publishes it (Census "Australia", ERP "Australia", State Accounts "Australia"), so it
 includes Other Territories and the 8 states sum to slightly less. Top bar: Population = `nation.population` (ERP),
-the yields, Unemployment = `nation.unemployment` (or `unemployment_latest`, see above).
+the yields, Unemployment = `nation.unemployment_latest.rate` (Labour Force, seasonally adjusted, with its month).
 
 **citizens.json (AU M1, lazy).** Written in AU from M1 (drop `citizens` from the AU `absentData` in
 `web/js/app/locale.js`). Same top-level shape and row shape as the US file (below), from Census 2021 GCP DataPacks:
-`"vintage": "Census 2021"`, `"year": 2021`, `"sources": ["abs_census_2021"]`, `figures` `{workforce: 20, age: 10,
+`"vintage": "Census 2021"`, `"year": 2021`, `"sources": ["abs_census_gcp_2021"]`, `figures` `{workforce: 20, age: 10,
 commute: 10}`, the same `rule` (specialist ≥ 1.5× / ≤ 0.67× the **Australian** share, `min_share` 0.01, up to 4 high
 and 2 low), `national` = Australia, `cities` = every cities.json id. Row keys stay `workforce, age, commute, education,
 nativity`; their categories change. Each group entry keeps `key`, `label`, `icon` (c-*), and `lines` = the DataPack
-table and columns summed (free text for the Almanac, e.g. `"G60: P_Tot_Managers"`; the exact column names follow the
-researcher's table choice). Differences from the US:
+table and columns summed (free text for the Almanac, e.g. `"G60B P_Tot_Managers"`). Tables: workforce G60B, age G04A/B
+(single years), commute G62, education G49B (age bands 25_34 … 85ov) with G01 persons 25+, nativity G09; median age G02.
+Differences from the US:
 
 * `reliable` is always `true` (the Census is a full count, not a survey); the "micropolitan" warning never shows.
 * `total` = the sum of the row's category counts (perturbation, see above); "not stated" and "inadequately
@@ -440,24 +501,25 @@ researcher's table choice). Differences from the US:
 |---|---|---|
 | workforce (Workforce, by occupation) | employed persons 15+ | ANZSCO 2013 major groups: `managers` 1, `professionals` 2, `technicians_trades` 3 Technicians and Trades Workers, `community_personal` 4 Community and Personal Service Workers, `clerical_admin` 5 Clerical and Administrative Workers, `sales` 6 Sales Workers, `machinery_drivers` 7 Machinery Operators and Drivers, `labourers` 8 |
 | age (Generations) | all usual residents | `child` 0–17, `young` 18–34, `midlife` 35–64, `elder` 65+ (as US); `age.median` = Census median age |
-| commute (Method of travel to work, Census day 10 Aug 2021) | employed persons who travelled to work or worked at home (excludes "did not go to work" and not stated) | `drove_alone` car as driver (only method), `carpool` car as passenger (only), `transit` any trip with train, bus, ferry or tram, `walk` walked only, `other` bicycle, motorbike, taxi/ride share, truck, other and other combinations without public transport, `home` worked at home |
-| education (Highest non-school qualification) | persons 25+ | `no_qualification` no non-school qualification, `certificate` Certificate I–IV, `diploma` Advanced Diploma and Diploma, `bachelors` Bachelor Degree, `postgraduate` Graduate Diploma, Graduate Certificate and Postgraduate Degree; `education.bachelors_plus` = (bachelors + postgraduate) / total |
-| nativity (Origins, country of birth) | all usual residents | `australia` born in Australia, `english_speaking` born in the main English-speaking countries (UK, New Zealand, Ireland, USA, Canada, South Africa), `other_overseas` born in any other country; `nativity.foreign_born` = (english_speaking + other_overseas) / total. No `born_in_state` (the Census does not ask the state of birth) |
+| commute (Method of travel to work, Census day 10 Aug 2021) | employed persons who travelled to work or worked at home (excludes "did not go to work" and not stated) | `drove_alone` car as driver (only method), `carpool` car as passenger (only), `transit` train, bus, ferry or tram as the only method, or two or three methods including a train or bus, `walk` walked only, `other` bicycle, motorbike, taxi/ride share, truck, other, and the remaining two/three-method combinations, `home` worked at home |
+| education (Highest non-school qualification) | persons 25+ | `no_qualification` persons 25+ (G01) minus everyone in G49B (incl. level not stated), `certificate` Certificate I–IV and level not further defined, `diploma` Advanced Diploma and Diploma, `bachelors` Bachelor Degree, `postgraduate` Graduate Diploma, Graduate Certificate and Postgraduate Degree; `education.bachelors_plus` = (bachelors + postgraduate) / total |
+| nativity (Origins, country of birth) | all usual residents | `australia` born in Australia, `english_speaking` born in the main English-speaking countries (England, Scotland, Wales, Ireland, New Zealand, USA, Canada, South Africa: the G09 columns), `other_overseas` born in any other country; country not stated is excluded; `nativity.foreign_born` = (english_speaking + other_overseas) / total. No `born_in_state` (the Census does not ask the state of birth) |
 
-* The commute row carries the lockdown caveat in `rows.commute` text: on Census day 2021 Greater Sydney, Greater
-  Melbourne and the ACT were in COVID-19 lockdown, so working at home is far above normal there.
+* The commute row carries the lockdown caveat in `rows.commute` text: on Census day 2021 Greater Sydney and Greater
+  Melbourne were in COVID-19 lockdown, so working at home is far above normal there.
 * The UI's US-only wording (`PHRASE`/`SHORT` for these rows, "U.S." comparisons) needs AU entries for the new keys;
   until then it falls back to the file's `label`.
 
-**sources.json (AU M1).** Shape unchanged. Adds one entry per source above that the build used (`abs_census_2021`,
-`abs_census_2021_pow`, `abs_erp`, `abs_state_accounts`, `abs_place_points`, `abs_sa2_2021`, and `abs_labour_force`
-when `unemployment_latest` is written), each with `vintage` and the exact files. Readers must take ids from the data
-(`citizens.json` `sources`, …) rather than hard-code them, since the final ids are set when the sources are vetted.
+**sources.json (AU M1).** Shape unchanged. Adds one entry per source in the table above that the build used
+(`abs_m1_city_set`, `abs_erp_regional`, `abs_census_gcp_2021`, `abs_census_wpp_2021`, `abs_state_accounts`,
+`rdh_rent_affordability`, `abs_labour_force`, `abs_dwelling_prices`, `abs_place_points`), each with `vintage` and the
+exact files. Readers should still take ids from the data (`citizens.json` `sources`, …).
 
-**Checks (pipeline/check.py, to update with the M1 builders).** For region `au`: city ids match the GCCSA/SUA
-patterns above (not 5-digit CBSA); `counties` are 9-digit SA2 codes; exactly one `capital` (8ACTE); `kind` matches the
-id; the Gold unit is `aud`; `estimates` is a list of known paths; `population == pop_series[year]` when both are set;
-`home_value` may be null everywhere.
+**Checks (pipeline/check.py).** For region `au`: city ids match the GCCSA/SUA patterns above (not 5-digit CBSA) and
+are exactly the frozen list; `counties` are 9-digit SA2 codes; exactly one `capital` (8ACTE); `kind` matches the id;
+the Gold unit is `aud` and nation `currency` `AUD`; `estimates` is a list of known paths; `population ==
+pop_series[year]` when both are set; `home_value` non-null only with a `home_value_basis` (and null for SUAs);
+`unemployment_latest` shape; the GSP reconciliation above.
 
 ## cities.json
 
