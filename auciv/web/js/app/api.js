@@ -13,6 +13,7 @@ import { icon } from "../ui/icon.js";
 import { hasIcon } from "../icons.js";
 import { esc } from "../format.js";
 import { installSheetTabs } from "./sheets.js";
+import { L } from "./locale.js";
 
 // --- events ------------------------------------------------------------------------------------------------------
 
@@ -438,7 +439,7 @@ export function createMapToggles({ dock, after, area, hash, onChange }) {
     btn.setAttribute("aria-haspopup", "true");
     btn.setAttribute("aria-expanded", "false");
     btn.setAttribute("aria-controls", "map-layers-pop");
-    btn.title = "Map layers: roads, rail, military and more";
+    btn.title = `Map layers: roads, rail, ${L().region === "au" ? "defence bases" : "military"} and more`;
     dock.insertBefore(btn, after && after.parentNode === dock ? after.nextSibling : dock.firstChild);
     pop = document.createElement("div");
     pop.id = "map-layers-pop";
