@@ -5,7 +5,9 @@ Owned by au-data-researcher. One entry per source; each lists the usaciv source 
 
 Milestone coverage so far: **M0 base map** (boundaries, elevation, land cover, Natural Earth, place points);
 **M1 cities** (city set, ERP, Census GCP/WPP, State Accounts and the ≈ city GDP method, rent affordability, Labour
-Force, dwelling prices); **M2 lenses** (SA2 lens set, SEIFA 2021, DRFA disaster activations, SA2 → hex method).
+Force, dwelling prices); **M2 lenses** (SA2 lens set, SEIFA 2021, DRFA disaster activations, SA2 → hex method);
+**M3** (World Heritage wonders, power stations, batteries, NEM registration, LNG, mines and mineral resources, Jobs in
+Australia pay, WPP districts).
 
 ## Common notes
 
@@ -941,6 +943,495 @@ JavaScript POST call (`/_layouts/15/api/Data.aspx/FilterDisasters`) with LGAs on
 scriptable download; not probed further); the AGD "Disaster Events with Category Impact and Location" CSV ends in 2014
 and has points, not LGAs; the AGD NDRRA expenditure datasets are marked "Other (unpublished)". If "since 2000" is
 essential, the lens must be dropped instead; recommendation: keep it with the 2017 label.
+
+## M3: wonders, resources (energy + minerals), districts, City View Districts/Economy/Workforce/Resources (checked 2026-12-01)
+
+Scope set by the user for M3: wonders = Australia's World Heritage properties only; resources = an Australian list with
+explicit thresholds and units; all four City View tabs; district labels on the map from industry location quotients.
+Downloads used for checking are in the session scratchpad only (nothing under `auciv/data/`).
+
+### M3 notes that apply to every entry below
+- **Count correction: there are 21 Australian World Heritage properties, not 20.** Murujuga Cultural Landscape (WA) was
+  inscribed in 2025. Both UNESCO and DCCEEW list 21. Three are off the v1 map (Lord Howe Island Group, Heard and McDonald
+  Islands, Macquarie Island), so **18 are mapped**. Show the other three in the Almanac as "not on the map", the same way
+  offshore territories are handled (see `au-geography`).
+- **Two hosts block scripted downloads**, so neither can be a pipeline source: `whc.unesco.org` (Cloudflare "Just a
+  moment…" challenge, HTTP 403, on `/en/list/xml/`, `/en/list/xls/` and `/en/syndication/`) and `aemo.com.au` (HTTP 403 on
+  pages and `/-/media/` files alike). A data.qld.gov.au resource download also returned an AWS WAF challenge (HTTP 202,
+  `x-amzn-waf-action: challenge`, empty body). AEMO's bulk host **nemweb.com.au is open**, and so is the UNESCO open-data
+  portal **data.unesco.org**.
+- **`services.ga.gov.au` blocks some clients.** Plain `curl` and Python `urllib` user agents got CloudFront HTTP 403 on
+  `/gis/rest/services/...`, while a fetch tool with a browser-like client got normal ArcGIS JSON. All GA ArcGIS facts
+  below were read that way. **Before relying on GA REST, the pipeline engineer must test it with the pipeline's own
+  `Source.download()`.** If it is blocked, use the GA eCat CloudFront file downloads (`d28rz98at9flks.cloudfront.net`),
+  which work with plain curl, or ask GA (`spatialplatforms@ga.gov.au`). Never spoof a user agent.
+- **GA eCat search API works key-free and is how the dataset ids below were found:** POST an Elasticsearch query to
+  `https://ecat.ga.gov.au/geonetwork/srv/api/search/records/_search` (e.g.
+  `{"query":{"query_string":{"query":"resourceTitleObject.default:(operating AND mines)"}}}`).
+- **GA licence (applies to every `ga_*` entry):** CC BY 4.0, "© Commonwealth of Australia (Geoscience Australia) <year>".
+  Proposed Almanac line: `Geoscience Australia, <dataset> (<year>), CC BY 4.0. Points re-projected and thresholded by auciv.`
+
+---
+
+### dcceew_world_heritage  (replaces: nps_boundaries, nps_visits, nhl_landmarks, ipeds, herd → wonders.json)
+- Publisher / dataset / vintage: Department of Climate Change, Energy, the Environment and Water (DCCEEW), **"Australia,
+  World Heritage Areas"** (ArcGIS item `bd46da1431cc4250b6be4017958fc1c6`, snippet "National dataset of Australian
+  properties on the World Heritage List"); copyright DCCEEW 2026; includes Murujuga (2025).
+- Direct download URL(s):
+  - Service: `https://gis.environment.gov.au/gispubmap/rest/services/ogc_services/World_Heritage_Areas/MapServer/0`
+    (one layer, `World_Heritage_Areas_Australia`, `maxRecordCount` 10000).
+  - Declared properties as GeoJSON (checked: HTTP 200, `application/geo+json`, 36 features / 21 `PLACE_ID`s, 305 KB):
+    `.../MapServer/0/query?where=STATUS='Declared property'&outFields=PLACE_ID,NAME,STATE,HECTARES,NATURAL,CULTURAL,INSCRIBED&outSR=4326&maxAllowableOffset=0.01&geometryPrecision=4&f=geojson`
+  - Hub download (redirect target, not checked): `https://fed.dcceew.gov.au/api/download/v1/items/bd46da1431cc4250b6be4017958fc1c6/geojson?layers=0`
+    → `hub.arcgis.com/api/v3/datasets/bd46da1431cc4250b6be4017958fc1c6_0/downloads/data?format=geojson&spatialRefId=4326`.
+  - The data.gov.au CKAN API for `erin-australia-world-heritage-areas` returned a redirect loop (HTTP 302) to curl; not needed.
+- Format & approx size: GeoJSON polygons via ArcGIS `query`, about 0.3 MB simplified at 0.01°.
+- Licence: **CC BY 4.0** (item `licenseInfo`: "users are required to acknowledge the Australian Government as the source").
+  Attribution: `World Heritage Areas: Australia © Commonwealth of Australia (DCCEEW) 2026, CC BY 4.0. Simplified by auciv.`
+- Geography: polygons (GDA94 service, reprojected to 4326 on request); 49 features in total: 36 "Declared property" and 13
+  "Buffer zone" rows, grouped by `PLACE_ID`. Serial properties have one row per component (Australian Convict Sites 11,
+  Fossil Mammal Sites 2, Gondwana split by state).
+- Fields → usaciv concept: `NAME` (component name in brackets for serial sites), `PLACE_ID` (property id), `STATUS`
+  (keep only `Declared property`), `STATE` (`NSW`…`EXT`), `HECTARES`, `INSCRIBED` (comma list, e.g. "1981,1987,1992,2011":
+  **first value = inscription year**, later values = extensions), `NATURAL` / `CULTURAL` (criteria lists, e.g. "vii,viii"
+  and "v,vi"). **Type** = natural if only `NATURAL`, cultural if only `CULTURAL`, mixed if both. This reproduces UNESCO's
+  category for all 21 properties (checked). wonders.json `kind` → `natural|cultural|mixed`; `metrics` → `{inscribed,
+  extended: [..], criteria, area_km2, components}`; `cells` → hexes the declared polygons cover.
+- Caveats: DCCEEW criteria strings differ from UNESCO's current criteria for some properties (Kakadu: DCCEEW cultural
+  "iv,vi" vs UNESCO "(i)(vii)(ix)(x)"; Convict Sites "iv,vi" vs "(iv)"; Uluru "v,vi" + "vii,viii" vs "(v)(vii)(viii)"). If
+  criteria are shown, take them from `unesco_whc_list` and say so. `HECTARES` differs slightly from UNESCO's area (e.g. Kakadu
+  1,911,122 vs 1,980,995 ha). Lord Howe and Heard & McDonald each appear as two polygons. Names lack diacritics: display
+  **"Uluṟu-Kata Tjuṯa"** as Parks Australia writes it.
+- Verified on 2026-12-01: read the ArcGIS item JSON (licence, copyright, service URL); queried all 49 attribute rows; ran
+  the GeoJSON query above and parsed it.
+
+### unesco_whc_list  (supplement to dcceew_world_heritage: official criteria, category, component points)
+- Publisher / dataset / vintage: UNESCO, **"World Heritage List" (dataset `whc001`)** on the UNESCO open-data portal
+  (Opendatasoft), modified 2026-11-29, 1,273 records worldwide, **21 with `iso_codes` = AU**.
+- Direct download URL(s): `https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=iso_codes%20like%20%22au%22&limit=100`
+  (JSON, HTTP 200, key-free). Schema: `https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001`.
+  `whc.unesco.org` itself is unusable (Cloudflare challenge, see notes).
+- Format & approx size: JSON, about 200 KB for the 21 AU rows with descriptions (use `select=` to trim).
+- Licence: **CC BY-SA 4.0** (dataset metadata `license`, attribution "UNESCO"). **ShareAlike: if any field from this dataset
+  goes into wonders.json, that file (as an adapted database) must be offered under CC BY-SA 4.0.** Needs a human decision;
+  the recommended default is to use DCCEEW for everything and UNESCO only as a cross-check, which avoids the SA obligation.
+- Fields: `id_no` (UNESCO id, e.g. "447"), `name_en`, `date_inscribed`, `secondary_dates`, `category`
+  (Natural/Cultural/Mixed), `criteria_txt` ("(v)(vii)(viii)"), `area_hectares`, `danger`, `components_list` (JSON string:
+  each component's `name`, `ref`, `latitude`, `longitude`), `geo_point_2d` (one point), `coordinates` (MultiPoint of the
+  components), `short_description_en`, `main_image_*` (image rights are separate; do not reuse images).
+- Caveats: **`geo_point_2d` is the mean of component points for serial properties and can be meaningless.** Australian
+  Convict Sites → -37.20, 147.83 (at sea off Gippsland); Fossil Mammal Sites → -34.48, 140.50 (between Riversleigh, Qld and
+  Naracoorte, SA). Never use it for serial properties.
+- Verified on 2026-12-01: catalogue search, dataset schema and licence, AU records with components (all 21 listed below).
+
+### Method: one point per wonder
+1. Take the property's declared polygons from `dcceew_world_heritage` (ignore buffer zones).
+2. Choose the **largest declared polygon part** by area. The point is that part's area centroid if it lies inside the
+   part. Otherwise use the UNESCO component point that falls inside that part. If there is none, use an interior point
+   (e.g. the midpoint of the widest horizontal chord through the centroid's latitude).
+3. `cells` = hexes overlapped by any declared polygon part (cap at the property's own footprint; the Great Barrier Reef is
+   about 346,000 km², so mark it as marine and do not paint its cells as land).
+4. Marine properties (Great Barrier Reef, Ningaloo, Shark Bay, Lord Howe) may have their point in water. Use the nearest
+   land cell for `cell`, as infrastructure.json does, and keep the true `x`/`y`.
+5. Serial properties keep their component list in `metrics.components` (name + point) for the City View/Almanac.
+
+Results of steps 1–2 on the simplified GeoJSON (largest part, centroid; "inside" = centroid inside that part):
+
+| # | Property (DCCEEW `NAME`) | Inscribed | Type | State | Point used | Point source |
+|---|---|---|---|---|---|---|
+| 1 | Great Barrier Reef | 1981 | natural | Qld | -18.575, 148.522 | largest-part centroid (marine) |
+| 2 | Kakadu National Park | 1981 (ext. 1987, 1992, 2011) | mixed | NT | -13.004, 132.523 | largest-part centroid |
+| 3 | Willandra Lakes Region | 1981 | mixed | NSW | -33.615, 143.103 | largest-part centroid |
+| 4 | Tasmanian Wilderness | 1982 (ext. 1989, 2010, 2012, 2013) | mixed | Tas | -42.624, 146.186 | largest-part centroid |
+| 5 | Lord Howe Island Group | 1982 | natural | NSW | (off map) | -31.625, 159.167 |
+| 6 | Gondwana Rainforests of Australia | 1986 (ext. 1994) | natural | NSW, Qld | UNESCO component inside largest part (pipeline picks) | centroid -30.983, 152.121 falls **outside** → rule step 2 |
+| 7 | Uluṟu-Kata Tjuṯa National Park | 1987 (ext. 1994) | mixed | NT | -25.322, 130.985 | largest-part centroid |
+| 8 | Wet Tropics of Queensland | 1988 | natural | Qld | -17.224, 145.778 | centroid outside → UNESCO "Main component" point |
+| 9 | Shark Bay, Western Australia | 1991 | natural | WA | -25.932, 113.603 | largest-part centroid |
+| 10 | K'gari | 1992 | natural | Qld | -25.258, 153.143 | largest-part centroid |
+| 11 | Australian Fossil Mammal Sites (Riversleigh / Naracoorte) | 1994 | natural | Qld, SA | -19.033, 138.634 (Riversleigh) | largest component (10,021 ha vs 297 ha) |
+| 12 | Heard and McDonald Islands | 1997 | natural | EXT | (off map) | — |
+| 13 | Macquarie Island | 1997 | natural | Tas | (off map) | — |
+| 14 | Greater Blue Mountains Area | 2000 | natural | NSW | -32.930, 150.467 | largest-part centroid |
+| 15 | Purnululu National Park | 2003 | natural | WA | -17.448, 128.546 | largest-part centroid |
+| 16 | Royal Exhibition Building and Carlton Gardens | 2004 | cultural | Vic | -37.805, 144.971 | centroid |
+| 17 | Sydney Opera House | 2007 | cultural | NSW | -33.858, 151.215 | centroid |
+| 18 | Australian Convict Sites | 2010 | cultural | NSW, Tas, WA, EXT | -42.585, 148.070 (Darlington, Maria Island) by rule; **human decision** | largest component; see note |
+| 19 | Ningaloo Coast | 2011 | natural | WA | -22.451, 113.810 | centroid outside → UNESCO point |
+| 20 | Budj Bim Cultural Landscape | 2019 | cultural | Vic | -38.079, 141.880 (Budj Bim northern component) | largest-part centroid |
+| 21 | Murujuga Cultural Landscape | 2025 | cultural | WA | -20.553, 116.642 | largest-part centroid |
+
+- Convict Sites note: its 11 components are all small (0.5–376 ha, one on Norfolk Island). The area rule picks Darlington
+  Probation Station (376 ha). If the art or story needs the best-known site, a documented override to Port Arthur Historic
+  Site (-43.15, 147.85 approx., from its polygon) is honest only if written down as curated (like usaciv's `curated: true`).
+  Recommendation: keep the rule and list all 11 components in the panel.
+- Ranking: there is no visits figure for World Heritage properties (parks agencies publish visits only for some parks,
+  in different ways). `rank` = inscription order (year, then UNESCO id). Say so in the rule text.
+
+### First Nations cultural sensitivities for wonder art (au-art-director must read)
+Six of the 21 properties are inscribed partly or wholly for Aboriginal cultural values (mixed or cultural): Kakadu,
+Willandra Lakes, Tasmanian Wilderness, Uluṟu-Kata Tjuṯa, Budj Bim and Murujuga. Purnululu (Gija and Jaru country) is
+inscribed for natural values only but is also culturally significant. Rules for the art, with sources:
+- **Uluṟu-Kata Tjuṯa (strictest, documented):** Parks Australia's brochure "Photography" (Aug 2021,
+  `https://api.parksaustralia.gov.au/sites/default/files/2022-11/document/uktnp-document-UKTNP-sensitivephotographysitesbrochure.pdf`,
+  read 2026-12-01) maps sensitive areas marked **"NO FILMING, PHOTOGRAPHY OR PAINTING"**: the north-east face of Uluṟu and
+  the area around Mutitjulu, Kantju Gorge, Mala Puta, Tjukatjapi Waṟayuki, Taputji, Kuniya Piti and Pulaṟi; at Kata Tjuṯa,
+  the Valley of the Winds area and the road corridor. It explains: "When Tjukurpa forbids someone to see a site or an
+  object, it is also wrong for this person to see an image or video of this site." Painting is named, so the rule covers
+  artwork, not only photos. The park's ICIP principles (`https://uluru.gov.au/static/f168e3e8cd092760d48c75a3d86a3255/uktnp-document-ICIP-Principles-approval.pdf`)
+  add "Indigenous owners have the right to protect sites and areas, including sacred sites" and require prior informed
+  consent for use of ICIP. Commercial or public use of images of the park needs a media permit. **Art rule: do not draw
+  Uluṟu's or Kata Tjuṯa's rock formations in detail.** Use a non-specific desert emblem (dune, desert oak, spinifex,
+  night sky). If a silhouette is unavoidable, use only a distant, featureless profile as seen from the public sunset
+  viewing area, and get the art director to sign off. Whether a featureless silhouette is acceptable to Aṉangu is
+  **UNVERIFIED**; the safe default is the emblem.
+- **Kakadu:** filming at rock-art sites must be accompanied by park staff and possibly traditional owners; commercial
+  photography and artwork need a permit (Parks Australia Kakadu permits page, seen via search, not opened:
+  **UNVERIFIED**). **Art rule:** never copy or imitate specific rock-art figures (Ubirr, Burrungkuy/Nourlangie,
+  Nanguluwurr); use escarpment, wetland or wildlife instead.
+- **Murujuga:** inscribed for its petroglyphs (rock engravings), which are the cultural property of the Ngarda-Ngarli
+  (Murujuga Aboriginal Corporation). **Art rule:** no reproduction or imitation of petroglyph motifs; use the red rock
+  landscape and coast. (No specific published depiction guideline was found: **UNVERIFIED**.)
+- **Budj Bim (Gunditjmara):** eel-trap channels and stone huts. **Art rule:** a generic wetland and stone-channel scene is
+  fine; no sacred or ceremonial depictions and no imitation of Gunditjmara designs. (No published guideline checked.)
+- **Willandra Lakes:** includes ancestral remains (Mungo Lady, Mungo Man). **Art rule: never depict human remains**; use
+  the lunette ("Walls of China") landscape.
+- **Tasmanian Wilderness:** Aboriginal cave sites with art are restricted and their locations are not public.
+  **Art rule:** no cave art; use mountain and forest landscape.
+- **Purnululu:** the Bungle Bungle domes are widely published; no specific restriction found. Avoid Aboriginal motifs.
+- **General guidance:** Creative Australia (formerly Australia Council), *Protocols for using First Nations Cultural and
+  Intellectual Property in the Arts* (Terri Janke and Company, 2019, updated 2020;
+  `https://creative.gov.au/investment-and-development/protocols-and-resources/protocols-for-using-first-nations-cultural-and-intellectual-property-in-the-arts/`;
+  page found via search, PDF not opened: **UNVERIFIED** wording). Principles: respect, self-determination, consent,
+  cultural integrity, attribution. **Project rule: no Aboriginal or Torres Strait Islander motifs, dot-painting styles,
+  rock-art imitations or sacred places in any auciv art** unless a First Nations artist is commissioned and consents.
+  Add an acknowledgement of Country line to the Almanac About page.
+
+---
+
+### Energy: which source for which plant type (decision)
+| Candidate | Coordinates | Batteries | Current? | Licence | Scriptable | Verdict |
+|---|---|---|---|---|---|---|
+| GA **Major Power Stations** (`Electricity_Infrastructure` layer 1) | yes (point, lat/lon fields) | **no** | mixed: wind/solar/gas attributes to 2026, coal/hydro attributes 2012–2016; **closed coal still "Operational"** | CC BY 4.0 | yes (see GA note) | **coordinates + type** |
+| GA **Battery Storage Facilities** | yes | NEM only | AEMO inventory **July 2024** | CC BY 4.0 | yes | **battery coordinates** |
+| AEMO **NEMWEB MMSDM** registration tables | **no** | yes (`BIDIRECTIONAL`) | **monthly (Oct 2026 archive)** | AEMO copyright permission (see entry) | yes | **NEM status + capacity** |
+| AEMO *NEM Generation Information* xlsx | no lat/lon (from memory: **UNVERIFIED**) | yes | quarterly | AEMO | **no (403)** | rejected |
+| Open Electricity facilities API | yes | yes | live | **CC BY-NC 4.0**; **API key required** | key | rejected (key + non-commercial) |
+| CER accredited power stations CSV | postcode only | no | recent accreditations only (2025–26) | not checked | yes | rejected as primary |
+| GA Offshore Oil and Gas Platforms CSV | yes | — | **2014** | CC BY 4.0 | yes | rejected (stale) |
+
+So: **GA points for location, NEMWEB for whether a NEM plant still runs and its registered capacity, and GA batteries
+joined to NEMWEB for battery MW.** WA (WEM), NT and off-grid plants come from GA only, with GA's status and capacity.
+
+### ga_major_power_stations  (replaces: eia_860m [power plants])
+- Publisher / dataset / vintage: Geoscience Australia, *Electricity Infrastructure: Major Power Stations*,
+  © GA 2026 (`attribute_source_date` ranges 2005 → 2026-03-27).
+- Direct download URL(s): `https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/1/query?where=1%3D1&outFields=*&outSR=4326&f=geojson`
+  (`maxRecordCount` 2000; formats JSON, geoJSON, PBF). Older names `National_Electricity_Infrastructure` and
+  `Foundation_Electricity_Infrastructure` also exist; use `Electricity_Infrastructure`.
+- Format & approx size: GeoJSON points, about 430 features, a few hundred KB.
+- Licence: CC BY 4.0 (`iteminfo` licenseInfo: "This material is released under the Creative Commons Attribution 4.0
+  International Licence"); not a substitute for Dial Before You Dig (disclaimer).
+- Geography: points (`latitude`, `longitude` fields and geometry), `state`.
+- Fields: `feature_name`, `status` (Operational 412, Decommissioned 10, Non-Operational 5, Under Construction 3),
+  `owner`, `primary_fuel_type` (Fossil, Water, Wind, Solar, Biomass Or Waste, Wind/solar), `primary_fuel_type_descriptor`
+  ("Coal - Black Coal", "Coal - Brown Coal", "Natural Gas", "Natural Gas - Coal Seam Gas", "Oil - Distillate", …),
+  `technology_type` ("Turbine - Hydropower - Dam", "Turbine - Hydropower - Pumped Storage", "Turbine - Ocgt", "Solar
+  Photovoltaic", "Turbine - Wind", …), `generation_capacity_mw`, `number_of_units`, `locality`, `attribute_source`,
+  `attribute_source_date`, `spatial_confidence`.
+  Type mapping: coal = descriptor starts "Coal"; gas = "Natural Gas*"; hydro = technology "Hydropower - Dam" or "Run Of
+  River"; pumped hydro = "Pumped Storage" **or** a NEMWEB station with a hydro `LOAD` DUID (Tumut 3/Snowy, Wivenhoe,
+  Shoalhaven; GA codes Tumut 3 as "Dam"); wind; solar.
+- Operational totals (2026-12-01): Fossil 168 stations / 47,196 MW; Water 62 / 8,487 MW (3 pumped storage, 900 MW);
+  Wind 83 / 7,365 MW (largest 453 MW); Solar 64 / 7,301 MW (largest 500 MW); Biomass 33 / 686 MW. **No batteries.**
+- Caveats (these matter):
+  - **Stale status.** Liddell (closed 2023), Wallerawang C (closed 2014) and Torrens Island A (closed 2021–22) are still
+    "Operational". Fix with NEMWEB (below). WA's Muja C (listed 400 MW) is **UNVERIFIED** as closed; no open WA source with
+    status was found.
+  - **Incomplete for new wind and solar.** NEMWEB lists about 14.4 GW of wind and 11.8 GW of solar `MAXCAPACITY` on current
+    DUIDs, against GA's 7.4 GW and 7.3 GW (GA's totals also include WA). Big new farms are missing or split.
+    Unmatched NEM stations have no official coordinates (see "Open issues").
+  - **Errors seen:** "Tomago Aluminium Smelter" is listed as an 810 MW natural-gas station (it is a load); Mount Stuart is
+    kerosene. Keep a small, documented exclusion list in the pipeline.
+- Verified on 2026-12-01: layer JSON (25 fields), `iteminfo` (licence), grouped statistics by fuel/status and by
+  descriptor/technology, and the list of all operational Fossil/Water stations ≥ 250 MW (names quoted above).
+
+### ga_battery_storage  (replaces: eia_860m [batteries])
+- Publisher / dataset / vintage: Geoscience Australia, *Battery Storage Facilities*, © GA 2024; attributes from AEMO's
+  "National Generation Inventory" July 2024; locations checked against imagery (layer description).
+- Direct download URL(s): `https://services.ga.gov.au/gis/rest/services/BatteryStorageFacilities/MapServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson`
+- Format & approx size: 40 points, a few KB.
+- Licence: CC BY 4.0 (layer copyright text).
+- Geography: NEM only (QLD1, NSW1, VIC1, SA1). **No WA** (e.g. Collie batteries) **and no NT.**
+- Fields: `Site_Name`, `DUID`, `Owner`, `NameplateCapacity_MW`, `StorageCapacity_MWh`, `UnitStatus` (In Service 25 =
+  2,152 MW; Committed / Committed* 15), `FullCommercialUseDate`, `Latitude`, `Longitude`, `Region`.
+- Caveats: 2024 snapshot. Hazelwood BESS has `Latitude` 0.0 (two duplicate rows). Hornsdale Power Reserve appears twice
+  (100 and 50 MW). Many committed rows have blank `DUID`, and DUIDs differ from NEMWEB (GA "WARATAH" vs NEMWEB `WTAHB1`),
+  so match by name and distance, not DUID alone.
+- Verified on 2026-12-01: layer JSON (22 fields), grouped statistics, full 40-row listing.
+
+### nemweb_registration  (new; status and capacity for NEM generators and batteries)
+- Publisher / dataset / vintage: AEMO, **MMSDM monthly archive**, participant registration tables, October 2026 archive
+  (files dated 2026-11-09).
+- Direct download URL(s) (all HTTP 200, plain curl): base
+  `https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/2026/MMSDM_2026_10/MMSDM_Historical_Data_SQLLoader/DATA/`
+  + `PUBLIC_ARCHIVE%23<TABLE>%23FILE01%23202610010000.zip` for `<TABLE>` = `DUDETAILSUMMARY` (380 KB), `DUDETAIL` (81 KB),
+  `GENUNITS` (15 KB), `DUALLOC` (26 KB), `STATION` (24 KB), `STATIONOPERATINGSTATUS` (19 KB). The newest month is the last
+  `MMSDM_YYYY_MM` folder under `.../MMSDM/<year>/`.
+- Format: ZIP → one CSV in AEMO "C/I/D" format (row type in column 1; `I` rows are headers, `D` rows data; columns start at
+  position 5).
+- Licence: AEMO copyright. AEMO's copyright permissions are reported to allow use for any purpose with accurate attribution,
+  but the page could not be opened (aemo.com.au returns 403): **UNVERIFIED; needs a human check before publishing.**
+  Proposed attribution: `Source: AEMO, MMSDM participant registration data (October 2026).`
+- Geography: none (station name, address, postcode of the registered office; **no coordinates**).
+- Fields: `DUDETAILSUMMARY` (`DUID`, `START_DATE`, `END_DATE`, `DISPATCHTYPE` GENERATOR/LOAD/BIDIRECTIONAL, `REGIONID`,
+  `STATIONID`); `DUDETAIL` (`REGISTEREDCAPACITY`, `MAXCAPACITY`, `MAXSTORAGECAPACITY`, latest `EFFECTIVEDATE`/`VERSIONNO`);
+  `GENUNITS` (`CO2E_ENERGY_SOURCE`: "Black coal", "Brown coal", "Natural Gas (Pipeline)", "Hydro", "Wind", "Solar",
+  "Battery Storage", …; join DUID→GENSETID via `DUALLOC`); `STATION` (`STATIONNAME`, `POSTCODE`).
+  **Current = `END_DATE` ≥ archive month** (758 DUIDs: 562 GENERATOR, 126 LOAD, 70 BIDIRECTIONAL).
+- Checks: Liddell `LD01` ends 2023-05-01; Wallerawang `WW7` 2014-06-20; Torrens A `TORRA1` 2021-09-30; Eraring, Yallourn,
+  Loy Yang A, Bayswater, Mt Piper, Vales Point, Callide B/C current. Batteries: 70 BIDIRECTIONAL DUIDs, 11.0 GW
+  `MAXCAPACITY` (largest Waratah `WTAHB1` 850 MW, Liddell `LDBESS1` 500, Eraring `ERB01` 460 + `ERB02` 240, Orana 415).
+  **`STATIONOPERATINGSTATUS` is not maintained** (Liddell still "COMMISSIONED"): use DUID end dates only.
+- Caveats: `REGISTEREDCAPACITY` for batteries exceeds `MAXCAPACITY` (e.g. 1,095 vs 850 MW); use `MAXCAPACITY`. 74 current
+  DUIDs have a blank `CO2E_ENERGY_SOURCE` via a direct DUID=GENSETID join; use `DUALLOC`. NEM only.
+- Verified on 2026-12-01: listed the archive folders, downloaded the six tables, parsed them and ran the checks above.
+
+### Resources: energy types, thresholds and units (proposal)
+usaciv's thresholds are for a grid about 15 times larger. These are scaled so that each type shows a readable number
+of icons, and so that WA's coal and gas still appear. All values are MW of generating capacity (batteries: MW of discharge
+power, with MWh in `detail`). "Per hex" = sum of qualifying stations whose point falls in the hex, as usaciv does.
+
+| type id | name | source | inclusion threshold | unit | expected sites (≈) |
+|---|---|---|---|---|---|
+| coal | Coal power station | GA + NEMWEB status | station ≥ **400 MW**, operating | MW | ≈ 17–18 (15 NEM incl. Tarong North, Callide B and C counted separately; WA Muja D, Bluewaters, and Muja C if still running) |
+| gas | Gas power station | GA + NEMWEB status | station ≥ **300 MW**, operating | MW | ≈ 22 |
+| hydro | Hydro power station | GA | station ≥ **250 MW** (same as usaciv), not pumped | MW | ≈ 7 (Snowy: Murray 1–2, Tumut 1–2; Gordon; Bogong; …) |
+| pumped_hydro | Pumped hydro | GA + NEMWEB hydro LOAD DUIDs | every operating scheme | MW | 3 (Tumut 3, Wivenhoe, Shoalhaven); Kidston and Snowy 2.0 when registered |
+| wind | Wind farms | GA (+ gap fill, see open issues) | ≥ **400 MW per hex** | MW | ≈ 8–12 hexes (not computed; **UNVERIFIED**) |
+| solar | Solar farms | GA (+ gap fill) | ≥ **300 MW per hex** | MW | ≈ 6–10 hexes (not computed; **UNVERIFIED**) |
+| battery | Grid batteries | GA batteries + NEMWEB MW | ≥ **250 MW per hex**, in service | MW (MWh in detail) | ≈ 6–8 hexes (Waratah, Eraring, Liddell (needs coordinates), Melbourne Renewable Energy Hub, Victorian Big Battery, Torrens Island, Western Downs) |
+| lng | LNG export plant | curated list (see `lng_plants`) | every operating plant | Mtpa nameplate | 10 |
+| uranium/oil/geothermal/nuclear | — | — | Australia has no nuclear or geothermal power plants; oil-fired plants are small | — | dropped |
+
+### lng_plants  (replaces: none in usaciv; new AU type)
+- No open national dataset of LNG plants with coordinates was found. GA services checked: `ProcessingPlants` (aluminium,
+  cement, steel only), `Oil_Gas_Pipelines` (pipelines only), Liquid Fuel Refineries (refineries only); GA *Australia's
+  Energy Commodity Resources 2026* names the projects but has no plant table.
+- Proposal: a **curated** list of the 10 operating plants (Karratha/North West Shelf, Pluto, Gorgon (Barrow Island),
+  Wheatstone (Onslow), Prelude FLNG (offshore Browse Basin), Ichthys (Bladin Point, Darwin), Darwin LNG (Wickham Point),
+  QCLNG, APLNG and GLNG (Curtis Island)), marked `curated: true` like usaciv's landmarks.
+  - Capacity: WA projects from the WA Government "Western Australia LNG profile" (July 2026,
+    `https://www.wa.gov.au/system/files/2026-08/walngprofilejuly2026.docx`, HTTP 200; has a "Capacity (Mtpa)" table per
+    project; WA total "around 47 million tonnes a year"; NWS Train 2 isolated from Jan 2025; Pluto Train 2 expected 2026).
+    NT and Queensland plants: from company reports or the Resources and Energy Quarterly (**UNVERIFIED**; not opened).
+  - Location: the plant's industrial site, hand-placed from the gazetteer locality (≈; say so).
+  - Licence of the WA profile: **UNVERIFIED** (wa.gov.au content is generally CC BY 4.0).
+- **Offshore gas fields: dropped for M3.** GA's offshore platforms file is from 2014 (59 rows, CC BY 4.0,
+  `https://d28rz98at9flks.cloudfront.net/82609/OilGasPlatforms_v1.csv`), with no Prelude, Ichthys or Scarborough. GA
+  publishes no gas-field points (only basin reserve tables), and NOPTA's title data was not checked (**UNVERIFIED**). A
+  later option is gas-producing basins as polygons, like usaciv's shale plays.
+
+### ga_operating_mines_2025  (replaces: msha_mines [site list and status])
+- Publisher / dataset / vintage: Geoscience Australia, **Australian Operating Mines Map 2025** (27th edition, January
+  2026), eCat 150821, DOI `10.26186/150821`.
+- Direct download URL(s): `https://d28rz98at9flks.cloudfront.net/150821/150821_01_0.xlsx` (HTTP 200, 117 KB, plain curl).
+  Earlier editions: 2024 `150112/150112_01_0.xlsx`, 2023 `149157/149157_01_1.xlsx`.
+- Format: XLSX; sheet `Australian Operating Mines 2025`, header on row 3 (`Name`, `State`, `Latitude`, `Longitude`,
+  `Status`, `Commodity Group`), 539 sites; sheet `About` has licence and counts.
+- Licence: CC BY 4.0 (About sheet).
+- Fields: `Status` (Operating mine 347, Care and maintenance 136, Developing mine 56 incl. one "Developing Mine" typo);
+  `Commodity Group` (Precious metals - Au, Ag 157; Coal 114; Iron ore 73; Base metals - Cu (…) 49; Battery/alloy metals -
+  Ni (…) 27; Base metals - Zn, Pb (…) 22; Heavy mineral sands 16+6; Battery/alloy metals - Li, Ta 10; Bauxite 9;
+  Rare earth elements 5; Uranium 4; …). Operating by group: coal 99, gold 96, iron ore 60, Cu 20, Zn-Pb 13, bauxite 9,
+  Li-Ta 6, **Ni 2** (20 in care and maintenance after the 2024 nickel downturn), uranium 2, REE 1.
+- Caveats: **no operator, no production, no size.** One point per mine; commodity group, not a single commodity.
+- Verified on 2026-12-01: downloaded and parsed both sheets (counts above).
+
+### ga_aimr_2025  (replaces: msha_mines [size for thresholds])
+- Publisher / dataset / vintage: Geoscience Australia, **Australia's Identified Mineral Resources 2025** dataset (March
+  2026), eCat 150676; deposit status and sizes "2024".
+- Direct download URL(s): `https://d28rz98at9flks.cloudfront.net/150676/150676_02_0.XLSX` (HTTP 200, 524 KB).
+- Format: XLSX, one sheet per commodity map ("Figure 9 Black Coal", "Figure 15 Gold", "Figure 18 Iron Ore",
+  "Fig20Lithium Tantalum & Niobium", …). Header row starts with `ENO` (GA OZMIN entity number), then `Entity ID` (= name),
+  `State`, coordinates, status, commodity, units, `Range`. **Column order differs per sheet** (Uranium has `Latitude`
+  before `Longitude`; Nickel puts status in column H; Iron Ore adds `Deposit Type`). Match header names, not letters.
+- Licence: CC BY 4.0 (Contents sheet).
+- Fields → concept: `Range` = deposit size class from "total resource estimates in all categories (Economic Demonstrated
+  Resources + Subeconomic Demonstrated Resources + Inferred Resources)" (Contents sheet note), in the sheet's units (Mt
+  coal, t Au, Mt Cu metal, kt Li, …). **This is a resource size, not annual production.**
+- Producing sites by size class (2024 status): black coal 92 (`<500` 62, `500-1000` 20, `1000-2500` 7, `2500-5000` 2,
+  `>5000` 1); brown coal 3; gold 110 (`100-500` 20, `>500` 3); copper 27 (`1-3` 4, `3-10` 3, `>50` 1); lead-zinc 14 (≥1 Mt
+  11); iron ore 30; lithium 8; nickel 12; bauxite 7; uranium 3; REE 2; mineral sands 12; manganese 3.
+- Caveats: status is 2024 (nickel especially is out of date); names may differ from the Operating Mines file; there is no
+  operator. **Per-mine production is not published nationally**: Queensland publishes saleable coal by mine (CC BY 4.0,
+  `coal-production-data-fy2010-fy2026.xlsx` on data.qld.gov.au), but the download sits behind an AWS WAF challenge
+  (unscriptable), and NSW has no open per-mine figures (not found). So usaciv's "coal mines ≥ 2 Mt/yr" cannot be reproduced.
+- Verified on 2026-12-01: downloaded and parsed all sheets; counts above computed from the file.
+
+### Resources: mineral types, thresholds and units (proposal)
+Site list = AIMR 2025 "Producing mine" rows **that are also "Operating mine" in Operating Mines 2025** (match by name, then
+by distance ≤ 20 km; drop when Operating Mines says care and maintenance). `value` = lower bound of the AIMR size class in
+its unit, `detail` = the class string (e.g. "Gold resources 100–500 t"). Because size classes are not additive, every
+mineral type has `summary.value: null` (as usaciv does for oil/gas plays).
+
+| type id | name | threshold (AIMR total resources) | unit | expected sites (≈) |
+|---|---|---|---|---|
+| iron | Iron ore mine | every operating mine | Mt ore (class) | ≈ 30 |
+| coal_mine | Coal mine | black coal ≥ 500 Mt class; brown coal ≥ 1,000 Mt | Mt coal (class) | ≈ 30 + 2 |
+| gold | Gold mine | ≥ 100 t Au class | t Au (class) | ≈ 23 |
+| copper | Copper mine | ≥ 1 Mt Cu class | Mt Cu (class) | ≈ 8 (Olympic Dam > 50 Mt) |
+| lead_zinc | Lead-zinc mine | ≥ 1 Mt Zn+Pb class | Mt (class) | ≈ 11 |
+| lithium | Lithium mine | every operating mine | kt Li (class) | ≈ 6–8 |
+| nickel | Nickel mine | every operating mine | Mt Ni (class) | ≈ 2 (after the 2024 shutdowns) |
+| bauxite | Bauxite mine | every operating mine | Mt bauxite (class) | ≈ 7–9 |
+| uranium | Uranium mine | every operating mine | kt U₃O₈ (class) | 2–3 |
+| rare_earth | Rare earth mine | every operating mine | kt REO (class) | 1–2 |
+| alumina | Alumina refinery | not in M3: GA `ProcessingPlants` layer 0 is 2019 data (lists Kwinana, closed 2024) | — | dropped |
+
+Silver, PGM and molybdenum (usaciv types) are by-products in Australia and are dropped. Mineral sands and manganese are optional.
+
+---
+
+### City View tabs: Workforce, Districts, Economy, Resources
+
+#### abs_census_wpp_2021 (M3 use; entry above under M1)  → Workforce tab, district LQs, district jobs
+- **Subdivision columns confirmed.** W09A+W09B (persons `_P`) have **127 persons columns**: the 19 division totals
+  (`<DIV>_Tot_P`), each division's subdivisions (e.g. `Min_Coal_min_P`, `Min_Oil_gas_extrac_P`, `Min_Metal_ore_min_P`,
+  `Mnf_Pri_met_and_met_pr_mnf_P`, `TPW_WaterTspt_P`, `TPW_Air_space_tspt_P`, `IMT_MotionP_SR_Act_P`,
+  `IMT_Brdcast_ex_Inet_P`, `FinIns_Finance_P`, `FinIns_Ins_and_super_funds_P`, `ProSTS_CSD_RS_P` (computer system design),
+  `ProSTS_ProSTS_ex_CSD_RS_P`, `PubAS_PubAdm_P`, `PubAS_Defen_P`, `PubAS_PO_S_and_R_Svs_P`, `EdTrn_Tertiary_ed_P`,
+  `HC_SA_Hospitals_P`, `ArtsR_Heritage_ac_P`, `ArtsR_Creative_PAA_P`, `ArtsR_Sports_rec_ac_P`, `ArtsR_Gambling_ac_P`,
+  `AcFd_Accomm_P`, `EGWWS_ElecSup_P`, `EGWWS_WatSup_SDS_P` …), and `<DIV>_<DIV>_nfd_P` ("not further defined") columns, plus
+  `Inad_des_P`, `Industry_of_em_NS_P`, `Tot_P`. Professional services and retail are split into groups rather than all
+  subdivisions (ANZSIC 2006 has 86 subdivisions).
+- **SA2 pack key confirmed: `POW_SA2_CODE_2021`**, 2,472 rows (2,454 SA2s plus pseudo rows `x97979799` migratory/offshore and
+  `x99999499` no usual workplace address). Σ `Tot_P` = 12,049,503 = GCCSA pack Σ 12,049,415 (perturbation). ACT check:
+  Σ SA2s starting "8" = 274,387 = 8ACTE 266,483 + 89499 7,892 (±12).
+- **City level:** there is no SUA WPP pack (M1). Sum SA2 rows by the M1 city SA2 lists for both GCCSAs and SUAs. Pseudo
+  rows are excluded from cities and kept in the state denominators (M1 rule).
+- Australia row for "×AU": Σ of all rows (or the WPP STE pack summed).
+- Verified on 2026-12-01: downloaded the GCCSA and SA2 packs, read the full W09A/W09B headers and the totals above.
+
+#### abs_jobs_in_australia  (new; district pay and 1-year change)
+- Publisher / dataset / vintage: ABS, **Jobs in Australia, 2023-24** (Linked Employer-Employee Database, from personal
+  income tax data), released 27 Nov 2026. The previous release, 2022-23, has the same tables.
+- Direct download URL(s):
+  - 2023-24 Table 3: `https://www.abs.gov.au/statistics/labour/jobs/jobs-australia/2023-24/Table%203%20-%20Employee%20jobs%20and%20income%2C%20by%20industry%20and%20geography%2C%202023-24.xlsx` (HTTP 200, 1.2 MB)
+  - 2022-23 Table 3: `https://www.abs.gov.au/statistics/labour/jobs/jobs-australia/2022-23/Table%203%20-%20Employee%20jobs%20and%20income%2C%20by%20industry%20and%20geography%2C%202022-23.xlsx` (HTTP 200, 1.16 MB)
+  - All tables: `.../jobs-australia/2023-24/Datacubes-all.zip` (28.4 MB, not opened); release page `.../jobs-australia/latest-release`.
+- Format: XLSX. **Table 3.1**: SA4 × 86 ANZSIC subdivisions + total ("Agriculture - Aquaculture", "Public Administration and
+  Safety - Defence", "Education and Training - Tertiary Education", "Arts and Recreation Services - Gambling Activities", …),
+  each with "Number of jobs ('000)" and "Median employee income per job ($)"; 102 rows (Australia, states, SA4s).
+  **Table 3.2**: SA3 × 19 divisions. **Table 3.3**: SA2 × 19 divisions, 2,450 SA2s (ASGS Edition 3). Header rows 5–6.
+- Licence: CC BY 4.0 (ABS).
+- Fields → concept: district `avg_pay` → **median employee income per job** (annual $, gross wages incl. allowances, fringe
+  benefits and employer super contributions; all jobs including part-time); `oty_pct` → change in "Number of jobs" between
+  the 2022-23 and 2023-24 tables.
+- **Caveats (decisive):**
+  - **Geography is the job holder's home address**, not the workplace: "All geographic variables are based on a person's
+    home address as reported on their ITR form" (Jobs in Australia methodology 2023-24). Sydney Airport SA2 shows 12 jobs
+    and Port Botany Industrial 11. So JiA cannot place pay at the workplace the way QCEW does. At whole-city scale this is a
+    small difference (most people live and work in the same city); at SA2 or district-hex scale it is wrong.
+  - **Medians only**: there are no totals or means, so city values cannot be added up. A city figure has to be a
+    jobs-weighted mean of SA4 (or SA2) medians, which is not a true median (≈).
+  - 4,248 `np` cells in Table 3.3 (confidentiality); suppression is heavy in small SA2s.
+  - Employee jobs only (no owner-managers of unincorporated businesses); a person with two jobs counts twice.
+  - Year: 2023-24 vs Census jobs 2021. The job counts are not comparable with WPP.
+- Verified on 2026-12-01: release page (title, date, file list); downloaded both Table 3 workbooks, read the headers, row
+  counts and `np` count; read the methodology page (geography, income, industry assignment, no cross-year revision).
+
+#### Decision: Districts tab measures
+| usaciv field | AU source | Status |
+|---|---|---|
+| jobs, LQ, share, strength, specialities (`sub`, `sub_lq`) | WPP W09 by place of work, SA2 → city; LQ vs Australia | **available** (Census 2021) |
+| `avg_pay` (district) | JiA Table 3.1: jobs-weighted mean of SA4 subdivision medians over the SA4s overlapping the city (weights = WPP jobs of that subdivision per SA4) | **≈, by residence; recommended with label "≈ median pay per job, residents"** |
+| `avg_pay` (city) | JiA Table 3.3 total median, same weighting | ≈ |
+| `oty_pct` (1-yr change) | JiA 2022-23 → 2023-24 jobs, SA4 × subdivision | **available, by residence; human decision** (alternative: null for every row) |
+| `top` (most specialised industries) | WPP W09 subdivision columns, LQ vs Australia, ≥ 1,000 jobs | available |
+| `lower_bound`, `suppressed` | not applicable (Census cells are perturbed, never withheld); always 0/false | — |
+Recommendation: keep `avg_pay` and `oty_pct` from JiA with the ≈ mark and the "where residents live" note. If the
+mixed basis is unacceptable (Census 2021 place-of-work jobs next to JiA 2024 residence pay), set both to null; that is the
+honest fallback.
+
+#### Mapping ANZSIC to usaciv districts (WPP W09 columns)
+All ten usaciv district ids can be filled from W09 subdivisions. Columns are summed per district (persons `_P`):
+
+| district id | W09 columns summed | specialities (`sub`) | note |
+|---|---|---|---|
+| campus | `EdTrn_Tertiary_ed`, `ProSTS_CSD_RS`, `IMT_ISP_WSP_DP_svce`, `IMT_PubExc_InetMusP` | universities, computer services, data processing, publishing (incl. software) | ANZSIC 691 scientific research is inside `ProSTS_ProSTS_ex_CSD_RS` and cannot be separated at this level; left out |
+| commercial_hub | `FinIns_Tot` | `FinIns_Finance`, `FinIns_Ins_and_super_funds`, `FinIns_Aux_FinIns_Svs` | whole division K |
+| industrial_zone | `Mnf_Tot`, `Min_Oil_gas_extrac`, `Min_Coal_min`, `Min_Metal_ore_min` | food, primary metals, petroleum & coal products, transport equipment, coal, oil & gas, metal ore | "Mining town" nickname when a mining speciality leads |
+| harbor | `TPW_WaterTspt` | water transport | port operations (ANZSIC 5211) sit inside `TPW_Tspt_supt_Svs` with airport operations, so they are left out; keep usaciv's water test |
+| theater_square | `ArtsR_Creative_PAA`, `ArtsR_Heritage_ac`, `IMT_MotionP_SR_Act`, `IMT_Brdcast_ex_Inet` | performing arts, museums & heritage, film, broadcasting | |
+| entertainment_complex | `ArtsR_Gambling_ac`, `ArtsR_Sports_rec_ac`, `AcFd_Accomm` | casinos & gambling, sport & recreation, hotels | |
+| aerodrome | `TPW_Air_space_tspt` | air transport | aerospace manufacturing is not separable (`Mnf_Transpt_equip` mixes cars, ships and aircraft) |
+| government_plaza | `PubAS_PubAdm`, `PubAS_PO_S_and_R_Svs` | public administration, public order and safety | Canberra: "Capital city" |
+| encampment | `PubAS_Defen` | defence | **includes uniformed ADF members** (Census counts everyone employed), unlike QCEW; military.json is not needed for this |
+| aqueduct | `EGWWS_ElecSup`, `EGWWS_GasSup`, `EGWWS_WatSup_SDS`, `EGWWS_WasteCTDS` | power, gas, water, waste | whole division D |
+usaciv's rule (LQ ≥ 1.25 and ≥ 1,000 jobs or ≥ 1% of city jobs; speciality LQ ≥ 3) can be kept unchanged. "×2.0"-style map
+labels = the district `lq` rounded to one decimal. The "College town" IPEDS fallback has no AU need: Census cells are never
+withheld. `counties` (per-SA2 districts) can use the same columns on the SA2 pack.
+
+#### Economy tab (≈ GDP by industry)
+- The M1 method (`Method: city GDP estimate`) already gives **GVA by ANZSIC division per city** (`GVA_ind[c,i]`), plus
+  ownership of dwellings and taxes, from 5220.0 State Accounts 2025-26 × WPP jobs shares. **That is enough for the
+  Economy tab**: GDP, rank, share of national GDP, and GDP by industry with ×AU.
+- ×AU denominator: Australia's industry GVA from the State Accounts Australia workbook
+  `.../2025-26-financial-year/5220010_Annual_AUS.xlsx` (HEAD 200, 157 KB, 2026-12-01), or Σ of the eight states (equal by
+  construction).
+- Caveats for the Almanac: (1) inside a state, a city's industry mix of GVA is its jobs mix weighted by the state's output
+  per worker, so **the Economy ×AU is close to the Workforce ×AU** and adds little new information; say so rather than
+  present it as an independent measure. (2) Every figure is ≈. (3) Dwellings GVA follows population, not jobs. (4) Mining
+  output in a city reflects head-office jobs only if they are coded to mining (they often are not).
+
+#### Resources tab
+Nothing new is needed. Every site in the resource types above has coordinates (power stations, batteries, mines from GA;
+LNG hand-placed ≈). The tab lists items whose `cbsa` is the city (resources.json rule: the city whose member SA2 holds the
+cell centre). Exception: NEM wind, solar and battery plants with no GA point cannot be listed (open issue 1).
+
+### M3 summary: what is dropped and why
+- **Coal mines by annual production (≥ 2 Mt/yr):** no national per-mine production (Qld file unscriptable, NSW not open)
+  → replaced by an AIMR resource-size threshold.
+- **Mine operator:** in neither GA file → `detail` has no operator.
+- **Offshore gas fields:** no current official point or field dataset → dropped (platforms file is from 2014).
+- **Nuclear, geothermal, oil plays, silver, PGM, molybdenum:** none in Australia, or by-products only.
+- **Alumina refineries:** only 2019 GA data → dropped for M3.
+- **WA/NT batteries:** GA battery layer is NEM-only → not mapped.
+- **Wonder visitor numbers and ranking:** no national World Heritage visits data → rank by inscription order.
+
+### M3 open issues (need a human decision or more work)
+1. **New wind, solar and battery plants have no official coordinates.** GA covers about half of current NEM wind and
+   about 60% of solar capacity. Options: (a) map GA only and say "as mapped by Geoscience Australia" (honest, understated);
+   (b) OpenStreetMap power plants via Overpass (ODbL: attribution and share-alike for the derived database);
+   (c) Open Electricity (API key, CC BY-NC 4.0: only if auciv is non-commercial); (d) CER REC Registry power-station list
+   by postcode → ABS POA centroid (not opened; **UNVERIFIED**). Recommendation: (a) for M3, (b) as a follow-up if the
+   licence is accepted.
+2. **UNESCO CC BY-SA 4.0**: use it for criteria and descriptions (SA obligation on wonders.json) or stay with DCCEEW only
+   (recommended).
+3. **AEMO licence wording** for NEMWEB: confirm the "any purpose with attribution" permission by hand (site blocks fetches).
+4. **GA REST access from the pipeline** (CloudFront 403 for curl/urllib user agents): test, then fall back to eCat
+   downloads or contact GA.
+5. **Districts pay and 1-yr change** from JiA are by residence and 2023-24: accept with ≈, or set to null.
+6. **Convict Sites point**: area rule (Darlington) vs curated (Port Arthur).
+7. **Uluṟu-Kata Tjuṯa art**: emblem only (recommended) vs distant silhouette; art director to decide.
+8. **Thresholds** above are proposals; the pipeline should print counts per type so they can be tuned once.
+
+## Rejected or unusable for M3 (checked 2026-12-01)
+- **whc.unesco.org list XML/XLS/syndication:** Cloudflare JavaScript challenge (HTTP 403) → use data.unesco.org `whc001`.
+- **AEMO website files (Generation Information xlsx, ESOO PDFs, copyright page):** HTTP 403 to scripts.
+- **Open Electricity API v4 `/facilities/`:** HTTP 401 "Not authenticated" without a key; data licence CC BY-NC 4.0.
+  Legacy `data.opennem.org.au/v3/geo/au_facilities.json` redirects (301) and was not followed further.
+- **GA Offshore Oil and Gas Platforms (2014):** stale.
+- **GA ProcessingPlants (2019):** aluminium, cement and steel only; no LNG; stale.
+- **Queensland coal production by mine (data.qld.gov.au):** CC BY 4.0 and current (FY2010–FY2026), but the file download
+  returns an AWS WAF challenge. The CKAN API (`/api/3/action/package_show?id=27fefb68-dc98-4300-85b6-465f0df233a8`) works.
+- **CER "power stations and projects – accredited" CSV:** only accreditations from 2025–26 (177 rows), postcode not
+  coordinates; committed/probable lists have no location.
+- **Census income by industry:** WPP has income by occupation (W15–W19) and status in employment (W06), but **no industry ×
+  income table**. GCP has none either. TableBuilder needs a login.
+- **AEMO `STATIONOPERATINGSTATUS`:** not maintained (Liddell still "COMMISSIONED"); use DUID end dates.
+
 
 ## Rejected or unusable for M2 (checked 2026-12-01)
 - **Census commuting distance / travel time 2021:** travel time not asked; DTWP distance is TableBuilder-only (login).
