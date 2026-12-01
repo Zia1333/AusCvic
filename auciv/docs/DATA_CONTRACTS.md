@@ -7,7 +7,8 @@
   national inside the domain, ≤ 10% of residents clipped per end, residents total = mapped SA2 ERP exactly; units
   `"A$ per year"` / `"A$ per week"`, no bare `$` or "US" wording; `bachelors` leaves out level not stated (= citizens,
   32.0%); `faith_tradition` colours `hinduism` #d0452a, `other_christian` #6b4423 (min CIEDE2000 between categories
-  20.6). Shapes unchanged.
+  20.6). world.json `county` = the hex's main SA2 (most residents, own state first), not the SA2 at the centre;
+  lens notes and descriptions name no other lens or country (no "Wellbeing", "US" or "usaciv"). Shapes unchanged.
 * 2026-12-01 **AU M2, vetted sources** (revises the AU M2 entry below; front-end readers branched from `df3924e`):
   lens `home` → **`rent`** (prosperity, "Median weekly rent", usd, log, G02 median weekly rent, required note: a
   housing-cost stand-in, no free SA2 home value); `irsd` named "Disadvantage (SEIFA IRSD)", unit "IRSD score: higher
@@ -595,8 +596,10 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
   point is off the grid or more than 8 hex rings from AU land (Lord Howe Island). Jervis Bay (901031003) is mapped and reported under `"NSW"`, as for ownership. The build prints
   the excluded codes; they are in no file.
 * **world.json (AU, from M2)**: `counties` = the mapped SA2s in ascending code order, `{"geoid": "801011001", "name":
-  "Aranda"}` (ABS name verbatim); `county[cell]` = index of the SA2 containing the cell centre, −1 on water, foreign
-  land, or a land centre in no SA2. `_world.county_samples[cell]` = the 7 SA2 indices of an AU land cell's sample points
+  "Aranda"}` (ABS name verbatim); `county[cell]` = the hex's **main SA2**: on a land cell, the SA2 giving it the most
+  residents (the weights below), preferring SA2s of the cell's own state when it has any (so the ACT's hex is not
+  named by a bigger NSW neighbour); a cell with no residents takes the SA2 with the most of its 7 sample points; −1 on
+  water, foreign land, or a cell no SA2 reaches. `_world.county_samples[cell]` = the 7 SA2 indices of an AU land cell's sample points
   (centre + 6, as in the US; −1 for a point in no SA2), `[]` for other cells. Expected world.json growth ≤ 150 kB.
 * **Weights**: each SA2's people `P` = ERP at nation.json `year` (`abs_erp_regional`, SA2 level). An SA2 hit by `h`
   of its `H` sample points (over all cells) gives `P × h / H` people to each cell it hits (area-share: a sample point
@@ -643,8 +646,8 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
 * **format** gains `"index"` **(new)**: a dimensionless score, printed as a whole number with thousands separators and
   no unit suffix (the unit goes on the legend's unit line). The other formats are unchanged (`int|usd|pct|float|
   minutes|years|category`); `scale` stays `log|linear`. `usd` values are Australian dollars, and their units
-  say so: `"A$ per year"` (income), `"A$ per week"` (rent). No unit or description uses a bare `$` or refers to "the
-  US"; comparisons with the original say "usaciv's lens".
+  say so: `"A$ per year"` (income), `"A$ per week"` (rent). No unit, note or description uses a bare `$` or mentions
+  the US or usaciv: each states the AU definition plainly.
 * **domain** (area + residents rule, `pipeline/build/au_scale.py` `au_domain`): the union of the area percentiles
   (2nd–98th of the non-null hex values on AU land cells) and the **population-weighted** percentiles (2nd–98th with
   each hex weighted by `residents`), widened to include `national.value`, then rounded outward to 2 significant
@@ -676,7 +679,7 @@ The AU lens set (ids are a contract with the front end, which may link to them; 
 | `density` | people | Population | int · log | people / km² | neutral | abs_erp_regional | (hex rule above); `estimate: true` | |
 | `age` | people | Median age | years · linear | years | neutral | abs_census_gcp_2021 | Census median age of persons | |
 | `foreign_born` | people | Born overseas | pct · linear | share of residents born overseas | neutral | abs_census_gcp_2021 | born overseas ÷ (born in Australia + overseas); not stated excluded (as citizens `nativity`) | |
-| `veterans` | people | Veterans | pct · linear | share of people 15+ who previously served in the ADF | neutral | abs_census_gcp_2021 | G22 previously served, not currently serving ÷ (persons 15+ − service not stated); current members not counted | required: first asked in 2021; people 15+ (usaciv's lens: civilians 18+); includes brief and Reserves-only service |
+| `veterans` | people | Veterans | pct · linear | share of people 15+ who previously served in the ADF | neutral | abs_census_gcp_2021 | G22 previously served, not currently serving ÷ (persons 15+ − service not stated); current members not counted | required: first asked in 2021; people aged 15 and over; includes brief and Reserves-only service |
 | `income` | prosperity | Income | usd · linear | A$ per year | good | abs_census_gcp_2021 | median total household income A$/week × 52 (as cities `median_income`) | |
 | `rent` | prosperity | Median weekly rent | usd · log | A$ per week | neutral | abs_census_gcp_2021 | G02 median weekly rent as published (0 → null); stands in for Home value | required: Census 2021 rents, a housing-cost stand-in: no free SA2 home-value data exists; public and community housing rents lower some medians |
 | `irsd` | prosperity | Disadvantage (SEIFA IRSD) | index · linear | IRSD score: higher = less disadvantaged | good | abs_seifa_2021_sa2 | SEIFA 2021 IRSD score (`Table 2` col D); no hex decile (a hex mixes SA2s); stands in for Poverty | required: higher score = less disadvantaged; an area index, not a poverty rate; hexes average SA2 scores |
@@ -714,7 +717,7 @@ Religions, other religious groups) #9a9aa8. `other_christian` = Christianity tot
 **Hex tooltip (AU).** On every AU land cell with `residents.values[cell] != null`, whatever lens is active, one line:
 **"≈ 12,000 residents · ≈ 7.4 /km²"** from `residents.values[cell]` and the `density` lens value. Both always carry ≈
 (spread by area share). Residents print as 2 significant figures (nearest 10 under 1,000); 0 prints "no residents
-(ERP 0)". The SA2 line is `world.json counties[county[cell]].name` (the SA2 at the hex centre). With a lens active
+(ERP 0)". The SA2 line is `world.json counties[county[cell]].name` (the hex's main SA2). With a lens active
 the lens line adds ≈ when the lens has `estimate: true` and "· Australia X" from `national`. Hexes show no
 IRSD decile (a hex mixes SA2s); the SA2 decile is only in counties.json `irsd_decile`.
 
