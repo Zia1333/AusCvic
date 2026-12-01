@@ -19,7 +19,8 @@ import { lodFor } from "../js/render/art/lod.js";
 import { drawIcon, ICON_IDS, ALIASES } from "../js/icons.js";
 import { drawBanners } from "../js/render/banners.js";
 import { drawPort, drawAirport, drawTradeMarker, MODE_STYLE, MODE_ALIAS, modeStyle, routeWidth } from "../js/render/art/improvements.js";
-import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS, AU_MOTIFS, WONDER_KINDS, drawBaseAU, AU_BASE_KINDS, drawApproxChip } from "../js/render/art/sites.js";
+import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS, AU_MOTIFS, WONDER_KINDS, drawBaseAU, AU_BASE_KINDS, drawApproxChip, drawBaseCluster, drawCountBadge } from "../js/render/art/sites.js";
+import { drawBrandMark } from "../js/render/art/brand.js";
 import { paintDistrictPlaque } from "../js/ext/cityView/mapLayer.js";
 import { drawCitizen, citizenSVG, CITIZEN_KINDS, CITIZEN_ROWS } from "../js/render/art/people.js";
 import { createModel, SITE_RULES } from "../js/ext/layers/model.js";
@@ -1284,7 +1285,7 @@ function renderSitesAU() {
     "The AU M4 site glyphs at the four zoom tiers and the size the map uses (<code>SITE_RULES</code>). " +
     "<b>Defence bases</b> (<code>render/art/sites.js drawBaseAU</code>): one generic glyph per base, by branch only, as " +
     "military.json allows: a fenced compound with a low office and a bare flagpole, and one plain civil cue (Army: barrack " +
-    "blocks round a parade square; Navy: a wharf with bollards; Air Force: a runway strip, hangar and windsock; Joint: a " +
+    "blocks round a parade square; Navy: a wharf with bollards; Air Force: a runway strip, hangar and windsock, in slate #8a9bb0 as in the Military charts; Joint: a " +
     "gold-ringed pad with a three-band service key). No weapons, ships, aircraft, flags, roundels, badges or other insignia, " +
     "and no size or tier variants. <b>Ports</b> by throughput tier in metric tonnes (<code>portTier</code>: 100 Mt+, 25–100 Mt, " +
     "under 25 Mt); with <code>tons</code> null (no open tonnage by port) every AU port is drawn at the fixed \"major port\" " +
@@ -1296,6 +1297,12 @@ function renderSitesAU() {
     { name: "Defence bases by branch (military.json component)", items: [
       ["army", "army"], ["navy", "navy"], ["air_force", "air"], ["joint", "joint"],
     ].map(([c, k]) => ({ label: AU_BASE_KINDS[k].name, kind: "base", f: k, comp: c })) },
+    { name: "Base clusters (3+ bases in one hex, mid and near tiers) and the inland Navy variant", items: [
+      { label: "cluster, mixed ×8", kind: "cluster", f: "joint", n: 8, approx: true },
+      { label: "cluster, all Army ×3", kind: "cluster", f: "army", n: 3, approx: true },
+      { label: "cluster, all Navy ×3", kind: "cluster", f: "navy", n: 3 },
+      { label: "Navy base, inland hex", kind: "base", f: "navy", inland: true },
+    ] },
     { name: "Ports (metric tonnes) and airports (AU passenger class)", items: [
       ...["100 Mt+", "25–100 Mt, major", "under 25 Mt"].map((l, t) => ({ label: `port ${l}`, kind: "port", tier: t })),
       ...["L", "M", "S", "N"].map((h, t) => ({ label: `airport ${h}`, kind: "airport", tier: t })),
@@ -1307,7 +1314,8 @@ function renderSitesAU() {
     const block = tierBlock(sec, tierName(Rpx));
     for (const grp of groups) {
       block.insertAdjacentHTML("beforeend", `<div class="cap">${grp.name}</div>`);
-      const colW = Math.max(Math.sqrt(3) * Rpx + 26, 96), rowH = Math.max(2.2 * Rpx + 30, 62);
+      // wide enough for the longest label ("port 25–100 Mt, major" at 10 px) so neighbouring labels never touch
+      const colW = Math.max(Math.sqrt(3) * Rpx + 26, 136), rowH = Math.max(2.2 * Rpx + 30, 62);
       const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
       const rows = Math.ceil(grp.items.length / perRow);
       makeCanvas(block, colW * Math.min(perRow, grp.items.length) + 10, rows * rowH + 8, (ctx) => {
@@ -1317,9 +1325,14 @@ function renderSitesAU() {
           worldAt(ctx, px, py, 0, 0, s);
           hexAt(ctx, ground);
           let size = 0;
-          if (it.kind === "base") {
+          if (it.kind === "cluster") {
             size = SITE_RULES.fort.size("major", Rpx);
-            drawBaseAU(ctx, it.f, 0, 0, size / s);
+            drawBaseCluster(ctx, it.f, 0, 0, size / s);
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            drawCountBadge(ctx, px + size * 0.36, py - size * 0.34, `×${it.n}`);
+          } else if (it.kind === "base") {
+            size = SITE_RULES.fort.size("major", Rpx);
+            drawBaseAU(ctx, it.f, 0, 0, size / s, { inland: !!it.inland });
           } else if (it.kind === "port") {
             size = SITE_RULES.port.size(it.tier, Rpx);
             drawPort(ctx, 0, 0, size / s, { tier: it.tier, type: "coastal" });
@@ -1336,6 +1349,13 @@ function renderSitesAU() {
       });
     }
   }
+  makeCanvas(tierBlock(sec, "Brand mark", "render/art/brand.js: the plain gold hex medallion (top bar, share image, trailer cards) at 16, 24, 48 and 96 px"), 260, 110, (ctx) => {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawBrandMark(ctx, 20, 55, 8);
+    drawBrandMark(ctx, 50, 55, 12);
+    drawBrandMark(ctx, 100, 55, 24);
+    drawBrandMark(ctx, 190, 55, 48);
+  });
   makeCanvas(tierBlock(sec, "Map switch icon", "m-base (Defence bases), next to the US m-army"), 200, 44, (ctx) => {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawIcon(ctx, "m-base", 24, 22, 24);
