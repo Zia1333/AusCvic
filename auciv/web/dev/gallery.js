@@ -19,7 +19,8 @@ import { lodFor } from "../js/render/art/lod.js";
 import { drawIcon, ICON_IDS, ALIASES } from "../js/icons.js";
 import { drawBanners } from "../js/render/banners.js";
 import { drawPort, drawAirport, drawTradeMarker, MODE_STYLE } from "../js/render/art/improvements.js";
-import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS } from "../js/render/art/sites.js";
+import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS, AU_MOTIFS, WONDER_KINDS } from "../js/render/art/sites.js";
+import { paintDistrictPlaque } from "../js/ext/cityView/mapLayer.js";
 import { drawCitizen, citizenSVG, CITIZEN_KINDS, CITIZEN_ROWS } from "../js/render/art/people.js";
 import { createModel, SITE_RULES } from "../js/ext/layers/model.js";
 import { fixtureURL } from "../js/devFixture.js";
@@ -1088,8 +1089,8 @@ function renderSites() {
     ] },
     { name: "Wonders (US reference; AU layer in M3)", items: [
       // every motif once, under the kind that uses it on the map (ext/layers/model.js WONDER_MOTIF_BY_ID)
-      ...Object.entries(WONDER_MOTIFS).flatMap(([k, motifs]) =>
-        motifs.filter((mo) => k !== "natural" || !["obelisk"].includes(mo)).filter((mo) => k !== "landmark" || !["dam", "obelisk"].includes(mo))
+      ...Object.entries(WONDER_MOTIFS).filter(([k]) => k !== "cultural" && k !== "mixed").flatMap(([k, motifs]) =>
+        motifs.filter((mo) => k === "university" || !AU_MOTIFS.includes(mo)).filter((mo) => k !== "natural" || !["obelisk"].includes(mo)).filter((mo) => k !== "landmark" || !["dam", "obelisk"].includes(mo))
           .map((mo, j) => ({ label: MOTIF_LABELS[mo] || mo, kind: "wonder", w: k, motif: mo, rank: j === 0 ? 1 : 9 }))),
     ] },
     { name: "Ports, airports by US hub class, trade markers (US reference; AU layer in M4)", items: [
@@ -1151,6 +1152,145 @@ function renderSites() {
     drawPlaque(ctx, "Central University", 290, 8, { kind: "university", scale: 1.2 });
     drawPlaque(ctx, "Old Memorial", 450, 8, { kind: "landmark" });
     drawPlaque(ctx, "Base Alpha", 580, 8, { kind: "fort" });
+  });
+}
+
+// --- 3d. AU M3: resources, wonders, districts --------------------------------------------------------------------
+
+// The 19 AU resource types (DATA_CONTRACTS "AU M3" resources.json), by group, with their icon ids.
+const AU_RESOURCE_GROUPS = [
+  ["Power stations", [["coal_plant", "Coal"], ["gas_plant", "Gas"], ["hydro", "Hydro"], ["wind", "Wind (per hex)"], ["solar", "Solar (per hex)"]]],
+  ["Storage", [["pumped_storage", "Pumped hydro"], ["battery", "Battery (per hex)"]]],
+  ["Gas and LNG", [["lng", "LNG plant"], ["offshore_gas", "Offshore gas"]]],
+  ["Bulk minerals", [["iron", "Iron ore"], ["coal_mine", "Coal mine"], ["bauxite", "Bauxite, alumina"]]],
+  ["Base and precious metals", [["gold", "Gold"], ["copper", "Copper"], ["nickel", "Nickel"], ["lead_zinc", "Zinc-lead"]]],
+  ["Critical and energy minerals", [["lithium", "Lithium"], ["rare_earths", "Rare earths"], ["uranium", "Uranium"]]],
+];
+const AU_NEW_ICONS = new Set(["r-lng", "r-offshore_gas", "r-bauxite", "r-nickel", "r-lithium"]);
+
+function renderResourcesAU() {
+  const sec = section("resources-au", "Resources AU <span class=\"ref au\">M3</span>",
+    "The AU resource medallions (<code>icons.js</code>, drawn by <code>render/map.js</code>) in the six legend groups, at the " +
+    "overview size (12 px), zoomed-in sizes (18 and 24 px, with 1, 3 and 5 value pips = the item's <code>score</code>) and " +
+    "32 px. On the map the face takes the type's <code>color</code> from resources.json; here each glyph's own medallion " +
+    "colour (STYLE_AU 5.2). <b>New</b> marks the M3 glyphs. Last row: an offshore site on a water hex (offshore items sit " +
+    "on water cells and count in their <code>state</code> in the overview).");
+  for (const [gname, types] of AU_RESOURCE_GROUPS) {
+    const block = tierBlock(sec, gname);
+    const cellW = 190, cellH = 58;
+    const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / cellW));
+    makeCanvas(block, cellW * Math.min(perRow, types.length) + 10, Math.ceil(types.length / perRow) * cellH + 6, (ctx) => {
+      types.forEach(([id, label], k) => {
+        const x = (k % perRow) * cellW + 10, y = Math.floor(k / perRow) * cellH + 4;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        const icon = `r-${id}`;
+        drawIcon(ctx, icon, x + 8, y + 18, 12);
+        drawIcon(ctx, icon, x + 32, y + 18, 18, { pips: 1 });
+        drawIcon(ctx, icon, x + 60, y + 18, 24, { pips: 3 });
+        drawIcon(ctx, icon, x + 96, y + 18, 32, { pips: 5 });
+        text(ctx, `${label}${AU_NEW_ICONS.has(icon) ? " · new" : ""}`, x, y + 44, { align: "left", color: AU_NEW_ICONS.has(icon) ? inkColor() : dimColor(), font: "10.5px -apple-system, system-ui, sans-serif" });
+      });
+    });
+  }
+  // offshore specimen: a water hex at three tiers with the offshore-gas and LNG medallions
+  makeCanvas(tierBlock(sec, "Offshore site on a water hex", "R 8 / 14 / 28 px"), 330, 90, (ctx) => {
+    let px = 30;
+    for (const Rpx of [8, 14, 28]) {
+      const s = Rpx / R;
+      worldAt(ctx, px, 44, 0, 0, s);
+      ctx.beginPath();
+      for (let j = 0; j < 6; j++) {
+        const a = ((60 * j - 30) * Math.PI) / 180;
+        j ? ctx.lineTo(R * Math.cos(a), R * Math.sin(a)) : ctx.moveTo(R * Math.cos(a), R * Math.sin(a));
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#2d6d97";
+      ctx.fill();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const size = Rpx < 11 ? 12 : Math.max(16, Math.min(24, 16 + (Rpx - 11) * 0.2));
+      drawIcon(ctx, "r-offshore_gas", px, 44, size, { pips: Rpx < 11 ? 0 : 1 });
+      text(ctx, `R ${Rpx}`, px, 82, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
+      px += Math.sqrt(3) * Rpx + 60;
+    }
+  });
+}
+
+// The AU World Heritage motifs (wonders.json `motif`), with the kind that uses them in the frozen list.
+const AU_WONDER_SPECIMENS = [
+  ["reef", "natural"], ["bay", "natural"], ["rainforest", "natural"], ["ranges", "natural"], ["sand_island", "natural"],
+  ["fossil", "natural"], ["island", "natural"], ["hall", "cultural"], ["concert_hall", "cultural"], ["gaol", "cultural"],
+  ["country", "cultural"], ["country", "mixed"],
+];
+
+function renderWondersAU() {
+  const sec = section("wonders-au", "Wonders AU <span class=\"ref au\">M3</span>",
+    "The World Heritage motifs (<code>render/art/sites.js</code>), each on the plinth of the kind that uses it (rim colour: " +
+    "natural green, cultural terracotta, mixed teal), at the four zoom tiers and the size the map uses " +
+    "(<code>SITE_RULES.wonder</code>). All are generic: a kind of landscape or building, never a likeness of a named place. " +
+    "<b>country</b> is the plain, non-depictive emblem every First Nations property gets (a plain tablet with a neutral " +
+    "horizon band; no place, landform, rock art or art style is shown). The concert hall is a generic vaulted hall, not " +
+    "any real building's silhouette. Off-map properties (<code>on_map: false</code>) are not drawn. Gold star = rank 1–3.");
+  const grass = "rgb(170,150,96)";
+  const items = AU_WONDER_SPECIMENS.map(([mo, k], j) => ({ label: `${mo === "country" ? "Plain emblem" : MOTIF_LABELS[mo] || mo} · ${k}`, motif: mo, w: k, rank: j === 0 ? 1 : 9 }));
+  for (const Rpx of TIERS) {
+    const block = tierBlock(sec, tierName(Rpx));
+    const colW = Math.max(Math.sqrt(3) * Rpx + 26, 110), rowH = Math.max(2.2 * Rpx + 30, 62);
+    const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
+    const rows = Math.ceil(items.length / perRow);
+    makeCanvas(block, colW * Math.min(perRow, items.length) + 10, rows * rowH + 8, (ctx) => {
+      const s = Rpx / R;
+      items.forEach((it, k) => {
+        const px = colW * ((k % perRow) + 0.5), py = Math.floor(k / perRow) * rowH + rowH / 2 + 2;
+        worldAt(ctx, px, py, 0, 0, s);
+        ctx.beginPath();
+        for (let j = 0; j < 6; j++) {
+          const a = ((60 * j - 30) * Math.PI) / 180;
+          j ? ctx.lineTo(R * Math.cos(a), R * Math.sin(a)) : ctx.moveTo(R * Math.cos(a), R * Math.sin(a));
+        }
+        ctx.closePath();
+        ctx.fillStyle = grass;
+        ctx.fill();
+        const size = SITE_RULES.wonder.size(it.rank, Rpx);
+        drawWonder(ctx, it.w, 0, 0, size / s, { motif: it.motif, rank: it.rank });
+        text(ctx, it.label, px, py + rowH / 2 - 7, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
+      });
+    });
+  }
+  makeCanvas(tierBlock(sec, "Plaques by kind", "made-up names"), 620, 40, (ctx) => {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawPlaque(ctx, "Coral Coast Reef", 100, 8, { kind: "natural" });
+    drawPlaque(ctx, "Old Stone Gaol", 300, 8, { kind: "cultural", scale: 1.1 });
+    drawPlaque(ctx, "Example Country", 500, 8, { kind: "mixed" });
+  });
+  sec.insertAdjacentHTML("beforeend", `<p class="cap">Kinds: ${["natural", "cultural", "mixed"].map((k) =>
+    `<span class="swatch" style="background:${WONDER_KINDS[k].ring}"></span>${WONDER_KINDS[k].name}`).join(" · ")}</p>`);
+}
+
+// The 11 AU districts (DATA_CONTRACTS "AU M3" catalog: id, name = map label, icon "d-" + id); colours as in the fixture.
+const AU_DISTRICTS = [
+  ["knowledge", "Knowledge precinct", "#4a7bd0"], ["business", "Business district", "#d9a62e"], ["industrial", "Industrial estate", "#a0603a"],
+  ["mine", "Mine works", "#7a5c3a"], ["farm", "Farmlands", "#7fbf3f"], ["port", "Port", "#2f7fb8"], ["arts", "Arts precinct", "#b05fc7"],
+  ["leisure", "Leisure precinct", "#e07a5f"], ["airport", "Airport", "#8fb8ec"], ["government", "Government precinct", "#c9a45c"],
+  ["utilities", "Utilities works", "#3fa7d6"],
+];
+
+function renderDistrictsAU() {
+  const sec = section("districts-au", "Districts AU <span class=\"ref au\">M3</span>",
+    "The City View district plaques (<code>ext/cityView/mapLayer.js paintDistrictPlaque</code>) for the 11 AU districts, as " +
+    "they stand on a footprint hex: icon only (R 9–35 px) and labelled from R 36 px with the catalog name and the " +
+    "district's location quotient (made-up ×2.0 here). A district stands on its districts.json <code>cell</code> when it " +
+    "has one, else on the nearest free footprint hex.");
+  const cellW = 170, cellH = 84;
+  const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / cellW));
+  makeCanvas(sec, cellW * Math.min(perRow, AU_DISTRICTS.length) + 10, Math.ceil(AU_DISTRICTS.length / perRow) * cellH + 8, (ctx) => {
+    AU_DISTRICTS.forEach(([id, name, color], k) => {
+      const x = (k % perRow) * cellW + 10, y = Math.floor(k / perRow) * cellH + 6;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const d = { id, short: name, lq: 2.0, color, icon: `d-${id}` };
+      paintDistrictPlaque(ctx, d, x + 14, y + 22, 11, false);
+      paintDistrictPlaque(ctx, d, x + 95, y + 26, 20, true);
+      text(ctx, id, x, y + 74, { align: "left", color: dimColor(), font: "10.5px ui-monospace, Menlo, monospace" });
+    });
   });
 }
 
@@ -1294,7 +1434,7 @@ async function renderAll() {
   main.innerHTML = '<p class="muted" id="status">Rendering…</p>';
   startObservers();
   const t0 = performance.now();
-  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderLensesAU, renderBanners];
+  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderResourcesAU, renderWondersAU, renderDistrictsAU, renderCitizens, renderIcons, renderLensesAU, renderBanners];
   for (const step of steps) {
     try {
       await step();
