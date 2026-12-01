@@ -38,6 +38,13 @@ From `auciv/web/css/style.css :root`. These match the reference; keep them.
 
 Water (world.json `tables.water`): ocean `#1b4266`, coast `#2d6d97`, lake `#3a80b0`. Same as the reference.
 
+**Accessibility (M4).** Body and hint text reach at least 4.5:1 contrast (WCAG AA) against `--panel` and `--panel-2`.
+Dimmed entries use opacity of at least 0.8 plus italic, never opacity alone. Focus-visible is a 2 px `--gold-bright`
+ring on every interactive element. Touch targets are at least 36 px tall on phones.
+
+**Brand mark.** The app's mark (top bar, title and end cards, share images, favicon) is a plain gold hex medallion. No
+stars, flags, coats of arms or other national emblems.
+
 ## 2. Terrain palette
 
 ### 2.1 Cover tile colours (flat colour under the glyphs)
@@ -319,6 +326,36 @@ protected emblems).
 - **Government buildings.** Drawn as a generic low colonnade with a central bare flagpole, never a domed rotunda (it
   reads as the US Capitol).
 
+### 5.5 Defence bases (M4)
+- One generic glyph per base, by branch only: Army (barrack blocks round a parade square), Navy (a wharf with
+  bollards), Air Force (a runway strip, hangar and windsock), Joint (a gold-ringed pad with a three-band service key).
+  Each is a fenced compound with a low office and a bare flagpole. No weapons, ships, aircraft, flags, roundels,
+  badges or other insignia, and no size or tier variants.
+- Positions are locality points and carry a ≈ chip; they are never base boundaries.
+- **Clusters.** Three or more bases at one locality point, or within one hex, draw as a single cluster glyph below
+  R 40 px: the neutral compound on a plain plinth, a count badge ("×6", sans 9 px, gold on dark ink, top right) and one
+  ≈ chip. The rim takes Joint gold if branches are mixed, else that branch's tone. It stands on the locality's hex, or
+  on the nearest free footprint hex if a city tile is there, preferring a coastal hex if any member is Navy. Its
+  tooltip lists the bases by branch. From R 40 px, or on click, it fans into single glyphs within that hex.
+- Navy glyphs always sit on water-edge hexes.
+- Defence never appears in trailers or share images.
+
+### 5.6 Commerce (M4)
+- Seaports are drawn by tonnage tier only where tonnage is published; otherwise every port uses the middle tier.
+  Airports use the AU passenger classes L/M/S/N.
+- Route styles are fixed: road orange dashed, rail red dashed, sea blue, air teal dotted. All have a white casing,
+  and their width follows the square root of volume. Lines are drawing aids, not real alignments, and the legend says so.
+- Air passenger routes are arcs; the largest are drawn last so they stay on top.
+
+### 5.7 Advisor dashboards (M4)
+- Advisors share the M1–M3 panel tokens and typography, with ≈ on estimates, A$ for money and en-dash financial years.
+- Category colours follow §4 (every pair ΔE ≥ 14). A repeated hue family is allowed only where it is the conventional
+  reading (e.g. Navy and Air Force blues).
+- Kind colours are fixed app-wide: natural green, cultural terracotta, mixed teal, the same on wonder plinths,
+  plaques, advisor charts and map markers.
+- Advisor portraits avoid insignia (no stars-on-shields), flags and emblems. The Defence advisor uses the base
+  compound glyph.
+
 ## 6. Changes made by the art director (M0)
 
 - `auciv/web/js/render/art/terrain.js paintSaltPan`: removed the per-hex radial vignette (now one flat crust tone
@@ -425,3 +462,5 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
   plain `country` emblem (Parks Australia and ICIP); generic Opera House vault; generic district names. §0.4 updated.
 - 2026-12-01: §5.3 `country` emblem is a plain panel with one horizon band; forms from Aboriginal visual languages
   are ruled out explicitly.
+- 2026-12-01: M4 review: §1 accessibility and brand-mark rules; new §5.5 Defence bases (with clusters), §5.6
+  Commerce, §5.7 Advisor dashboards.
