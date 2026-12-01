@@ -6,6 +6,9 @@ import { fin } from "./util.js";
 
 export { compact, dollars, int, money, pct };
 
+/** "1 airport", "3 airports", "1 city", "2 cities": a whole count with its noun in the right number. */
+export const nOf = (n, one, many = `${one}s`) => `${fin(n) ? int(n) : "–"} ${n === 1 ? one : many}`;
+
 export const signedPct = (g, d = 1) => (fin(g) ? `${g >= 0 ? "+" : "−"}${Math.abs(g * 100).toFixed(d)}%` : "–");
 
 // Counts to three significant figures (1.12M vs 1.11M rather than 1.1M twice).

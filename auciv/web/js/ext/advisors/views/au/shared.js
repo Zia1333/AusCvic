@@ -43,7 +43,7 @@ export function levelLens(data, level, key, opts = {}) {
     }
     const f = lv.field(key);
     return {
-      id: `adv-au-${level}-${key}`, group: opts.group || "people", name: opts.name || f?.label || key,
+      id: `adv-au-${level === "metros" ? "cities" : level}-${key}`, group: opts.group || "people", name: opts.name || f?.label || key,
       icon: "layers", emoji: opts.emoji || "🗺️", unit: opts.unit || f?.unit || "", format: opts.format || (f?.format === "signed" ? "pct" : f?.format === "money" ? "usd" : f?.format) || "float",
       scale: "linear", domain, ramp: opts.ramp || (opts.diverging ? GROWTH_RAMP : SEQ_RAMP), higher_is: opts.higher_is || f?.higher_is || "neutral",
       source: opts.source || f?.source || "", description: opts.description || f?.description || "",

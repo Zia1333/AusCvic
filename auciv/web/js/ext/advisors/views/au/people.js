@@ -1,6 +1,6 @@
 // People advisor (Australia): population (ERP), growth, density by SA2, age, birthplace and veterans.
 import { esc, fin, colorScale, robustDomain, RAMPS } from "../../core/util.js";
-import { pct, int, signedPct, count3, fmtShort, fmtValue } from "../../core/fmt.js";
+import { pct, int, signedPct, count3, fmtShort, fmtValue, nOf } from "../../core/fmt.js";
 import { barList, histogram, rampLegend } from "../../core/charts.js";
 import { createScatter } from "../../core/scatter.js";
 import { section, tiles, segmented, mapPicker, frameBtn, sourcesHtml, topBy, lensButton } from "../../core/view.js";
@@ -18,7 +18,7 @@ export function mount(ctx) {
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Residents", value: count3(n.population), sub: `ERP 30 June ${data.nation.year || ""}` },
     { label: `Growth ${data.growthYears}`, value: signedPct(n.growth, 1), sub: "ERP, same borders" },
-    { label: "Cities", value: int(metros.rows.length), sub: counties ? `${int(counties.rows.length)} SA2 areas mapped` : "" },
+    { label: "Cities", value: int(metros.rows.length), sub: counties ? `${nOf(counties.rows.length, "SA2 area")} mapped` : "" },
   ]));
 
   // --- the map --------------------------------------------------------------------------------------------------
@@ -93,7 +93,7 @@ export function mount(ctx) {
           pinnedBin = pinnedBin === bin.i ? null : bin.i;
           const rows = pinnedBin != null ? bin.keys.map((k) => counties.byKey.get(k)) : [];
           link.base(rows.length ? rowsHighlight(counties, rows, { dim: true }) : null, { frame: rows.length > 1 });
-          binInfo.innerHTML = rows.length ? `<b>${int(rows.length)}</b> SA2s of ${fmtShort("float", bin.x0)}–${fmtShort("float", bin.x1)} people/km² · ${count3(rows.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
+          binInfo.innerHTML = rows.length ? `<b>${int(rows.length)}</b> ${rows.length === 1 ? "SA2" : "SA2s"} of ${fmtShort("float", bin.x0)}–${fmtShort("float", bin.x1)} people/km² · ${count3(rows.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
         },
       });
     }
@@ -127,7 +127,7 @@ export function mount(ctx) {
     onBrush: (set) => {
       const sel = set ? metros.rows.filter((r) => set.has(r.key)) : [];
       link.base(sel.length ? rowsHighlight(metros, sel, { dim: true }) : null, { frame: sel.length > 1 });
-      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> cities · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
+      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> ${sel.length === 1 ? "city" : "cities"} · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
     },
   });
   aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.div, domain: [-gm, gm], fmt: (v) => fmtShort("signed", v), label: `Population growth ${data.growthYears}`, mid: 0 }));

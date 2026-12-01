@@ -1,7 +1,7 @@
 // Energy & Resources advisor (Australia): the mapped power stations, storage and LNG plants (resources.json, MW),
 // the mines (GA resource size classes: never added up) and states.json `energy`.
 import { esc, fin } from "../../core/util.js";
-import { mw, int } from "../../core/fmt.js";
+import { mw, int, nOf } from "../../core/fmt.js";
 import { barList, shareBar, stackedBars, sizeLegend } from "../../core/charts.js";
 import { createTable } from "../../core/table.js";
 import { section, tiles, chips, sourcesHtml } from "../../core/view.js";
@@ -36,7 +36,7 @@ export function mount(ctx) {
   const count = (cat) => types.filter((t) => t.category === cat && t.unit !== "MW").reduce((a, t) => a + (nat[t.id]?.count || 0), 0);
   const top = el.appendChild(document.createElement("div"));
   top.innerHTML = tiles([
-    { label: "Mapped power", value: mw(totalMW), sub: `${int(sitesMW)} stations and farms` },
+    { label: "Mapped power", value: mw(totalMW), sub: nOf(sitesMW, "station or farm", "stations and farms") },
     { label: "LNG plants", value: int(nat.lng?.count || 0), sub: "capacity not shown" },
     { label: "Mines", value: int(count("mineral")), sub: "operating, above thresholds" },
   ]) + `<p class="adv-callout">${esc(regionText(res.coverage_note || ""))}</p>`;
@@ -58,7 +58,7 @@ export function mount(ctx) {
   };
   shareBar(mixBody, { parts: mixParts, legend: false, onHover: mixHover, onClick: (p) => solo(p.key) });
   const mixBars = barList(mixBody, {
-    rows: mixParts.map((p) => ({ ...p, sub: `${int(nat[p.key]?.count || 0)} sites` })),
+    rows: mixParts.map((p) => ({ ...p, sub: nOf(nat[p.key]?.count || 0, "site") })),
     onHover: mixHover, onClick: (p) => solo(p.key), ariaLabel: "Mapped capacity by type",
   });
 
@@ -158,10 +158,10 @@ export function mount(ctx) {
       const parts = {};
       for (const t of mineTypes) parts[t.id] = items.filter((it) => it.type === t.id && it.state === s.abbr).length;
       const total = Object.values(parts).reduce((a, v) => a + v, 0);
-      return { key: s.abbr, label: s.name, idx: i, parts, total, text: `${int(total)} mines` };
+      return { key: s.abbr, label: s.name, idx: i, parts, total, text: nOf(total, "mine") };
     }).filter((r) => r.total > 0).sort((a, b) => b.total - a.total);
     stackedBars(mBody, {
-      rows: mRows, keys: mineTypes.map((t) => ({ key: t.id, label: t.name, color: t.color })), fmt: (v) => `${int(v)} mines`,
+      rows: mRows, keys: mineTypes.map((t) => ({ key: t.id, label: t.name, color: t.color })), fmt: (v) => nOf(v, "mine"),
       ariaLabel: "Mapped mines by state and territory",
       onHover: (x) => {
         if (!x) return link.hover(null);
@@ -227,7 +227,7 @@ export function mount(ctx) {
     const sIdx = st.state ? stateIdx.get(st.state) : null;
     link.base({ dimOthers: true, states: sIdx != null ? new Set([sIdx]) : undefined });
     stateChip.innerHTML = st.state
-      ? `<span class="adv-fchip">${esc(states[sIdx]?.name || st.state)} · ${int(vis.length)} sites<button type="button" data-clear-state aria-label="Clear the state filter">✕</button></span>`
+      ? `<span class="adv-fchip">${esc(states[sIdx]?.name || st.state)} · ${nOf(vis.length, "site")}<button type="button" data-clear-state aria-label="Clear the state filter">✕</button></span>`
       : "";
     const r = (v) => 24 * Math.sqrt(v / vMax);
     legendBox.innerHTML = sizeLegend([250, 1000, 2500].filter((v) => v <= vMax * 1.2), r, (v) => `${int(v)} MW`, "Circle area = capacity");
