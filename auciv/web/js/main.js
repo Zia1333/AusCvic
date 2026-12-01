@@ -89,7 +89,9 @@ async function main() {
   // The extension API object; filled in under "extension API" below, before anything can run against it.
   const app = {};
   const modes = createModes(app);
-  events.on("mode", () => hideTooltip()); // a stale tooltip must not float over a mode's panels
+  // A stale hex tooltip must not outlive the view it describes: hide it on a mode, selection or lens change (the same
+  // events that close the share popover), and on any hash navigation (ui/tooltip.js). The next mouse move redraws it.
+  for (const ev of ["mode", "select", "lens"]) events.on(ev, () => hideTooltip());
   let ui = null;
   const snapshot = await snapshotModule;
 

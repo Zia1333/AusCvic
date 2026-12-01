@@ -110,5 +110,10 @@ function show(mx, my, html) {
 }
 
 export function hideTooltip() {
-  el().hidden = true;
+  const t = el();
+  if (t) t.hidden = true;
 }
+
+// A link, back/forward or a hand-edited hash changes the view under a still mouse: drop the old cell's text (as the
+// share popover closes, app/share.js).
+if (typeof window !== "undefined") for (const ev of ["hashchange", "popstate"]) window.addEventListener(ev, () => hideTooltip());
