@@ -7,7 +7,7 @@ import { createTable } from "../core/table.js";
 import { createScatter } from "../core/scatter.js";
 import { section, segmented, selectBox, sourcesHtml, frameBtn } from "../core/view.js";
 import { rowsHighlight, extendData } from "../core/data.js";
-import { extendDistrictsAU } from "../core/dataAu.js";
+import { extendDistrictsAU, extendPlacesAU } from "../core/dataAu.js";
 import { L as region } from "../../../app/locale.js";
 
 // AU: the levels are states and territories, cities (GCCSA/SUA) and SA2 areas, with their own measures.
@@ -26,6 +26,7 @@ const AU_SHORT = {
   gdp_outside: "GSP outside cities", science_share: "Science workers", irsd: "IRSD", irsd_decile: "IRSD decile", n_sa2: "SA2s",
   rent_wk: "Rent / wk", transit: "Public transport", health: "Long-term condi&shy;tions", faith: "Religion", veterans: "Veterans",
   bachelors: "Degrees", foreign_born: "Born overseas", pow_jobs: "Jobs located", median_pay: "Pay per job",
+  air_pax: "Airport passen&shy;gers", ports: "Sea&shy;ports", bases: "Defence bases", sites_power: "Energy sites", sites_mines: "Mines",
 };
 /** A table cell with ≈ when the row's value is an estimate (AU rows carry `est`). */
 const approxText = (r, k, text) => (r?.est?.has(k) && text !== "–" ? `≈ ${text}` : text);
@@ -70,6 +71,11 @@ export async function mount(ctx) {
     const d = await app.loadData("districts").catch(() => null);
     data.extended ??= new Set();
     if (d && !data.extended.has("districts")) { data.extended.add("districts"); extendDistrictsAU(data, d); }
+    if (!data.extended.has("places")) {
+      const [infra, mil] = await Promise.all(["infrastructure", "military"].map((n) => (region().absentData.includes(n) ? null : app.loadData(n).catch(() => null))));
+      data.extended.add("places");
+      extendPlacesAU(data, { infra, mil });
+    }
   } else await extendData(data, ["military", "districts", "citizens"]);
   const DEFAULT_COLS = au ? AU_COLS : US_COLS;
   const DEFAULT_XY = au ? AU_XY : US_XY;

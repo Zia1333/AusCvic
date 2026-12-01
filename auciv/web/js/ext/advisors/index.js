@@ -36,10 +36,8 @@ const HAS = {
 // AU: advisors whose dashboards still hold the US build's measures and wording (metros, counties, BEA, ACS) or need
 // data that is not built yet. They stay in the council as "coming in a later milestone" cards, with the reason,
 // instead of opening a US or empty dashboard (CLAUDE.md milestones: SA2 data M2, resources M3, advisors M4).
-const LATER_AU = {
-  commerce: "Needs ports, airports and freight (milestone M4, in progress).",
-  military: "Needs the Defence estate and personnel data (milestone M4, in progress).",
-};
+// (All ten are built for Australia since M4; an advisor whose file is missing is left out by HAS instead.)
+const LATER_AU = {};
 const laterReason = (id) => (L().region === "au" ? LATER_AU[id] || null : null);
 
 // The Australian dashboards (views/au/) replace the US ones in an AU build; Land and the Explorer are shared.
@@ -47,6 +45,7 @@ const AU_VIEW = {
   energy: () => import("./views/au/energy.js"), economy: () => import("./views/au/economy.js"),
   people: () => import("./views/au/people.js"), prosperity: () => import("./views/au/prosperity.js"),
   knowledge: () => import("./views/au/knowledge.js"), culture: () => import("./views/au/culture.js"),
+  commerce: () => import("./views/au/commerce.js"), military: () => import("./views/au/military.js"),
 };
 // AU wording for the council cards and titles.
 const AU_BLURB = {
@@ -55,8 +54,8 @@ const AU_BLURB = {
   people: "Where people live, where they are moving, how old and where they were born.",
   prosperity: "Incomes, rents, house prices, disadvantage and who is out of work.",
   knowledge: "Degrees, knowledge precincts and the science workforce.",
-  military: "Defence bases, people and spending by state, and where veterans live.",
-  commerce: "Freight between cities, and the busiest ports and airports.",
+  military: "Defence bases by state and service, and where veterans live.",
+  commerce: "Airports and air routes, the major seaports and the key freight routes.",
   culture: "World Heritage, faith and health, and the disasters places endure.",
 };
 
