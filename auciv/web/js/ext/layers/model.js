@@ -184,8 +184,54 @@ function blockedCells(w) {
  * and only when that ring is all taken (a dense metro on a coast) two rings out. Null-safe for sites without x/y.
  */
 const WATER_OK = new Set(["coast", "bridge", "dam"]);
+// Wonders whose art is about the shore (AU World Heritage motifs): they stand on a coastal hex, never inland.
+export const COASTAL_MOTIFS = new Set(["reef", "bay", "island", "sand_island", "concert_hall"]);
+const isCoastal = (it) => it.kind === "wonder" && COASTAL_MOTIFS.has(it.motif);
+// The water neighbour of `cell` nearest (tx, ty), or -1.
+function waterSide(w, cell, tx, ty) {
+  let best = -1, bestD = Infinity;
+  for (let d = 0; d < 6; d++) {
+    const j = w.grid.neighbour(cell, d);
+    if (j < 0 || !w.water?.[j]) continue;
+    const dd = Math.hypot(w.grid.cx(j) - tx, w.grid.cy(j) - ty);
+    if (dd < bestD) { bestD = dd; best = j; }
+  }
+  return best;
+}
+/**
+ * A coastal wonder: its own hex when that is free coastal land; else the nearest free coastal land hex one ring out
+ * (two for an inland data cell); else (a coastal city fills the shore, e.g. a harbour-side hall) its own hex as an
+ * inset on the hex's water edge (it.inset = true; place() puts it there, small).
+ */
+function chooseCoastal(m, it, blocked) {
+  const { w } = m;
+  const { grid } = w;
+  const tx = Number.isFinite(it.data.x) ? it.data.x : grid.cx(it.cell);
+  const ty = Number.isFinite(it.data.y) ? it.data.y : grid.cy(it.cell);
+  const shore = (c) => c >= 0 && !w.water?.[c] && nearWater(w, c);
+  if (shore(it.cell) && !blocked.has(it.cell)) return it.cell;
+  const rings = [new Set()];
+  for (let d = 0; d < 6; d++) rings[0].add(grid.neighbour(it.cell, d));
+  if (!shore(it.cell)) {
+    rings.push(new Set());
+    for (const c of rings[0]) if (c >= 0) for (let d = 0; d < 6; d++) rings[1].add(grid.neighbour(c, d));
+  }
+  for (const ring of rings) {
+    let best = -1, bestD = Infinity;
+    for (const c of ring) {
+      if (c === it.cell || blocked.has(c) || !shore(c)) continue;
+      const dd = Math.hypot(grid.cx(c) - tx, grid.cy(c) - ty);
+      if (dd < bestD) { bestD = dd; best = c; }
+    }
+    if (best >= 0) return best;
+  }
+  if (shore(it.cell)) it.inset = true;
+  return it.cell;
+}
 function chooseCell(m, it, blocked, load) {
   const { grid } = m.w;
+  it.inset = false;
+  if (isCoastal(it)) return chooseCoastal(m, it, blocked);
   if (!blocked.has(it.cell)) return it.cell;
   const tx = Number.isFinite(it.data.x) ? it.data.x : grid.cx(it.cell);
   const ty = Number.isFinite(it.data.y) ? it.data.y : grid.cy(it.cell);
@@ -231,6 +277,17 @@ function place(m) {
   const taken = new Map(); // drawCell → Set(slot index; -1 = centre)
   for (const it of all) {
     const cell = it.drawCell;
+    if (it.inset) {
+      // On the water edge of its (city-filled) coastal hex, toward the true point, drawn small.
+      const tx = Number.isFinite(it.data.x) ? it.data.x : grid.cx(cell), ty = Number.isFinite(it.data.y) ? it.data.y : grid.cy(cell);
+      const j = waterSide(m.w, cell, tx, ty);
+      const a = j >= 0 ? Math.atan2(grid.cy(j) - grid.cy(cell), grid.cx(j) - grid.cx(cell)) : Math.PI / 2;
+      it.x = grid.cx(cell) + Math.cos(a) * 0.62 * R;
+      it.y = grid.cy(cell) + Math.sin(a) * 0.62 * R;
+      it.k = 0.6;
+      it.slot = -2;
+      continue;
+    }
     // sites sharing a hex are drawn smaller so each keeps its own slot
     const n = load.get(cell);
     const isCity = m.w.cityByCell.has(cell);
@@ -241,7 +298,12 @@ function place(m) {
     let slot = -1;
     if (!centreFree) {
       // lean toward the true point (for a moved site: toward the city it belongs to)
-      const pref = it.nudged ? (Math.atan2(grid.cy(it.cell) - grid.cy(cell), grid.cx(it.cell) - grid.cx(cell)) * 180) / Math.PI : it.pref ?? 90;
+      let pref = it.nudged ? (Math.atan2(grid.cy(it.cell) - grid.cy(cell), grid.cx(it.cell) - grid.cx(cell)) * 180) / Math.PI : it.pref ?? 90;
+      if (isCoastal(it)) {
+        // a coastal wonder leans toward the water
+        const j = waterSide(m.w, cell, Number.isFinite(it.data.x) ? it.data.x : grid.cx(cell), Number.isFinite(it.data.y) ? it.data.y : grid.cy(cell));
+        if (j >= 0) pref = (Math.atan2(grid.cy(j) - grid.cy(cell), grid.cx(j) - grid.cx(cell)) * 180) / Math.PI;
+      }
       let best = -1, bestD = Infinity;
       RING.forEach(([, , deg], k) => {
         if (t.has(k)) return;
