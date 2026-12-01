@@ -405,3 +405,8 @@ body.adv-tip-on #tooltip { display: none !important; }
 .adv-olist li { margin: 2px 0; }
 .adv-olist b { font-weight: 600; color: var(--ink); }
 .adv-cols-chart svg { height: 110px; }
+
+/* Phones: in-panel controls at least 36 px tall (44 px hit areas would overlap their neighbours). */
+@media (max-width: 700px) {
+  .adv-seg button, .adv-mini, .adv-chip, .adv-tsearch input, .adv-select select { min-height: 36px; }
+}
