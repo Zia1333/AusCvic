@@ -139,6 +139,10 @@ export function paintDistrictPlaque(ctx, d, sx, sy, r, label) {
   }
 }
 
+// Room kept around the open city's banner rect (css px): the ribbon above the plate and the yield row's shadow below.
+const BANNER_PAD = { x: 4, top: 8, bottom: 6 };
+const padRect = (r) => (r ? { x: r.x - BANNER_PAD.x, y: r.y - BANNER_PAD.top, w: r.w + 2 * BANNER_PAD.x, h: r.h + BANNER_PAD.top + BANNER_PAD.bottom } : null);
+
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
@@ -229,7 +233,9 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
     if (Rpx < 7) return;
     const onScreen = (sx, sy, pad) => sx > -pad && sy > -pad && sx < cam.w + pad && sy < cam.h + pad;
     ctx.textBaseline = "middle";
-    const banner = cam === app.cam ? focusRect(ctx, cam) : null; // measured for the live view only
+    // measured for the live view only; padded so plaques and pills also keep off the city-type ribbon above the plate
+    // and the yield row under it (BANNER_PAD)
+    const banner = padRect(cam === app.cam ? focusRect(ctx, cam) : null);
     // The faded neighbour plates (live view only): a tile-yield pill never covers another city's banner.
     const neighbours = cam === app.cam ? bannerRects(ctx, cam).filter((r) => r.city !== m.city) : [];
     // Draw `fn` in this pass? Under the banner → the "under" pass; else the "over" pass; "all" draws both.
@@ -262,6 +268,8 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
         }
         // Its label then goes above it when it would run into the banner.
         let lab = label && banner && overlaps(plaqueRect(ctx, d, sx, y, r, true), banner) ? "above" : label;
+        // On phones only the two strongest districts are labelled; the others stay icons.
+        if (lab && cam.w <= 700 && (d.rank ?? 0) >= 2) lab = false;
         // Two labels that would overlap (neighbouring hexes on a phone): the weaker district keeps only its icon.
         if (lab && labelled.some((o) => overlaps(o, plaqueRect(ctx, d, sx, y, r, lab)))) lab = false;
         if (lab) labelled.push(plaqueRect(ctx, d, sx, y, r, lab));
@@ -296,7 +304,7 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
         const W = pillWidth(ctx, t, full), h = full ? 16 : 13;
         const rect = { x: sx - W / 2 - 2, y: sy - h / 2 - 2, w: W + 4, h: h + 4 };
         if (taken.some((o) => overlaps(o, rect)) || plaqueRects.some((o) => overlaps(o, rect))
-          || neighbours.some((o) => overlaps(o, rect))) continue;
+          || neighbours.some((o) => overlaps(o, rect)) || (banner && overlaps(rect, banner))) continue;
         taken.push(rect);
         obstacles.push(rect);
         if (mine(rect)) pill(ctx, sx, sy, t, full);
