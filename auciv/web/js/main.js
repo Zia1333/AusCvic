@@ -21,7 +21,7 @@ import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
 import { setLocale, L, dataAbsent } from "./app/locale.js";
 import { watchCanvas, onCanvasLoss, isLost } from "./render/canvasLoss.js";
-import { fixtureURL } from "./devFixture.js";
+import { fixtureURL, patchFixture } from "./devFixture.js";
 import { setCurrency } from "./format.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
@@ -34,7 +34,7 @@ async function loadJSON(name, optional = false) {
   try {
     const r = await fetch(src || `data/${name}.json`);
     if (!r.ok) throw new Error(`${src ? "fixture " : "data/"}${name}.json: HTTP ${r.status}`);
-    return await r.json();
+    return await patchFixture(name, await r.json());
   } catch (err) {
     if (optional) return null;
     throw err;
@@ -67,7 +67,7 @@ async function main() {
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
     loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
   ]);
-  setLocale(world);
+  setLocale(world, { sources });
   // Money prefix: nation.json `currency` ("AUD" → A$); an AU build without it (M0) is still Australian dollars.
   setCurrency(nation.currency || (L().region === "au" ? "AUD" : "USD"));
   const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
@@ -117,7 +117,7 @@ async function main() {
     requestDraw();
     url.schedule();
   });
-  const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states, cities, hasResources });
+  const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states, cities, hasResources, loaded: (name) => app.data?.[name] });
   const help = initHelp({
     cities: cities.length > 0, lenses: lensFile.lenses.length > 0, resources: hasResources,
     stateNoun: L().stateNoun, statesNoun: L().statesNoun,
@@ -978,9 +978,19 @@ async function main() {
       state.showResources = !state.showResources;
       sync();
       requestDraw();
+      url.schedule();
     };
     sync();
   }
+  // #res=1 / res=0: resources on or off round-trip in shared links (R, the button and app.setShowResources all go
+  // through resBtn). Left out of the hash when the build has no resources; absent = the default (on).
+  url.register("res", {
+    get: () => (hasResources ? (state.showResources ? "1" : "0") : null),
+    set(v) {
+      if (!hasResources || (v !== "1" && v !== "0")) return;
+      if ((v === "1") !== state.showResources) resBtn?.click();
+    },
+  });
   const mmBtn = document.getElementById("btn-minimap");
   if (mmBtn) {
     mmBtn.innerHTML = icon("terrain", "🗺️", { size: 18 });

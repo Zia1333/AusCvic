@@ -26,8 +26,10 @@ export const INDUSTRY = {
   other: { short: "Other services", color: "#4b4b4b" },
   public_admin: { short: "Government", color: "#3a5a4a" },
   government: { short: "Government", color: "#3a5a4a" },
+  // AU (DATA_CONTRACTS.md "AU M3"): ownership of dwellings, an ABS GVA industry with no jobs (gdp_by_industry only).
+  dwellings: { short: "Dwellings", color: "#5e4a3a" },
 };
-export const industryIcon = (k) => `i-${k === "government" ? "public_admin" : k}`;
+export const industryIcon = (k) => (k === "dwellings" ? "l-home" : `i-${k === "government" ? "public_admin" : k}`);
 
 // Land-use groups shown as a hex's "tile yield" (world.json pct keys → group; a key the build lacks, such as AU's
 // absent `pasture`, simply adds nothing). `cover` lists land-cover keys (world.json tables.cover[].key) whose map
@@ -296,6 +298,8 @@ export function rankCount(cities, key) {
 
 /** A resource value with its unit, short ("3.9 GW", "878 jobs"). */
 export function resourceValue(item, type, compact) {
+  // A value the source publishes as text (AU M3 minerals: a Geoscience Australia resource size class) is shown as it is.
+  if (typeof item.value_text === "string" && item.value_text && item.value_text !== "–") return item.value_text;
   const v = item.value;
   if (!Number.isFinite(v)) return "";
   const u = type?.unit || "";
@@ -303,5 +307,7 @@ export function resourceValue(item, type, compact) {
   if (u === "employees") return `${compact(v)} workers`;
   if (/tons/.test(u)) return `${compact(v)} t/yr`;
   if (/km²/.test(u)) return `${compact(v)} km² play`;
-  return `${compact(v)} ${u}`.trim();
+  // Small values in a coarse unit keep a decimal ("2.5 Mt/yr", not "3 Mt/yr").
+  const num = Math.abs(v) < 100 && !Number.isInteger(v) ? String(+v.toFixed(1)) : compact(v);
+  return `${num} ${u}`.trim();
 }
