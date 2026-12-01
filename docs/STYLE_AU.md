@@ -184,7 +184,7 @@ and the real-data ramps in `lenses.json`):
   areas, not people" caveat.
 - **Domain.** A lens domain covers both the area and the population distribution (the union of p2–p98 of hexes and
   p2–p98 of residents) and always contains the national value. At most 10% of residents may sit in the end colours of
-  either side.
+  either side; true zero minima (no built-up land, no activations) are exempt.
 - **Diverging** (change, growth, z-scores): `#2f6aa3 → #9cc0dc → #ece6d4 → #e3a46a → #b2532a`. Blue–orange stays
   separable for protan, deutan and tritan viewers. Never red–green.
 - **Categorical lenses** ("largest religion" and the like) use at most 9 colours, every pair at least ΔE 14 apart
@@ -393,3 +393,4 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
   region wording in tooltips, gallery first, generic government building (M1 AU icon audit).
 - 2026-12-01: §4 lens rules rewritten for M2 (dark-to-light ramps, index direction, population-aware domains,
   categorical limits, map context, units).
+- 2026-12-01: §4 domain rule exempts true zero minima from the 10% end-colour limit (M2 re-review).
