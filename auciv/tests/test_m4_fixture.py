@@ -18,6 +18,7 @@ from pipeline.build import infrastructure, military, trade
 ROOT = Path(__file__).resolve().parents[1]
 FIX = Path(__file__).parent / "fixtures" / "m4_fixture"
 WEB = ROOT / "web" / "data"
+M4_BLOCKS = {"census", "gdp_volume", "disasters"}
 
 
 def load(path):
@@ -35,7 +36,8 @@ class M4FixtureTest(unittest.TestCase):
     def setUpClass(cls):
         cls.world = load(WEB / "world.json")
         cls.ctx = K.check_world(K.Report(quiet=True), cls.world)
-        cls.cities = load(WEB / "cities.json")
+        # M3-shaped city rows: the committed web/data now has the real M4 blocks, the fixture brings its own
+        cls.cities = [{k: v for k, v in c.items() if k not in M4_BLOCKS} for c in load(WEB / "cities.json")]
         cls.infra, cls.trade = load(FIX / "infrastructure.json"), load(FIX / "trade.json")
         cls.mil, cls.src = load(FIX / "military.json"), load(FIX / "sources_m4.json")["sources"]
         # military.json's key list is closed: the checks see the file without its `_fixture` marker
@@ -56,8 +58,7 @@ class M4FixtureTest(unittest.TestCase):
             self.assertTrue(s["name"].startswith("FIXTURE"))
         for p in WEB.glob("*.json"):
             self.assertNotIn('"_fixture"', p.read_text(), f"fixture data leaked into {p}")
-        for name in K.AU_M4_FILES:
-            self.assertFalse((WEB / name).exists(), f"{name} must not be in web/data before the M4 builders")
+            self.assertNotIn("FIXTURE", p.read_text(), f"fixture names leaked into {p}")
 
     def test_coverage(self):
         self.assertGreaterEqual(len(self.infra["ports"]), 3)
@@ -83,6 +84,7 @@ class M4FixtureTest(unittest.TestCase):
         self.assertTrue(any(lvl == "WARN" and "4 bases" in m for lvl, m in r.lines))  # a 4-base file is partial
 
     def test_inactive_without_m4_data(self):
+        # An M3-shaped build (no M4 files, no blocks) gets no M4 lines at all.
         r = K.Report(quiet=True)
         K.check_au_m4(r, {"cities.json": self.cities, "sources.json": load(WEB / "sources.json")}, self.ctx)
         self.assertEqual(r.lines, [])
