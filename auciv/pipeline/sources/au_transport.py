@@ -80,7 +80,9 @@ class BitreAirportTraffic(Source):
         license=BITRE_LICENCE.format(dataset="Airport traffic data"),
         description="Revenue passengers (arriving plus departing, so a domestic trip counts at both ends) and aircraft "
         "movements on scheduled services at each Australian airport, by financial year (years ended June). Avalon is "
-        "not published (commercial in confidence); figures may include estimates.",
+        "not published (commercial in confidence); figures may include estimates. The annual file on data.gov.au "
+        "stops at 2023–24 (BITRE's own newer workbook cannot be read by scripts), so auciv uses 2023–24 for the "
+        "airports and, to match, for the air routes.",
         used_for=["Commerce: airports (passenger movements, international passengers, aircraft movements; the "
                   "100,000-passenger threshold and size classes)"],
     )
@@ -175,7 +177,9 @@ class BitreDomesticCityPairs(Source):
         homepage="https://data.gov.au/data/dataset/domestic-airlines-top-routes-and-totals",
         license=BITRE_LICENCE.format(dataset="Domestic Airlines – Top Routes and Totals"),
         description="Monthly passenger trips (both directions) on BITRE's top domestic city pairs, with the "
-        "great-circle distance. auciv sums a financial year. These are air passengers, not freight.",
+        "great-circle distance. auciv sums a financial year. These are air passengers, not freight. The file runs to "
+        "July 2026, but auciv uses 2023–24 by design, the year of the airport figures (BITRE's annual airport file "
+        "stops there).",
         used_for=["Commerce: major air passenger routes (trade.json)"],
     )
 

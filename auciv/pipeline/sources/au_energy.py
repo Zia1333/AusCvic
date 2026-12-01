@@ -14,6 +14,7 @@ import json
 import zipfile
 
 from ..core.source import Source, SourceInfo
+from ..core.text import day_text
 from ..core.text import month_name
 
 GA_LICENCE = "CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))"
@@ -215,7 +216,8 @@ class WemFacilities(Source):
         if len(fac) < 100:
             raise ValueError(f"only {len(fac)} WEM facilities (expected about 180)")
         print(f"    {len(fac)} facilities (extracted {extracted})")
-        return {"vintage": f"AEMO WEM facilities (extracted {extracted})", "_files": [WEM_FILE],
+        return {"vintage": f"AEMO WEM facilities (extracted {day_text(extracted) if extracted else 'date unknown'})",
+                "_files": [WEM_FILE],
                 "extracted": extracted, "facilities": fac}
 
 
@@ -252,8 +254,9 @@ class LngPlants(Source):
         homepage="https://www.ga.gov.au/digital-publication/aecr2026",
         license="Curated by auciv from public knowledge of the plants' locations; no third-party data is reproduced",
         description="The operating LNG export plants in Australia, a hand-made list: no open national dataset of LNG "
-        "plants with coordinates exists. Positions are hand-placed at each plant's site from the locality and are "
-        "approximate (≈). No capacity is given: none is published under an open licence.",
+        "plants with coordinates exists. A curated list with no file: it lives in the pipeline code "
+        "(pipeline/sources/au_energy.py), so no download is cited. Every position is approximate (≈), hand-placed "
+        "at the plant's site from the locality. No capacity is given: none is published under an open licence.",
         used_for=["Resources: LNG export plants (curated, positions ≈, no capacities)"],
     )
 
@@ -264,4 +267,4 @@ class LngPlants(Source):
         plants = [{**{k: v for k, v in p.items() if k != "wa"}, "mtpa": None, "offshore": bool(p.get("offshore"))}
                   for p in LNG_PLANTS]
         print(f"    {len(plants)} plants (curated)")
-        return {"vintage": "Curated list (Dec 2026)", "_files": [], "plants": plants}
+        return {"vintage": "Curated list, Dec 2026 (no file; positions ≈)", "_files": [], "plants": plants}

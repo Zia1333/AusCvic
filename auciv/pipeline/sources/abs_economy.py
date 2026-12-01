@@ -35,6 +35,12 @@ def chain_volume(series: dict) -> dict[str, float]:
     return {str(d.year): v for d, v in series["values"] if v is not None}
 
 
+def quarter_text(q: str) -> str:
+    """ "2026-Q3" (machine) → "September Quarter 2026" (the ABS's own wording, for vintages)."""
+    y, n = q.split("-Q")
+    return f"{['March', 'June', 'September', 'December'][int(n) - 1]} Quarter {y}"
+
+
 def quarter(d) -> str:
     return f"{d.year}-Q{(d.month - 1) // 3 + 1}"
 
@@ -183,5 +189,5 @@ class AbsDwellingPrices(Source):
             raise ValueError(f"dwelling price series end in different quarters: {sorted(when)}")
         q = quarter(when.pop())
         print(f"    {q}: mean {mean}; capital median houses {median}")
-        return {"vintage": f"Total Value of Dwellings, {q}", "_files": DW_FILES, "period": q, "mean": mean,
+        return {"vintage": f"Total Value of Dwellings, {quarter_text(q)}", "_files": DW_FILES, "period": q, "mean": mean,
                 "median_house": median}

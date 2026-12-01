@@ -58,7 +58,8 @@ def build() -> None:
         "sources": ["bitre_domestic_city_pairs"],
         "rule": f"Domestic city pairs with at least {MIN_TRIPS:,} passenger trips in {fy}, both directions together "
                 "(BITRE publishes its top routes only). Air passengers, not freight: no open origin–destination "
-                "freight data exists for Australia.",
+                f"freight data exists for Australia. {fy} by design, the year of the airport figures: BITRE's "
+                "annual airport file stops there, although its city-pairs file runs to July 2026.",
         "path_note": "Drawn as arcs between the two airports: not flight paths. Passengers, not freight.",
         "unit": "passengers", "units": {"volume": "passenger trips a year, both directions"}, "directed": False,
         "modes": [{"id": "air", "name": "Air passengers"}],
