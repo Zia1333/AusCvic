@@ -44,6 +44,23 @@ def count_activations(text: str, since: str = SINCE) -> tuple[dict[str, int], di
     return {code: len(a) for code, a in sorted(seen.items())}, stats
 
 
+def activations(text: str, since: str = SINCE) -> list[dict]:
+    """Every activation (`agrn`) with an LGA row under the lens rules (LGA rows, a hazard type, start on or after
+    `since`): its start date, first named hazard and the STE codes of its LGAs (the LGA code's first digit).
+    For the AU M4 states.json / nation.json `disasters` blocks."""
+    acts: dict[str, dict] = {}
+    for r in csv.DictReader(io.StringIO(text)):
+        hz = (r.get("hazard_type") or "").strip()
+        day = (r.get("disaster_start_date") or "")[:10]
+        if (r.get("Location_Type") or "").strip() != "LGA" or not hz or day < since:
+            continue
+        a = acts.setdefault(r["agrn"].strip(), {"agrn": r["agrn"].strip(), "start": day,
+                                                "hazard": hz.split(",")[0].strip(), "states": set()})
+        a["start"] = min(a["start"], day)
+        a["states"].add(r["Location_code"].strip()[:1])
+    return [{**a, "states": sorted(a["states"])} for _, a in sorted(acts.items())]
+
+
 class NemaDrfaActivations(Source):
     info = SourceInfo(
         id="nema_drfa_activations",
@@ -56,7 +73,8 @@ class NemaDrfaActivations(Source):
         "disaster funding) with the Local Government Areas it names, from September 2017. auciv counts distinct "
         "activations (AGRN) per LGA for natural hazards. An activation is an administrative decision that unlocks "
         "funding, not a measure of damage, and state practice differs.",
-        used_for=["Lenses: Disasters (DRFA activations since Sept 2017)"],
+        used_for=["Lenses: Disasters (DRFA activations since Sept 2017)",
+                  "Culture: disaster activations by year and hazard, per state and for Australia"],
     )
 
     def _csv_name(self) -> str:
@@ -77,4 +95,5 @@ class NemaDrfaActivations(Source):
         print(f"    {stats['rows']} rows ({stats['sal']} suburb rows, {stats['no_hazard']} non-natural left out); "
               f"{len(counts)} LGAs with activations, {stats['first']} … {stats['last']}")
         return {"vintage": f"DRFA activations {day_text(stats['first'])} to {day_text(stats['last'])}", "_files": [self._csv_name()],
-                "since": SINCE, "first": stats["first"], "last": stats["last"], "lga": counts}
+                "since": SINCE, "first": stats["first"], "last": stats["last"], "lga": counts,
+                "activations": activations(text)}

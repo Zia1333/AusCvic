@@ -394,11 +394,13 @@ class RegionFlagTest(unittest.TestCase):
             self.assertEqual(region_sources(au), [
                 "abs_census_gcp_2021", "abs_census_wpp_2021", "abs_dwelling_prices", "abs_erp_regional",
                 "abs_jobs_in_australia", "abs_labour_force", "abs_lga_2021", "abs_m1_city_set", "abs_place_points",
-                "abs_sa2_2021", "abs_seifa_2021_sa2", "abs_state_accounts", "abs_ste_2021", "dcceew_world_heritage",
-                "dea_land_cover", "etopo_au", "ga_aimr_2025", "ga_battery_storage", "ga_major_power_stations",
-                "ga_operating_mines_2025", "lng_plants", "natural_earth_au", "nema_drfa_activations",
-                "nemweb_registration", "rdh_rent_affordability", "wem_facilities"])
-            for name in ("au_resources", "au_wonders", "au_districts"):
+                "abs_sa2_2021", "abs_sal_points", "abs_seifa_2021_sa2", "abs_state_accounts", "abs_ste_2021",
+                "airport_point_overrides", "bitre_airport_traffic", "bitre_domestic_city_pairs", "bitre_intl_city_pairs",
+                "dcceew_world_heritage", "dea_land_cover", "defence_bases", "etopo_au", "ga_aimr_2025",
+                "ga_battery_storage", "ga_major_aviation_terminals", "ga_major_power_stations",
+                "ga_operating_mines_2025", "kfr_points", "kfr_routes", "lng_plants", "natural_earth_au",
+                "nema_drfa_activations", "nemweb_registration", "rdh_rent_affordability", "wem_facilities"])
+            for name in ("au_resources", "au_wonders", "au_districts", "au_infrastructure", "au_trade", "au_military"):
                 self.assertIn(name, au)
             self.assertIn("au_m1", au)
             self.assertIn("au_lenses", au)
