@@ -169,8 +169,9 @@ function districtCard(d, row, ddata, mil) {
   }
   if (payOf(d) != null) {
     const dd = payDesc(ddata, d, "district"), cd = payDesc(ddata, row, "city");
-    // The city's figure is a comparator only when it is the same measure as the district's.
-    const same = payOf(row) != null && (dd?.text || "") === (cd?.text || "");
+    // The city's figure is a comparator only when the data says it is the same measure (AU: never assumed from one
+    // shared `pay`, since city medians cover all jobs; the city figure stands in the lead with its own text).
+    const same = payOf(row) != null && (!au() || (!!dd?.text && dd.text === cd?.text && !!ddata.pay?.district));
     facts.push(`<div${dd?.text ? ` title="${esc(dd.text)}${dd.estimate ? " (an estimate)" : ""}"` : ""}><span>${payLabel(ddata)}</span><b>${payFig(payOf(d), dd)}</b>${
       same ? `<small>${L().cityNoun} ${payFig(payOf(row), cd)}</small>` : ""}${dd?.text ? `<small class="cv-pay-basis">${esc(dd.text)}</small>` : ""}</div>`);
   }
