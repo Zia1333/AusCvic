@@ -202,7 +202,10 @@ export function citizensHtml(m, data) {
   const fb = row0.nativity?.foreign_born ?? row0.nativity?.shares?.foreign_born;
   const usFb = nat.nativity?.foreign_born ?? nat.nativity?.shares?.foreign_born;
   const chip = (v, us, fmt, lbl, tip) => (v == null ? "" : `<div class="cv-cz-chip" title="${esc(tip)}"><b>${fmt(v)}</b><span>${esc(lbl)}</span>${us != null ? `<small>${tag()} ${fmt(us)}</small>` : ""}</div>`);
-  const top = (row0.specialists || []).find((s) => s.ratio >= (data.rule?.specialist_high ?? 1.5));
+  // AU: working at home on Census day 2021 is a lockdown effect in Sydney and Melbourne (citizens.json rows.commute),
+  // not a trait of the city, so it is never the headline standout; it keeps its ▲ and the caveat in the Commute row.
+  const lockdownArtefact = (sp) => au() && sp.row === "commute" && sp.key === "home";
+  const top = (row0.specialists || []).find((s) => s.ratio >= (data.rule?.specialist_high ?? 1.5) && !lockdownArtefact(s));
   const topRow0 = ROWS.find((r) => r.id === top?.row);
   const topRow = topRow0 && rowDef(topRow0);
   const great = top && topRow ? `<div class="cv-great" style="--fc:${esc(categoryColor(top.row, top.key))}">
