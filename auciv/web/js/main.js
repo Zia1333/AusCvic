@@ -22,6 +22,7 @@ import { initHelp } from "./app/help.js";
 import { setLocale, L, dataAbsent } from "./app/locale.js";
 import { watchCanvas, onCanvasLoss, isLost } from "./render/canvasLoss.js";
 import { fixtureURL } from "./devFixture.js";
+import { setCurrency } from "./format.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
@@ -67,6 +68,8 @@ async function main() {
     loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
   ]);
   setLocale(world);
+  // Money prefix: nation.json `currency` ("AUD" → A$); an AU build without it (M0) is still Australian dollars.
+  setCurrency(nation.currency || (L().region === "au" ? "AUD" : "USD"));
   const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
   const w = prepareWorld(world, cities, { resources });
   // Resources exist only when resources.json maps at least one site (AU has none until M3).

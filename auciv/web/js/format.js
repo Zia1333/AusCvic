@@ -8,13 +8,25 @@ export function compact(n) {
   return String(Math.round(n));
 }
 
-export const money = (n) => (n == null ? "–" : "$" + compact(n));
-export const dollars = (n) => (n == null ? "–" : "$" + Math.round(n).toLocaleString("en-US"));
+// Currency prefix for every money value in the DOM UI: "$" (US data) or "A$" (nation.json currency "AUD"). Set once
+// at load (main.js) from nation.json; the map banners' coin icon stands for the currency and prints no prefix.
+let CUR = "$";
+const PREFIX = { USD: "$", AUD: "A$" };
+export function setCurrency(code) {
+  CUR = PREFIX[String(code || "").toUpperCase()] || "$";
+  return CUR;
+}
+export const currency = () => CUR;
+/** True for a money unit of nation.json yields / report stats ("usd", "aud"). */
+export const isMoneyUnit = (u) => u === "usd" || u === "aud";
+
+export const money = (n) => (n == null ? "–" : CUR + compact(n));
+export const dollars = (n) => (n == null ? "–" : CUR + Math.round(n).toLocaleString("en-US"));
 export const int = (n) => (n == null ? "–" : Math.round(n).toLocaleString("en-US"));
 export const pct = (x, d = 1) => (x == null ? "–" : (x * 100).toFixed(d) + "%");
 
 export function yieldValue(y, v) {
-  return y.unit === "usd" ? money(v) : compact(v);
+  return isMoneyUnit(y.unit) ? money(v) : compact(v);
 }
 
 export function popShort(n) {
