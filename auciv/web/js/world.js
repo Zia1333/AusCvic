@@ -334,7 +334,9 @@ export function applyLens(w, lens, band = null) {
         c = mix(desaturate(c, 0.92), DIM_RGB, 0.66);
         dim[i] = 1;
       }
-      rgb[i] = shade(c, w.shadeK[i] * 0.6);
+      // No data stays a flat #55534d (no relief): shaded on mountains it went near-black and read as the dark end
+      // of a ramp. Real values keep their relief.
+      rgb[i] = tv == null ? c : shade(c, w.shadeK[i] * 0.6);
     }
   }
   w.rgb = rgb;
