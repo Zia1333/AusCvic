@@ -9,7 +9,7 @@
 // U.S. bar for comparison. A row Census left out is said so, never drawn as zeros.
 import { esc, int, pct } from "../../format.js";
 import { compact } from "./fmt.js";
-import { CATEGORY_COLOR, figureCanvas, loadPainter } from "./figures.js";
+import { categoryColor, figureCanvas, loadPainter } from "./figures.js";
 import { L } from "../../app/locale.js";
 
 // Region wording: the comparison tag ("US" / "AU"), the adjective ("the U.S. share" / "the Australian share").
@@ -205,7 +205,7 @@ export function citizensHtml(m, data) {
   const top = (row0.specialists || []).find((s) => s.ratio >= (data.rule?.specialist_high ?? 1.5));
   const topRow0 = ROWS.find((r) => r.id === top?.row);
   const topRow = topRow0 && rowDef(topRow0);
-  const great = top && topRow ? `<div class="cv-great" style="--fc:${esc(CATEGORY_COLOR[top.row]?.[top.key] || "#c9a45c")}">
+  const great = top && topRow ? `<div class="cv-great" style="--fc:${esc(categoryColor(top.row, top.key))}">
       <span class="cv-great-fig" data-great="${esc(top.row)}|${esc(top.key)}" aria-hidden="true"></span>
       <div><small>Standout citizens</small><b>${esc(label[top.row]?.[top.key] || top.key)}</b>
       <span>${pct(top.share, 1)} of ${esc(topRow.noun[1])} here, ${pct(top.national, 1)} nationally: ${top.ratio.toFixed(1)}× the ${adj()} share.</span></div></div>` : "";
@@ -235,12 +235,12 @@ export function citizensHtml(m, data) {
       const sh = row.shares?.[k], us = nat[rd.id]?.shares?.[k];
       const sp = specs.get(`${rd.id}|${k}`);
       const chev = sp ? `<em class="${sp.ratio >= 1 ? "up" : "down"}" title="${sp.ratio.toFixed(1)}× the ${adj()} share">${sp.ratio >= 1 ? "▲" : "▼"}</em>` : "";
-      return `<span class="cv-cz-k${figs[k] ? "" : " zero"}" data-k="${esc(k)}" title="${esc(label[rd.id]?.[k] || k)}: ${sh != null ? pct(sh, 1) : "–"}${us != null ? ` (${tag()} ${pct(us, 1)})` : ""}${figs[k] ? "" : ". Rounds to no figure."}"><i style="background:${esc(CATEGORY_COLOR[rd.id]?.[k] || "#888")}"></i>${esc(short(rd.id, k, label[rd.id]?.[k]))} <small>${sh != null ? pct(sh, 0) : "–"}</small>${chev}</span>`;
+      return `<span class="cv-cz-k${figs[k] ? "" : " zero"}" data-k="${esc(k)}" title="${esc(label[rd.id]?.[k] || k)}: ${sh != null ? pct(sh, 1) : "–"}${us != null ? ` (${tag()} ${pct(us, 1)})` : ""}${figs[k] ? "" : ". Rounds to no figure."}"><i style="background:${esc(categoryColor(rd.id, k))}"></i>${esc(short(rd.id, k, label[rd.id]?.[k]))} <small>${sh != null ? pct(sh, 0) : "–"}</small>${chev}</span>`;
     }).join("");
     // U.S. comparison bar (shares), aligned with the figures' order.
     const usBar = nat[rd.id]?.shares ? `<div class="cv-cz-us" title="${adj()} mix, same order"><span>${tag()}</span><div>${keys.map((k) => {
       const s = nat[rd.id].shares[k] || 0;
-      return s > 0 ? `<i style="flex:${s};background:${esc(CATEGORY_COLOR[rd.id]?.[k] || "#888")}" title="${esc(short(rd.id, k, label[rd.id]?.[k]))}: ${pct(s, 1)} in ${esc(au() ? L().country : "the U.S.")}"></i>` : "";
+      return s > 0 ? `<i style="flex:${s};background:${esc(categoryColor(rd.id, k))}" title="${esc(short(rd.id, k, label[rd.id]?.[k]))}: ${pct(s, 1)} in ${esc(au() ? L().country : "the U.S.")}"></i>` : "";
     }).join("")}</div></div>` : "";
     const cap = `Each figure ≈ ${compact(per)} ${rd.noun[1]} · ${compact(row.total)} in all${rd.n && !row.figures ? " · rounded here" : ""}`;
     const extra = rd.id === "age" && med != null ? ` · median age ${med.toFixed(1)}${usMed != null ? ` (${tag()} ${usMed.toFixed(1)})` : ""}` : "";
