@@ -18,13 +18,14 @@ from ..core import region as regions
 from ..core.geo import AlbersEllipsoid, Shape, ShapeIndex, ring_contains
 from ..core.hexgrid import SQRT3, HexGrid
 from ..core.store import load_interim, save_interim, write_web
+from .au_sa2 import place_sa2, sample_offsets
 
 # Geometry and inputs come from the active map region (pipeline/core/region.py: --region, env AUCIV_REGION, or
 # pyproject [tool.auciv] region).
 REGION = regions.active()
 IS_AU = REGION.key == "au"
 US_REQUIRES = ["census_boundaries", "natural_earth", "etopo", "nlcd"]
-AU_REQUIRES = ["abs_ste_2021", "natural_earth_au", "etopo_au", "dea_land_cover"]
+AU_REQUIRES = ["abs_ste_2021", "natural_earth_au", "etopo_au", "dea_land_cover", "abs_sa2_2021"]
 REQUIRES = AU_REQUIRES if IS_AU else US_REQUIRES
 PRODUCES = ["_world", "world.json"]
 
@@ -435,7 +436,7 @@ def load_inputs() -> dict:
         ste = load_interim("abs_ste_2021")
         ne = load_interim("natural_earth_au")
         return {"states": ste["states"], "counties": [], "ne": ne, "etopo": load_interim("etopo_au"),
-                "dea": load_interim("dea_land_cover")}
+                "dea": load_interim("dea_land_cover"), "sa2": load_interim("abs_sa2_2021")["sa2"]}
     bounds = load_interim("census_boundaries")
     states = [s for s in bounds["states"] if s["fips"] not in CONUS_EXCLUDE]
     states.sort(key=lambda s: s["name"])
@@ -586,10 +587,7 @@ def build() -> None:
     # The centre plus six points 60% of the way to each corner. Each point is lake, a state, foreign
     # land or other water; the majority decides (the centre breaks ties). All seven also give an
     # area-weighted county mix for lenses.
-    offsets = [(0.0, 0.0)] + [
-        (0.6 * HEX_RADIUS_KM * math.cos(math.radians(60 * k - 30)), 0.6 * HEX_RADIUS_KM * math.sin(math.radians(60 * k - 30)))
-        for k in range(6)
-    ]
+    offsets = sample_offsets(HEX_RADIUS_KM)  # shared with build/au_sa2.py (SA2 samples)
     owner = [WATER] * grid.size
     water = [OCEAN] * grid.size
     salt_hits: list[list[bool]] = [[] for _ in range(grid.size)]  # per sample point: inside a salt lake (AU)
@@ -683,6 +681,11 @@ def build() -> None:
             county[i] = smp[0] if smp[0] in pool else Counter(pool).most_common(1)[0][0]
             off_state += not same
         print(f"    {borrowed} hexes borrowed a neighbour's county; {off_state} have no county in their own state")
+    elif IS_AU:  # SA2s (docs/DATA_CONTRACTS.md "AU M2"): county = the SA2 at the cell centre, or -1
+        placed = place_sa2(grid, proj, owner, [s["fips"] for s in states], inp["sa2"], width, height)
+        counties = [{"geoid": s["code"], "name": s["name"]} for s in placed["sa2"]]
+        county, county_samples = placed["county"], placed["samples"]
+        print(f"    {len(counties)} SA2s; excluded (off the map) {', '.join(placed['excluded'])}")
     else:
         print("    no small areas for this region (county = -1 everywhere, counties = [])")
 

@@ -33,7 +33,7 @@ from .core.paths import INTERIM, WEB_DATA
 # Density lens total vs ACS county total. Tight because lenses.py uses the same
 # land-share formula, so this mainly catches dropped or double-counted people.
 CONSERVATION_TOLERANCE = 0.005
-LENS_NULL_WARN = 0.05  # share of US cells with a null lens value
+LENS_NULL_WARN = 0.05  # share of US (or AU land) cells with a null lens value
 CONUS_EXCLUDE = {"02", "15", "60", "66", "69", "72", "78"}  # AK, HI, territories
 
 REQUIRED = ["world.json", "cities.json", "states.json", "nation.json", "lenses.json", "sources.json"]
@@ -785,7 +785,7 @@ def check_au_m2_lenses(r: Report, doc: dict, ctx: dict | None, size: int | None 
                 r.fail(f"{what}: domain {l.get('domain')} != the 2nd–98th percentile rule {want}")
         if land and isinstance(vals, list) and len(vals) == n and lid not in AU_LAND_LENSES:
             nulls = sum(1 for i in land if vals[i] is None)
-            if nulls > 0.01 * len(land):
+            if nulls > LENS_NULL_WARN * len(land):
                 r.warn(f"{what}: {nulls} of {len(land)} AU land cells are null ({nulls / len(land):.1%})")
     res = doc.get("residents")
     if res is None:
@@ -872,7 +872,7 @@ def check_au_m2_counties(r: Report, doc: dict, ctx: dict | None, cities, lenses=
         for c in city_list:
             pops = [by_code[g]["population"] for g in c.get("counties") or [] if g in by_code]
             if c.get("population") and all(is_num(p) for p in pops) and abs(sum(pops) - c["population"]) > 0.001 * c["population"]:
-                r.warn(f"counties.json (AU): {c.get('id')} member population {sum(pops):,} != city {c['population']:,}")
+                r.fail(f"counties.json (AU): {c.get('id')} member population {sum(pops):,} != city {c['population']:,}")
         res = (lenses or {}).get("residents") if isinstance(lenses, dict) else None
         total = sum(x["population"] or 0 for x in recs)
         if isinstance(res, dict) and isinstance(res.get("values"), list) and total:
@@ -1231,8 +1231,22 @@ def quality_au_world(r: Report, ctx: dict, w: dict) -> None:
     per_state = Counter(o for o in owner if o >= 0)
     empty = [ctx["states"][s].get("abbr") for s in range(n_states) if not per_state[s]]
     (r.fail if empty else r.ok)(f"AU states with hexes: {n_states - len(empty)} of {n_states}" + (f" (none: {empty})" if empty else ""))
-    if any(c != -1 for c in w.get("county") or []) or w.get("counties"):
-        r.fail("world.json: AU county must be -1 everywhere and counties [] until M2")
+    counties = w.get("counties") or []
+    county = w.get("county") or []
+    if not counties:
+        if any(c != -1 for c in county):
+            r.fail("world.json: AU county must be -1 everywhere while counties is [] (before M2)")
+    else:  # AU M2: SA2s in ascending code order; county = the SA2 at a land cell's centre, -1 elsewhere
+        codes = [c.get("geoid") for c in counties if isinstance(c, dict)]
+        if codes != sorted(codes) or any(not (isinstance(g, str) and AU_SA2.match(g)) or AU_PSEUDO_SA2.match(g)
+                                         for g in codes):
+            r.fail("world.json: AU counties must be mapped 9-digit SA2 codes in ascending order")
+        off = sum(1 for i, c in enumerate(county) if c >= 0 and owner[i] < 0)
+        if off:
+            r.fail(f"world.json: {off} non-land cells have an SA2 (county must be -1 there)")
+        land = sum(1 for o in owner if o >= 0)
+        r.ok(f"world.json: {len(codes)} SA2s; {sum(1 for c in county if c >= 0)} of {land} land cells have one "
+             "at the centre")
     home = [i for i, o in enumerate(owner) if o >= 0]
     cover = w.get("cover") or []
     if len(cover) == ctx["n"] and home:
