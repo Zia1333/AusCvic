@@ -6,7 +6,8 @@
 // (roads, rail, ports, airports, forts, ranges, wonders, trade) on the landscape, every site glyph, citizen figures,
 // every icon, banners.
 // Everything here is synthetic except the banners, which use real cities from data/cities.json.
-import { prepareWorld, applyLens, terrainColors } from "../js/world.js";
+import { prepareWorld, applyLens, terrainColors, lensColorFn } from "../js/world.js";
+import { css } from "../js/color.js";
 import { resolveTables, COVER, COVER_AU, REGION } from "../js/terrain.js";
 import { STATE_PALETTE } from "../js/color.js";
 import { drawStatic, resetRenderCaches } from "../js/render/map.js";
@@ -814,6 +815,77 @@ function renderIcons() {
   }
 }
 
+// --- 5b. AU lenses ---------------------------------------------------------------------------------------------------
+
+// The AU lens set (DATA_CONTRACTS "AU M2", plus `rent`, which replaces `home`) and the icon each one uses.
+const AU_LENS_ICONS = [
+  ["density", "l-people", "Population"], ["age", "l-age", "Median age"], ["foreign_born", "l-foreign-born", "Born overseas"],
+  ["veterans", "l-veterans", "Veterans"], ["income", "l-income", "Income"], ["rent", "l-rent", "Rent"],
+  ["irsd", "l-irsd", "SEIFA disadvantage"], ["bachelors", "l-degrees", "Degrees"], ["commute", "l-transit", "Public transport"],
+  ["homeownership", "l-homeownership", "Homeowners"], ["health", "l-health", "Long-term conditions"], ["faith", "l-faith", "Religion"],
+  ["faith_tradition", "l-faith-tradition", "Largest religion"], ["disasters", "l-disasters", "Disasters"],
+  ["forest", "l-forest", "Forest"], ["farmland", "l-farmland", "Cropland"], ["developed", "l-developed", "Built-up"],
+];
+
+async function renderLensesAU() {
+  const sec = section("lenses-au", "Lenses AU",
+    "The AU lens set with its icons, then each lens of <code>lenses.json</code> coloured by the map's own " +
+    "<code>world.js lensColorFn()</code> (what <code>applyLens</code> paints on the hexes, before relief shading): " +
+    "below the domain, 9 steps across it, above it, and null (no data). Category lenses show one block per category. " +
+    "(Dev: open with <code>?fixture=m2</code>, served from auciv/, for the FAKE M2 fixture.)");
+  const cellW = 250, cellH = 44, perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / cellW));
+  makeCanvas(tierBlock(sec, "AU lens icons", " lens id → icon"), cellW * perRow + 10, Math.ceil(AU_LENS_ICONS.length / perRow) * cellH + 8, (ctx) => {
+    AU_LENS_ICONS.forEach(([id, icon, name], k) => {
+      const x = (k % perRow) * cellW + 8, y = Math.floor(k / perRow) * cellH + 4;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      drawIcon(ctx, icon, x + 10, y + 18, 20);
+      drawIcon(ctx, icon, x + 40, y + 18, 32);
+      text(ctx, name, x + 62, y + 12, { align: "left", color: inkColor() });
+      text(ctx, `${id} · ${icon}`, x + 62, y + 27, { align: "left", color: dimColor(), font: "10px ui-monospace, Menlo, monospace" });
+    });
+  });
+
+  let file = null;
+  try {
+    const r = await fetch(fixtureURL("lenses") || "../data/lenses.json");
+    if (r.ok) file = await r.json();
+  } catch { /* no lenses file: icons only */ }
+  const lenses = Array.isArray(file?.lenses) ? file.lenses : [];
+  if (!lenses.length) {
+    sec.insertAdjacentHTML("beforeend", "<p>data/lenses.json has no lenses yet, so no lens strips.</p>");
+    return;
+  }
+  const SW = 30, rowH = 50, W = 200 + 13 * (SW + 2) + 20;
+  makeCanvas(tierBlock(sec, "Lens colours", file._fixture ? " FIXTURE (fake values)" : ""), W, lenses.length * rowH + 10, (ctx) => {
+    lenses.forEach((lens, k) => {
+      const y = k * rowH + 6;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      drawIcon(ctx, lens.icon || "", 14, y + 16, 22);
+      text(ctx, lens.name, 30, y + 10, { align: "left", color: inkColor() });
+      text(ctx, `${lens.id} · ${lens.format} · ${lens.scale}`, 30, y + 26, { align: "left", color: dimColor(), font: "10px ui-monospace, Menlo, monospace" });
+      const color = lensColorFn(lens);
+      const [d0, d1] = lens.domain;
+      let samples;
+      if (lens.format === "category") {
+        samples = (lens.categories || []).map((c, i) => [i, c.name]);
+      } else {
+        const at = (t) => (lens.scale === "log" ? Math.exp(Math.log(d0) + t * (Math.log(d1) - Math.log(d0))) : d0 + t * (d1 - d0));
+        samples = [[lens.scale === "log" ? 0 : at(-0.3), "below"]];
+        for (let i = 0; i <= 8; i++) samples.push([at(i / 8), i === 0 ? "d0" : i === 8 ? "d1" : ""]);
+        samples.push([at(1.3), "above"]);
+      }
+      samples.push([null, "null"]);
+      samples.forEach(([v, label], j) => {
+        const x = 200 + j * (SW + 2);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.fillStyle = css(color(v).c);
+        ctx.fillRect(x, y + 2, SW, 22);
+        if (label) text(ctx, label.length > 6 ? label.slice(0, 5) + "…" : label, x + SW / 2, y + 34, { color: dimColor(), font: "9px -apple-system, system-ui, sans-serif" });
+      });
+    });
+  });
+}
+
 // --- 6. banners ----------------------------------------------------------------------------------------------------
 
 const SHRINK_SPECIMEN = -0.021; // gallery-only growth value for the "shrinking" banner (never written to data/)
@@ -1222,7 +1294,7 @@ async function renderAll() {
   main.innerHTML = '<p class="muted" id="status">Rendering…</p>';
   startObservers();
   const t0 = performance.now();
-  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderBanners];
+  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderLensesAU, renderBanners];
   for (const step of steps) {
     try {
       await step();
