@@ -14,7 +14,8 @@
   category; `disasters` kept: `nema_drfa_activations`, distinct `agrn` per LGA since **2017-09-08** (LGA rows with a
   hazard type), unit "DRFA activations since Sept 2017", `national` null; SA2 point = ABS `SA2_PT`; G02 medians of 0
   → null; unscored SEIFA SA2s null; check adds finite domains, published national values, `deciles` shape. Fixture
-  regenerated (`irsd` source id, `deciles`, counties `irsd`/`irsd_decile`).
+  regenerated (`irsd` source id, `deciles`, counties `irsd`/`irsd_decile`). `commute` icon **`l-transit`**; ramps
+  run low value → high value (`irsd`: more disadvantaged at `ramp[0]`).
 
 * 2026-12-01 **AU M2 contract** (lenses, small areas, tooltips, Almanac), see "AU M2" under "Australian region (AU)".
   lenses.json: AU lens set of 15 (+ `home`, `disasters` if their sources are vetted) with fixed ids, groups,
@@ -674,8 +675,9 @@ The AU lens set (ids are a contract with the front end, which may link to them; 
 | `developed` | land | Built-up | pct · linear | share of land | neutral | dea_land_cover | `pct.developed` ÷ 100 | |
 
 Not in AU (absent): `home` (→ `rent`; no free SA2 home value), `poverty` (→ `irsd`), `broadband` (no Census question
-since 2016), `uninsured` (universal Medicare), `amenities` (→ `health`). New icons `l-rent` (🏘️), `l-irsd` (⚖️) and
-`l-health` (🩺); the rest reuse the US icons.
+since 2016), `uninsured` (universal Medicare), `amenities` (→ `health`). New icons `l-rent` (🏘️), `l-irsd` (⚖️),
+`l-health` (🩺) and `l-transit` (🚆, the `commute` lens); the rest reuse the US icons. Ramps run from the
+**lowest value at `ramp[0]`** to the highest at the end; for `irsd` that is low score (more disadvantaged) first.
 
 **`health` method (direct age standardisation).** Census 2021 G20 "count of selected long-term health conditions by
 age": for each SA2 and each of the nine age bands `a` (0–14, 15–24, 25–34, 35–44, 45–54, 55–64, 65–74, 75–84, 85+),
