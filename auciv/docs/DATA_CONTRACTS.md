@@ -323,7 +323,7 @@ Amenities (not a yield) stay `unemployment` and `rent_burden` as below.
 
 * `rent_burden` = renting households paying **more than 30%** of household income on rent ÷ all renting households
   (Census 2021 RAID, `rdh_rent_affordability`; cities: SA2 counts summed over `counties`; states and nation: the
-  published STATE / AUS rows). The UI and Almanac say "more than 30% of income" (the US measure is "30% or more").
+  published STATE / AUS rows). The UI and Almanac say "more than 30% of income".
   It is a share of renting households, not rent ÷ income.
 * `home_value` (AUD) and `home_value_basis` **(new)**:
   * capitals (`kind` "gccsa"): ABS Total Value of Dwellings table 2, **median price of established house transfers**
