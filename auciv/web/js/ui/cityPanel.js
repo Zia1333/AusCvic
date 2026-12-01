@@ -2,7 +2,7 @@ import { css } from "../color.js";
 import { esc } from "../format.js";
 import { isCapital } from "../world.js";
 import { yieldGrid, amenities, industries, gdpRow, popLine, growthSpan, showPanel, hidePanel } from "./infoPanel.js";
-import { L } from "../app/locale.js";
+import { L, cityOfficial } from "../app/locale.js";
 import { hasEstimates } from "../app/estimates.js";
 
 /**
@@ -39,7 +39,7 @@ export function openCityPanel(city, ctx) {
     kindLabel: au ? L().cityKind(city) : undefined,
     title: city.name,
     titleHtml: `${isCapital(city) ? `<span class="cap" title="National capital">★</span> ` : ""}${esc(city.name)}`,
-    sub: `${esc(city.full || "")}${states ? `<div class="chips">${states}</div>` : ""}`,
+    sub: `<span title="${esc(city.full || "")}">${esc(cityOfficial(city))}</span>${states ? `<div class="chips">${states}</div>` : ""}`,
     headExtra: popLine(city, growth),
     sections: [
       { title: "Yields", html: `<div class="yield-grid">${yieldGrid(nation, city.yields, null, 0, city)}</div>` },

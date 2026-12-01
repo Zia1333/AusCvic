@@ -143,3 +143,13 @@ export function monthLabel(period) {
 /** A Labour Force rate's label from `unemployment_latest`: "Oct 2026 (trend)". */
 export const labourForceLabel = (ul) =>
   `${monthLabel(ul?.period) || "latest"}${ul?.basis ? ` (${String(ul.basis).toLowerCase()})` : ""}`;
+
+/** A city's official name for a header under its kind: AU "Greater Sydney · GCCSA" (the ABS name without the
+ * "(Greater Capital City Statistical Area)" suffix the kind heading already says); US: cities.json `full`. */
+export function cityOfficial(c) {
+  const full = String(c?.full || "");
+  if (current.region !== REGION.AU) return full;
+  const base = full.replace(/\s*\((Greater Capital City Statistical Area|Significant Urban Area)\)\s*$/i, "").trim();
+  const tag = c?.kind === "gccsa" ? "GCCSA" : c?.kind === "sua" ? "SUA" : "";
+  return base ? `${base}${tag ? ` · ${tag}` : ""}` : full;
+}

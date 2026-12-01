@@ -11,7 +11,7 @@ import { sparkline, meter, bar } from "./charts.js";
 import { popSeries, rankCount, resourceValue, LAND } from "./model.js";
 import { citizensHtml, mountCitizens } from "./citizens.js";
 import { badgeHtml, cityDistricts, districtsHtml } from "./districts.js";
-import { L, gdpYearLabel } from "../../app/locale.js";
+import { L, gdpYearLabel, cityOfficial } from "../../app/locale.js";
 import { approx, hasEstimates } from "../../app/estimates.js";
 
 const TABS = [
@@ -82,7 +82,7 @@ function header(m) {
       <div class="cv-crest" aria-hidden="true"><span>${esc(popShort(c.population))}</span></div>
       <div class="cv-tt">
         <h2 class="cv-name" tabindex="-1">${isCapital(c) ? `<span class="cv-cap" title="National capital">★</span> ` : ""}${esc(c.name)}</h2>
-        <div class="cv-full">${esc(c.full || "")}</div>
+        <div class="cv-full" title="${esc(c.full || "")}">${esc(cityOfficial(c))}</div>
         <div class="cv-typeslot" data-ctype></div>
         ${chips ? `<div class="chips">${chips}</div>` : ""}
       </div>
