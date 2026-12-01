@@ -4,7 +4,7 @@
  "vintage": "Census 2021",
  "year": 2021,
  "sources": [
-  "abs_census_2021"
+  "abs_census_gcp_2021"
  ],
  "figures": {
   "workforce": 20,
@@ -14,7 +14,7 @@
  "rows": {
   "workforce": "Employed persons 15+ by occupation (ANZSCO 2013 major group)",
   "age": "Usual residents by age",
-  "commute": "Employed persons by method of travel to work on Census day, 10 August 2021 (excludes did not go to work). Greater Sydney, Greater Melbourne and the ACT were in COVID-19 lockdown that day, so working at home is far above normal there.",
+  "commute": "Employed persons by method of travel to work on Census day, 10 August 2021 (excludes did not go to work). Greater Sydney and Greater Melbourne were in COVID-19 lockdown that day, so working at home is far above normal there.",
   "education": "Persons 25+ by highest non-school qualification",
   "nativity": "Usual residents by country of birth"
  },

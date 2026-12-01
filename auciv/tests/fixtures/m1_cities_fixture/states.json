@@ -37,11 +37,18 @@
   },
   "median_income": 93600,
   "median_rent": 1820,
-  "home_value": null,
+  "median_mortgage": 1980,
+  "home_value": 810000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.05,
-  "rent_burden": 0.2333,
+  "rent_burden": 0.367,
   "gdp": 807500000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -50,11 +57,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 247503000000,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.04,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -118,11 +128,18 @@
   },
   "median_income": 91000,
   "median_rent": 1603,
-  "home_value": null,
+  "median_mortgage": 1780,
+  "home_value": 790000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.05,
-  "rent_burden": 0.2114,
+  "rent_burden": 0.356,
   "gdp": 595000000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -131,11 +148,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 90291000000,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.04,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -199,11 +219,18 @@
   },
   "median_income": 88400,
   "median_rent": 1733,
-  "home_value": null,
+  "median_mortgage": 1900,
+  "home_value": 760000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.055,
-  "rent_burden": 0.2353,
+  "rent_burden": 0.368,
   "gdp": 476000000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -212,11 +239,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 401386000000,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.045,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -280,11 +310,18 @@
   },
   "median_income": 78000,
   "median_rent": 1387,
-  "home_value": null,
+  "median_mortgage": 1580,
+  "home_value": 680000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.055,
-  "rent_burden": 0.2133,
+  "rent_burden": 0.357,
   "gdp": 148200000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -293,11 +330,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 148200000000,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.045,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -361,11 +401,18 @@
   },
   "median_income": 93600,
   "median_rent": 1560,
-  "home_value": null,
+  "median_mortgage": 1740,
+  "home_value": 810000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.05,
-  "rent_burden": 0.2,
+  "rent_burden": 0.35,
   "gdp": 420000000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -374,11 +421,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 420000000000,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.04,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -442,11 +492,18 @@
   },
   "median_income": 70200,
   "median_rent": 1300,
-  "home_value": null,
+  "median_mortgage": 1500,
+  "home_value": 610000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.06,
-  "rent_burden": 0.2222,
+  "rent_burden": 0.361,
   "gdp": 40600000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -455,11 +512,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 40600000000,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.05,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -523,11 +583,18 @@
   },
   "median_income": 109200,
   "median_rent": 1733,
-  "home_value": null,
+  "median_mortgage": 1900,
+  "home_value": 940000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.045,
-  "rent_burden": 0.1905,
+  "rent_burden": 0.345,
   "gdp": 31875000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -536,11 +603,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 31875000000,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.035,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -604,11 +674,18 @@
   },
   "median_income": 124800,
   "median_rent": 2080,
-  "home_value": null,
+  "median_mortgage": 2220,
+  "home_value": 1080000,
+  "home_value_basis": {
+   "stat": "mean",
+   "what": "residential dwellings",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.035,
-  "rent_burden": 0.2,
+  "rent_burden": 0.35,
   "gdp": 55200000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -617,11 +694,14 @@
    2021,
    2025
   ],
-  "estimates": [],
+  "gdp_outside_cities": 0,
+  "estimates": [
+   "gdp_outside_cities"
+  ],
   "unemployment_latest": {
    "rate": 0.025,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "trend",
    "source": "abs_labour_force"
   },
   "label": {

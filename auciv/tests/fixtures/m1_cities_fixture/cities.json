@@ -46,11 +46,18 @@
   },
   "median_income": 104000,
   "median_rent": 1950,
-  "home_value": null,
+  "median_mortgage": 2100,
+  "home_value": 1200000,
+  "home_value_basis": {
+   "stat": "median",
+   "what": "established house transfers",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.05,
-  "rent_burden": 0.225,
+  "rent_burden": 0.362,
   "gdp": 548625000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -59,9 +66,13 @@
    2021,
    2025
   ],
+  "gdp_by_state": {
+   "NSW": 548625000000
+  },
   "estimates": [
    "gdp",
-   "yields.gold"
+   "yields.gold",
+   "gdp_by_state"
   ],
   "counties": [
    "102011028",
@@ -153,11 +164,18 @@
   },
   "median_income": 98800,
   "median_rent": 1733,
-  "home_value": null,
+  "median_mortgage": 1900,
+  "home_value": 1140000,
+  "home_value_basis": {
+   "stat": "median",
+   "what": "established house transfers",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.052,
-  "rent_burden": 0.2105,
+  "rent_burden": 0.355,
   "gdp": 477488000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -166,9 +184,13 @@
    2021,
    2025
   ],
+  "gdp_by_state": {
+   "VIC": 477488000000
+  },
   "estimates": [
    "gdp",
-   "yields.gold"
+   "yields.gold",
+   "gdp_by_state"
   ],
   "counties": [
    "206011106",
@@ -198,7 +220,7 @@
   "ranks": {
    "population": 2,
    "gdp": 2,
-   "gdp_per_capita": 4,
+   "gdp_per_capita": 5,
    "growth": 3,
    "food": 2,
    "production": 2,
@@ -235,7 +257,7 @@
   "yields": {
    "food": 1530,
    "production": 58670,
-   "gold": 67830000000,
+   "gold": 69028000000,
    "science": 30620,
    "culture": 7350
   },
@@ -262,11 +284,13 @@
   },
   "median_income": 88400,
   "median_rent": 2167,
+  "median_mortgage": 2300,
   "home_value": null,
+  "home_value_basis": null,
   "unemployment": 0.055,
-  "rent_burden": 0.2941,
-  "gdp": 67830000000,
-  "gdp_year": 2025,
+  "rent_burden": 0.397,
+  "gdp": 69028000000,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -275,9 +299,14 @@
    2021,
    2025
   ],
+  "gdp_by_state": {
+   "QLD": 57656000000,
+   "NSW": 11372000000
+  },
   "estimates": [
    "gdp",
-   "yields.gold"
+   "yields.gold",
+   "gdp_by_state"
   ],
   "counties": [
    "112031250",
@@ -302,7 +331,7 @@
   "ranks": {
    "population": 3,
    "gdp": 3,
-   "gdp_per_capita": 5,
+   "gdp_per_capita": 3,
    "growth": 2,
    "food": 3,
    "production": 3,
@@ -365,11 +394,18 @@
   },
   "median_income": 124800,
   "median_rent": 2080,
-  "home_value": null,
+  "median_mortgage": 2220,
+  "home_value": 1440000,
+  "home_value_basis": {
+   "stat": "median",
+   "what": "established house transfers",
+   "period": "2026-Q3",
+   "source": "abs_dwelling_prices"
+  },
   "unemployment": 0.035,
-  "rent_burden": 0.2,
+  "rent_burden": 0.35,
   "gdp": 55200000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -378,6 +414,9 @@
    2021,
    2025
   ],
+  "gdp_by_state": {
+   "ACT": 55200000000
+  },
   "estimates": [],
   "counties": [
    "801011001",
@@ -466,11 +505,13 @@
   },
   "median_income": 83200,
   "median_rent": 1517,
+  "median_mortgage": 1700,
   "home_value": null,
+  "home_value_basis": null,
   "unemployment": 0.055,
-  "rent_burden": 0.2188,
+  "rent_burden": 0.359,
   "gdp": 27221000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -479,9 +520,13 @@
    2021,
    2025
   ],
+  "gdp_by_state": {
+   "VIC": 27221000000
+  },
   "estimates": [
    "gdp",
-   "yields.gold"
+   "yields.gold",
+   "gdp_by_state"
   ],
   "counties": [
    "203021037",
@@ -569,11 +614,13 @@
   },
   "median_income": 85800,
   "median_rent": 1517,
+  "median_mortgage": 1700,
   "home_value": null,
+  "home_value_basis": null,
   "unemployment": 0.065,
-  "rent_burden": 0.2121,
+  "rent_burden": 0.356,
   "gdp": 16958000000,
-  "gdp_year": 2025,
+  "gdp_year": 2026,
   "gdp_by_industry": null,
   "gdp_undisclosed": null,
   "gdp_estimated": null,
@@ -582,9 +629,13 @@
    2021,
    2025
   ],
+  "gdp_by_state": {
+   "QLD": 16958000000
+  },
   "estimates": [
    "gdp",
-   "yields.gold"
+   "yields.gold",
+   "gdp_by_state"
   ],
   "counties": [
    "318021467",
@@ -609,7 +660,7 @@
   "ranks": {
    "population": 6,
    "gdp": 6,
-   "gdp_per_capita": 3,
+   "gdp_per_capita": 4,
    "growth": 5,
    "food": 5,
    "production": 6,

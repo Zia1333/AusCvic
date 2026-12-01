@@ -35,7 +35,8 @@ FIGURES = {"workforce": 20, "age": 10, "commute": 10}
 GCCSA = re.compile(r"^[1-8][A-Z]{4}$")
 SUA = re.compile(r"^\d{4}$")
 SA2 = re.compile(r"^\d{9}$")
-ESTIMATE_PATHS = {"gdp"} | {f"yields.{k}" for k in K.YIELD_KEYS}
+ESTIMATE_PATHS = {"gdp", "gdp_by_state", "gdp_outside_cities"} | {f"yields.{k}" for k in K.YIELD_KEYS}
+BASIS = {"median": "established house transfers", "mean": "residential dwellings"}
 
 
 def load(name):
@@ -92,7 +93,15 @@ class M1FixtureTest(unittest.TestCase):
                 for y, inds in YIELD_INDUSTRIES.items():
                     self.assertEqual(o["yields"][y], sum(o["jobs"][k] for k in inds))
                 self.assertEqual(o["yields"]["gold"], o["gdp"])
-                self.assertIsNone(o["home_value"])
+                self.assertTrue(K.is_int(o["median_mortgage"]))
+                self.assertTrue(0 <= o["rent_burden"] <= 1)
+                b = o["home_value_basis"]
+                if o["home_value"] is None:
+                    self.assertIsNone(b)
+                else:
+                    self.assertEqual(set(b), {"stat", "what", "period", "source"})
+                    self.assertEqual(BASIS[b["stat"]], b["what"])
+                    self.assertTrue(re.match(r"^\d{4}-Q[1-4]$", b["period"]))
                 self.assertTrue(K.is_int(o["census_population"]) and o["census_population"] > 0)
                 self.assertTrue(set(o["estimates"]) <= ESTIMATE_PATHS)
                 self.assertIsNone(o["gdp_by_industry"])
@@ -124,7 +133,13 @@ class M1FixtureTest(unittest.TestCase):
                 self.assertEqual(c["population"], c["pop_series"][year])
                 self.assertAlmostEqual(c["growth"], c["population"] / c["pop_series"]["2021"] - 1, places=4)
                 whole_state = c["id"] == "8ACTE"
-                self.assertEqual(c["estimates"], [] if whole_state else ["gdp", "yields.gold"])
+                self.assertEqual(c["estimates"], [] if whole_state else ["gdp", "yields.gold", "gdp_by_state"])
+                self.assertEqual(set(c["gdp_by_state"]), set(c["states"]))
+                self.assertEqual(sum(c["gdp_by_state"].values()), c["gdp"])
+                if c["kind"] == "sua":
+                    self.assertIsNone(c["home_value"])
+                else:
+                    self.assertEqual(c["home_value_basis"]["stat"], "median")
                 self.assertTrue(c["name"] and c["full"])
                 for s in c["counties"]:  # SA2 codes start with the STE code of one of the city's states
                     self.assertIn(self.world["states"][int(s[0]) - 1]["abbr"], c["states"])
@@ -149,11 +164,17 @@ class M1FixtureTest(unittest.TestCase):
         self.assertEqual([s["fips"] for s in st], [s["fips"] for s in ws])
         self.no_fail(K.check_states, st, self.ctx, K.YIELD_KEYS)
         for s in st:
-            self.assertEqual(s["estimates"], [])
-            u = s.get("unemployment_latest")
-            if u is not None:
-                self.assertEqual(set(u), {"rate", "period", "basis", "source"})
-                self.assertTrue(0 <= u["rate"] <= 1 and re.match(r"^\d{4}-\d{2}$", u["period"]))
+            self.assertEqual(s["estimates"], ["gdp_outside_cities"])
+            self.assertEqual(s["home_value_basis"]["stat"], "mean")
+            u = s["unemployment_latest"]
+            self.assertEqual(set(u), {"rate", "period", "basis", "source"})
+            self.assertEqual(u["basis"], "trend")
+            self.assertTrue(0 <= u["rate"] <= 1 and re.match(r"^\d{4}-\d{2}$", u["period"]))
+            # GSP reconciliation: cities' state parts + the remainder = GSP
+            parts = sum(c["gdp_by_state"].get(s["abbr"], 0) for c in self.cities)
+            self.assertGreaterEqual(s["gdp_outside_cities"], 0)
+            self.assertEqual(parts + s["gdp_outside_cities"], s["gdp"])
+        self.assertEqual(self.nation["nation"]["unemployment_latest"]["basis"], "seasonally adjusted")
         self.assertGreaterEqual(self.nation["nation"]["population"], sum(s["population"] for s in st))
 
     def test_citizens(self):

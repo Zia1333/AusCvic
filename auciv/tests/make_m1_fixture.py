@@ -29,7 +29,7 @@ from pipeline.core.hexgrid import HexGrid  # noqa: E402
 OUT = Path(__file__).parent / "fixtures" / "m1_cities_fixture"
 WEB = ROOT / "web" / "data"
 FIXTURE = "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data."
-YEAR, CENSUS_YEAR, GDP_YEAR = 2025, 2021, 2025
+YEAR, CENSUS_YEAR, GDP_YEAR = 2025, 2021, 2026
 SERIES = list(range(CENSUS_YEAR, YEAR + 1))
 
 # ANZSIC 2006 divisions (contract key → ABS division name) and a made-up national share of workers.
@@ -133,7 +133,7 @@ ROWS = {
     "workforce": "Employed persons 15+ by occupation (ANZSCO 2013 major group)",
     "age": "Usual residents by age",
     "commute": "Employed persons by method of travel to work on Census day, 10 August 2021 (excludes did not go to "
-               "work). Greater Sydney, Greater Melbourne and the ACT were in COVID-19 lockdown that day, so working at "
+               "work). Greater Sydney and Greater Melbourne were in COVID-19 lockdown that day, so working at "
                "home is far above normal there.",
     "education": "Persons 25+ by highest non-school qualification",
     "nativity": "Usual residents by country of birth",
@@ -173,15 +173,21 @@ def series(p21: int, p25: int) -> dict[str, int]:
     return {str(y): int(round(p21 + (p25 - p21) * i / n, -2)) if i < n else p25 for i, y in enumerate(SERIES)}
 
 
-def econ(p21, p25, weekly_income, weekly_rent, unemp, tilt, gdp) -> dict:
+def basis(stat: str) -> dict:
+    return {"stat": stat, "what": "established house transfers" if stat == "median" else "residential dwellings",
+            "period": "2026-Q3", "source": "abs_dwelling_prices"}
+
+
+def econ(p21, p25, weekly_income, weekly_rent, unemp, tilt, gdp, home=None, home_stat=None) -> dict:
     census_pop = int(round(p21 * 0.97, -3))
     employed = int(round(census_pop * 0.48, -3))
     jobs = jobs_for(employed, tilt)
     income, rent = weekly_income * 52, round(weekly_rent * 52 / 12)
     return {
         "population": p25, "census_population": census_pop, "employed": employed, "yields": yields_for(jobs, gdp),
-        "jobs": jobs, "median_income": income, "median_rent": rent, "home_value": None, "unemployment": unemp,
-        "rent_burden": round(weekly_rent / weekly_income, 4), "gdp": gdp, "gdp_year": GDP_YEAR,
+        "jobs": jobs, "median_income": income, "median_rent": rent, "median_mortgage": weekly_rent * 4 + 300,
+        "home_value": home, "home_value_basis": basis(home_stat) if home else None, "unemployment": unemp,
+        "rent_burden": round(0.25 + weekly_rent / weekly_income / 2, 3), "gdp": gdp, "gdp_year": GDP_YEAR,
         "gdp_by_industry": None, "gdp_undisclosed": None, "gdp_estimated": None,
         "growth": round(p25 / p21 - 1, 4), "growth_years": [CENSUS_YEAR, YEAR],
     }
@@ -236,9 +242,10 @@ def main() -> None:
         m0 = m0_states[st["abbr"]]
         gdp = int(round(p25 * gsp_pc, -6))
         row = {"_fixture": FIXTURE, "fips": st["fips"], "abbr": st["abbr"], "name": st["name"],
-               **econ(p21, p25, inc, rent, unemp, tilt, gdp), "estimates": [],
+               **econ(p21, p25, inc, rent, unemp, tilt, gdp, round(inc * 450, -4), "mean"),
+               "gdp_outside_cities": None, "estimates": ["gdp_outside_cities"],
                "unemployment_latest": {"rate": round(unemp - 0.01, 3), "period": "2026-10",
-                                       "basis": "seasonally adjusted", "source": "abs_labour_force"},
+                                       "basis": "trend", "source": "abs_labour_force"},
                "label": m0["label"], "land": m0["land"], "energy": None}
         states.append(row)
     state_ranks(states)
@@ -247,10 +254,11 @@ def main() -> None:
     # nation.json: the states plus Other Territories
     p21 = sum(STATES[a][0] for a in STATES) + OTHER_TERRITORIES[0]
     p25 = sum(STATES[a][1] for a in STATES) + OTHER_TERRITORIES[1]
-    nat_econ = econ(p21, p25, 1_750, 380, 0.051, {}, sum(s["gdp"] for s in states) + 1_000_000_000)
+    nat_econ = econ(p21, p25, 1_750, 380, 0.051, {}, sum(s["gdp"] for s in states) + 1_000_000_000, 900_000, "mean")
     nation = {
         "_fixture": FIXTURE, "vintage": f"Census {CENSUS_YEAR} · ERP {YEAR}", "year": YEAR, "census_year": CENSUS_YEAR,
         "gdp_vintage": f"ABS State Accounts {GDP_YEAR - 1}-{GDP_YEAR % 100:02d} (cities ≈ estimated)", "currency": "AUD",
+        "city_set": "FIXTURE: 6 of the 50 cities (8 capital GCCSAs + SUAs with ERP ≥ 30,000 at 30 June 2025)",
         "nation": {**nat_econ, "estimates": [],
                    "unemployment_latest": {"rate": 0.041, "period": "2026-10", "basis": "seasonally adjusted",
                                            "source": "abs_labour_force"}},
@@ -267,15 +275,20 @@ def main() -> None:
             cell = min((c for c in [cell, *grid.neighbours(cell)] if owner[c] >= 0),
                        key=lambda c: math.dist(grid.center(*grid.col_row(c)), (x, y)))
         if cid == "8ACTE":
-            gdp, est = by_abbr["ACT"]["gdp"], []
-        else:
-            st = by_abbr[sts[0]]
-            gdp, est = int(round(c25 * st["gdp"] / st["population"] * 1.05, -6)), ["gdp", "yields.gold"]
+            gdp_by_state, est = {"ACT": by_abbr["ACT"]["gdp"]}, []
+        else:  # fake: per-person GSP × 1.05, the city's population split 85/15 between its states when cross-border
+            split = [1.0] if len(sts) == 1 else [0.85, 0.15]
+            gdp_by_state = {a: int(round(c25 * f * by_abbr[a]["gdp"] / by_abbr[a]["population"] * 1.05, -6))
+                            for a, f in zip(sts, split)}
+            est = ["gdp", "yields.gold", "gdp_by_state"]
+        gdp = sum(gdp_by_state.values())
+        home = round(inc * 600, -4) if kind == "gccsa" else None
         radius = math.sqrt(area / math.pi) if area > hex_area else 0
         taken.setdefault(cid, set())
         city = {"_fixture": FIXTURE, "id": cid, "kind": kind, "name": name, "full": full, "states": sts,
                 "metro": True, "capital": cid == "8ACTE", "x": round(x, 1), "y": round(y, 1), "cell": cell,
-                **econ(c21, c25, inc, rent, unemp, tilt, gdp), "estimates": est,
+                **econ(c21, c25, inc, rent, unemp, tilt, gdp, home, "median"), "gdp_by_state": gdp_by_state,
+                "estimates": est,
                 "counties": sorted(sa2s), "pop_series": series(c21, c25), "_radius": radius}
         cities.append(city)
     cities.sort(key=lambda c: -c["population"])
@@ -289,6 +302,8 @@ def main() -> None:
         c["footprint"] = sorted(fp)
         del c["_radius"]
     add_ranks(cities)
+    for s in states:  # the remainder of each state's GSP outside the fixture's cities
+        s["gdp_outside_cities"] = s["gdp"] - sum(c["gdp_by_state"].get(s["abbr"], 0) for c in cities)
 
     # citizens.json
     nat_row = citizen_row(None, nation["nation"]["census_population"], None)
@@ -297,7 +312,7 @@ def main() -> None:
               for name, cats in GROUPS.items()}
     citizens = {
         "_fixture": FIXTURE, "version": 1, "vintage": f"Census {CENSUS_YEAR}", "year": CENSUS_YEAR,
-        "sources": ["abs_census_2021"], "figures": {"workforce": 20, "age": 10, "commute": 10}, "rows": ROWS,
+        "sources": ["abs_census_gcp_2021"], "figures": {"workforce": 20, "age": 10, "commute": 10}, "rows": ROWS,
         "groups": groups,
         "rule": {"specialist_high": 1.5, "specialist_low": 0.67, "min_share": 0.01, "max_high": 4, "max_low": 2,
                  "text": "A category is a specialist when its share is at least 1.5× (up to 4, strongest first) or at "
