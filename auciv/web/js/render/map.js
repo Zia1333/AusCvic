@@ -269,7 +269,7 @@ function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
       if (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m) continue;
     }
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
+    drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity, region: w.region });
   }
   // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
   // cluster across several hexes rather than one tower hex in a ring of suburbs.
