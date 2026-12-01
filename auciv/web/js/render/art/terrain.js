@@ -107,7 +107,9 @@ function artCoverColor(w, i) {
 
 // --- entry point -------------------------------------------------------------------------------------------------
 
-export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) {
+/** opts.saltPans (default true): draw the world's salt lake beds (drawSaltPans draws every lake, whatever `cells`
+ *  holds). The dev gallery draws one specimen hex per call and passes false except on a salt cell. */
+export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, saltPans = true } = {}) {
   const R = w.grid.R;
   s = s ?? Rpx / R;
   Rpx = Rpx ?? R * s;
@@ -119,7 +121,7 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
   drawTextures(ctx, cells, w, s, dpr, lod, Rpx);
   if (isAU(w)) {
     drawDuneFields(ctx, cells, w, s, dpr, lod);
-    drawSaltPans(ctx, w, s, dpr, lod);
+    if (saltPans) drawSaltPans(ctx, w, s, dpr, lod);
   }
   drawFields(ctx, cells, w, s, dpr, lod, Rpx);
   const ground = [], upright = [];
