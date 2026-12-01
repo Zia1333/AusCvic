@@ -1,9 +1,13 @@
 // Hover tooltips for the map-art layers (HTML strings; every data value is escaped). Each says where the number comes
 // from and the caveat that matters for it (FAF values are model estimates; bases have no published headcount; the
 // trade arc is a drawing aid; curated landmarks are an editorial pick).
+//
+// AU M4 (DATA_CONTRACTS.md "AU M4"): ports, airports, freight routes and defence bases have their own AU tips below
+// (metric tonnes, financial years "2024–25", passengers and the AU hub classes from the file, volumes not dollars,
+// bases by service only). They are chosen by the world's region (m.w.region), never by guessing from the row.
 import { esc, compact, int, pct } from "../../format.js";
-import { FORT_KINDS, fortKind, WONDER_KINDS } from "../../render/art/sites.js";
-import { MODE_STYLE } from "../../render/art/improvements.js";
+import { FORT_KINDS, fortKind, WONDER_KINDS, AU_BASE_KINDS } from "../../render/art/sites.js";
+import { MODE_STYLE, modeStyle } from "../../render/art/improvements.js";
 
 const muted = (s) => `<span class="muted">${s}</span>`;
 const num = (n, d = 1) => (n == null || !Number.isFinite(n) ? "–" : compact(n));
@@ -39,8 +43,108 @@ function heritageTip(x) {
   return lines.join("<br>");
 }
 
+// --- AU M4 -----------------------------------------------------------------------------------------------------------
+
+const isAU = (m) => m?.w?.region === "au";
+const APPROX = (x) => Array.isArray(x?.estimates) && x.estimates.includes("point");
+const approxLine = (x) => (APPROX(x) ? muted("≈ Approximate position (gazetteer point for the place name)") : null);
+
+/** "2024-25" (machine text) → "2024–25" (en dash); else the year the financial year ends, as "2024–25". */
+function fy(period, year) {
+  const m = /^(\d{4})\s*[-–]\s*(\d{2})$/.exec(String(period ?? ""));
+  if (m) return `${m[1]}–${m[2]}`;
+  if (Number.isFinite(year)) return `${year - 1}–${String(year % 100).padStart(2, "0")}`;
+  return period != null ? String(period) : "";
+}
+/** The financial year before `period` ("2024–25" → "2023–24"). */
+function fyPrev(period, year) {
+  const m = /^(\d{4})/.exec(String(period ?? ""));
+  const end = m ? +m[1] + 1 : year;
+  return Number.isFinite(end) ? fy(null, end - 1) : "the year before";
+}
+/** Tonnes, compact ("500M t", "3.2K t"). */
+const tonnes = (n) => `${num(n)} t`;
+/** The year line: "2024–25 (financial year to June 2025)". */
+const fyText = (x) => {
+  const p = fy(x.period, x.year);
+  return Number.isFinite(x.year) ? `${esc(p)} ${muted(`(financial year to June ${esc(x.year)})`)}` : esc(p);
+};
+
+function auPort(p, m) {
+  const infra = m.data.infrastructure || {};
+  const lines = [
+    `<b>${esc(p.name)}</b> ${muted(`Port, ${esc(p.state || "")}`)}`,
+    !p.unit || p.unit === "t"
+      ? `#${esc(p.rank)} by cargo throughput · <b>${tonnes(p.throughput ?? p.tons)}</b> ${muted("(metric tonnes)")}`
+      : `#${esc(p.rank)} by cargo throughput · <b>${num(p.throughput)} ${esc(p.unit)}</b>`,
+    fyText(p),
+  ];
+  // optional figures: only those the source publishes for this port (null = not published, never shown as 0)
+  const pairs = (list) => list.filter(([, v]) => v != null).map(([k, v]) => `${k} ${tonnes(v)}`).join(" · ");
+  const trade = pairs([["Imports", p.imports], ["Exports", p.exports]]);
+  if (trade) lines.push(trade);
+  const scope = pairs([["Overseas", p.foreign], ["Coastal", p.domestic]]);
+  if (scope) lines.push(scope);
+  if (p.teu != null) lines.push(`Containers <b>${num(p.teu)}</b> TEU ${muted("(twenty-foot equivalent units)")}`);
+  const ap = approxLine(p);
+  if (ap) lines.push(ap);
+  const t = infra.thresholds?.ports?.text;
+  if (t) lines.push(muted(esc(t)));
+  return lines.join("<br>");
+}
+
+function auAirport(a, m) {
+  const infra = m.data.infrastructure || {};
+  const hub = infra.hubs?.[a.hub];
+  const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b> ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
+  if (hub) lines.push(esc(hub));
+  if (a.passengers != null) {
+    let ch = "";
+    if (a.passengers_prev > 0) {
+      const r = a.passengers / a.passengers_prev - 1;
+      ch = ` (${sign(r)}${Math.abs(r * 100).toFixed(1)}% on ${esc(fyPrev(a.period, a.year))})`;
+    }
+    lines.push(`<b>${num(a.passengers)}</b> passengers in ${esc(fy(a.period, a.year))}${ch}`);
+  }
+  if (a.movements != null) lines.push(`${num(a.movements)} aircraft movements`);
+  if (a.freight_t != null) lines.push(`International air freight ${tonnes(a.freight_t)}`);
+  const ap = approxLine(a);
+  if (ap) lines.push(ap);
+  lines.push(muted(esc(infra.thresholds?.airports?.text || "Revenue passengers, domestic and international, arriving and departing.")));
+  return lines.join("<br>");
+}
+
+// A defence base: the service, the name and the state, ≈ when gazetteer-placed. Nothing more (user decision, M4).
+function auBase(f) {
+  const kind = AU_BASE_KINDS[fortKind(f.component)] || AU_BASE_KINDS.joint;
+  const lines = [`<b>${esc(f.name)}</b> ${muted(esc(f.state || ""))}`, esc(kind.name)];
+  const ap = approxLine(f);
+  if (ap) lines.push(ap);
+  return lines.join("<br>");
+}
+
+function auRoute(rt, m) {
+  const r = rt.route;
+  const t = m.data.trade || {};
+  const a = rt.a?.short || rt.a?.name || r.a, b = rt.b?.short || rt.b?.name || r.b;
+  const modeName = (id) => t.modes?.find((x) => x.id === id)?.name || modeStyle(id).label || id;
+  const modes = Object.entries(r.modes || {}).filter(([, v]) => v >= 0.05).sort((p, q) => q[1] - p[1])
+    .map(([k, v]) => `${esc(modeName(k))} ${Math.round(v * 100)}%`).join(" · ");
+  const unit = t.unit ? ` ${esc(t.unit)}` : "";
+  const lines = [
+    `<b>${esc(a)} ${t.directed ? "→" : "⇄"} ${esc(b)}</b> ${muted(`freight route #${esc(r.rank)}`)}`,
+    `<b>${int(r.volume)}${unit}</b>${t.units?.volume ? ` ${muted(`(${esc(t.units.volume)})`)}` : ""}${t.period || t.year ? ` · ${esc(fy(t.period, t.year))}` : ""}`,
+  ];
+  if (modes) lines.push(modes);
+  if (r.commodity) lines.push(`Commodity: ${esc(r.commodity)}`);
+  lines.push(muted(t.directed ? "One direction, origin to destination." : "Both directions summed."));
+  if (t.path_note) lines.push(muted(esc(t.path_note)));
+  return lines.join("<br>");
+}
+
 export const tips = {
   port(p, m) {
+    if (isAU(m)) return auPort(p, m);
     const yr = p.year ?? "";
     const lines = [
       `<b>${esc(p.name)}</b> ${muted(`${esc(PORT_TYPE[p.type] || "Port")}, ${esc(p.state || "")}`)}`,
@@ -51,7 +155,8 @@ export const tips = {
     lines.push(muted("USACE principal ports; placed at the port area's centre (long river ports are approximate)."));
     return lines.join("<br>");
   },
-  airport(a) {
+  airport(a, m) {
+    if (isAU(m)) return auAirport(a, m);
     const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b> ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
     lines.push(a.hub ? esc(HUB_NAME[a.hub] || a.hub) : "All-cargo airport (not a primary passenger airport)");
     if (a.enplanements != null) {
@@ -67,6 +172,7 @@ export const tips = {
     return lines.join("<br>");
   },
   fort(f, m) {
+    if (isAU(m)) return auBase(f);
     const comp = m.data.military?.components?.find((c) => c.id === f.component);
     const name = comp?.name || FORT_KINDS[fortKind(f.component)]?.name || "Defense site";
     const tier = { major: "Major installation", base: "Base", site: "Site" }[f.tier] || "";
@@ -110,6 +216,7 @@ export const tips = {
     return lines.join("<br>");
   },
   route(rt, m) {
+    if (isAU(m)) return auRoute(rt, m);
     const r = rt.route;
     const t = m.data.trade || {};
     const a = rt.a?.short || rt.a?.name || r.a, b = rt.b?.short || rt.b?.name || r.b;
