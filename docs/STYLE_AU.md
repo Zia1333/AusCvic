@@ -269,6 +269,21 @@ Wonders are painted map art on their hex, plus a named medallion. All original, 
   is under 90% of the city's residents is a data error, not a styling case: send it to the pipeline.
 - **Financial years.** Financial-year data is labelled "YYYY–YY" with an en dash (GDP 2025–26), never as a single
   calendar year. Monthly series read "Oct 2026", not "2026-10".
+- **AU painters only.** Every AU category has its own painter, keyed by the AU category name. No AU category is drawn
+  through a US figure alias (no `ART` map for AU). US art may be re-used only by copying it into an AU-keyed painter
+  after this guide approves its meaning.
+- **Props name the AU category.** No school-diploma scroll for VET, no "some college" book, no suitcase for "another
+  state", no factory crate for drivers.
+- **Origins.** Origins figures carry no flag, pennant, national map outline, coat of arms, Southern Cross or animal
+  emblem. Australia is a gum-leaf sprig, English-speaking countries a speech bubble, Other overseas a globe.
+- **No protected emblems.** No red cross, red crescent or red-on-white plus on any figure or badge. Care and health use
+  a heart, a lanyard or a satchel.
+- **Region wording everywhere.** Hover text and `title` attributes follow the region: comparison tags come from
+  `L().cmp` and phrases from the locale. No "U.S." string may appear in the AU DOM, visible or not.
+- **Gallery first.** `/dev/art.html` shows every AU citizen figure by row, with its AU label and swatch, next to the US
+  set. A new figure isn't reviewed until it is in the gallery.
+- **Government buildings.** Drawn as a generic low colonnade with a central bare flagpole, never a domed rotunda (it
+  reads as the US Capitol).
 
 ## 6. Changes made by the art director (M0)
 
@@ -367,3 +382,5 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
 - 2026-12-01: M1 review: §5.1 banner rules (≈, placement order, focus mode, hyphenated names); new §5.4 City View
   pictograms (colour matching, row separation, new figures, empty rows, financial-year labels).
 - 2026-12-01: §5.1 state names take precedence over banners at the national view (M1 re-review).
+- 2026-12-01: §5.4 addendum: AU-keyed figure painters, AU props, origins without emblems, no protected emblems,
+  region wording in tooltips, gallery first, generic government building (M1 AU icon audit).
