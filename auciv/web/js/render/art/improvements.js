@@ -9,6 +9,8 @@
 //   * Ports and airports are small painted glyphs (sprites, sized in css px by zoom and by rank / hub class).
 //   * Trade routes are dashed caravan arcs between the two anchor cities (the ends of trade.json `path`), weighted by
 //     value and coloured by the dominant mode, with a cart / boat / barrel marker at the middle. Static: no animation.
+//     AU M4 routes (trade.json with `volume`, not `value_musd`) are weighted by volume, and road, rail and sea routes
+//     follow their `path` cell chain (smoothed); air routes stay an arc between their two anchor cells.
 //
 // Exports
 //   prepareNetwork(w, infra) → net                     once per data load
@@ -17,6 +19,8 @@
 //   portTier(port), drawPort(ctx, x, y, sizeKm, opts), drawAirport(ctx, x, y, sizeKm, opts)   (any transform)
 //   prepareRoutes(w, trade) → routes; drawTradeRoutes(ctx, routes, vp, o); hitRoute(routes, x, y, Rpx, s)
 //   MODE_STYLE                                          per FAF mode: colour, dash, marker kind, label
+//   modeStyle(id)                                         MODE_STYLE for a US or AU mode id (road → truck, sea → water)
+//   routeVolume(route)                                    the route's size: AU `volume`, else US `value_musd`
 //   routeArc(grid, cellA, cellB, bow) → arc               the trade-route arc geometry (for advisors drawing the same)
 //   drawTradeMarker(ctx, kind, x, y, sizePx)              the medallion marker (screen units)
 import { bucketPx, deviceScale, getSprite, drawSprite } from "./sprites.js";
@@ -255,7 +259,8 @@ function inkStroke(g, upx, wPx = 1.1, col = "rgba(28,20,10,.9)") {
 
 // --- ports ----------------------------------------------------------------------------------------------------------
 
-/** 0: 100M+ short tons, 1: 25–100M, 2: under 25M (the research's tonnage tiers). */
+/** 0: 100M+ tons, 1: 25–100M, 2: under 25M (the research's tonnage tiers). `tons` is US short tons in the US data and
+ * metric tonnes in AU (DATA_CONTRACTS.md "AU M4": the cut-offs stay as they are). */
 export function portTier(p) {
   const t = p?.tons;
   return t == null ? 2 : t >= 1e8 ? 0 : t >= 2.5e7 ? 1 : 2;
@@ -366,7 +371,8 @@ function paintPort(g, upx, tier, river) {
 // --- airports -------------------------------------------------------------------------------------------------------
 
 const HUB_ORDER = { L: 0, M: 1, S: 2, N: 3 };
-/** 0 large hub … 3 nonhub, 4 cargo-only (no FAA hub class). */
+/** 0 large hub … 3 nonhub, 4 cargo-only (no FAA hub class). AU: L/M/S/N are passenger size classes (DATA_CONTRACTS.md
+ * "AU M4"); every AU airport has one. */
 export const airportTier = (a) => (a?.hub && HUB_ORDER[a.hub] != null ? HUB_ORDER[a.hub] : 4);
 
 /**
@@ -492,6 +498,13 @@ export const MODE_STYLE = {
   other: { color: "#7d7466", dash: [1.6, 1.4], marker: "cart", label: "Other / unknown" },
 };
 
+// AU M4 trade.json mode ids (road, rail, sea, air) onto the FAF styles above.
+export const MODE_ALIAS = { road: "truck", sea: "water" };
+/** The style for a mode id, US (FAF) or AU (trade.json `modes`). */
+export const modeStyle = (id) => MODE_STYLE[MODE_ALIAS[id] || id] || MODE_STYLE.other;
+/** A route's size for ordering and line width: AU `volume` (in trade.json `unit`), else the US `value_musd`. */
+export const routeVolume = (r) => (Number.isFinite(r?.volume) ? r.volume : Number.isFinite(r?.value_musd) ? r.value_musd : 0);
+
 export const TOP_ROUTES = 10; // drawn wider and fully opaque; the rest thinner and lighter
 
 /**
@@ -525,34 +538,74 @@ export function routeArc(grid, ca, cb, bow = 0.16) {
 }
 
 /**
+ * A polyline along a chain of cells (world km): the hex centres, smoothed twice (Chaikin, ends kept) so a run of hex
+ * steps reads as one line rather than a zigzag. Same shape as routeArc's result.
+ */
+export function routeChain(grid, cells) {
+  let p = cells.map((c) => [grid.cx(c), grid.cy(c)]);
+  for (let it = 0; it < 2 && p.length > 2; it++) {
+    const q = [p[0]];
+    for (let k = 0; k < p.length - 1; k++) {
+      const [x0, y0] = p[k], [x1, y1] = p[k + 1];
+      if (k > 0) q.push([0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1]);
+      if (k < p.length - 2) q.push([0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1]);
+    }
+    q.push(p[p.length - 1]);
+    p = q;
+  }
+  const pts = new Float64Array(p.length * 2);
+  const path = new Path2D();
+  let len = 0;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  p.forEach(([x, y], k) => {
+    pts[2 * k] = x; pts[2 * k + 1] = y;
+    if (k) { len += Math.hypot(x - p[k - 1][0], y - p[k - 1][1]); path.lineTo(x, y); } else path.moveTo(x, y);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  });
+  const e = p[p.length - 1];
+  return { pts, path, ends: [p[0][0], p[0][1], e[0], e[1]], len, bbox: [x0, y0, x1, y1] };
+}
+
+/**
  * trade.json → [{route, a, b, pts: Float64Array [x,y,…] (a sampled arc), path, ends, len, bbox, weight, top, bow, style}],
  * biggest first. Each route is drawn as a gentle arc between its two anchor cities (the ends of trade.json `path`),
  * like a caravan route on a strategy map: arcs keep the 40 routes legible where a road-following drawing would bundle
  * them along the same Interstates. Routes that share an anchor fan out (alternating sides, growing bow by rank) so
  * they leave it as a spray rather than a single wedge. Neither form is data: FAF assigns no route.
+ *
+ * AU M4 (DATA_CONTRACTS.md "AU M4" trade.json): routes are sized by `volume` (no `value_musd`), and a road, rail or sea
+ * route whose `path` is a chain of cells is drawn along that chain (rt.chain = true; trade.json `path_note` says it
+ * is a drawing aid); an air route (`top_mode` "air", path = its 2 anchor cells) stays an arc.
  */
 export function prepareRoutes(w, trade) {
   const { grid } = w;
   const zones = new Map((trade?.zones || []).map((z) => [z.id, z]));
-  const list = [...(trade?.routes || [])].sort((p, q) => (q.value_musd || 0) - (p.value_musd || 0));
-  const vmax = Math.max(1, ...list.map((r) => r.value_musd || 0));
+  const list = [...(trade?.routes || [])].sort((p, q) => routeVolume(q) - routeVolume(p));
+  const vmax = Math.max(1e-9, ...list.map(routeVolume));
   const seen = new Map(); // anchor cell → routes so far
   const routes = [];
+  const okCell = (c) => Number.isInteger(c) && c >= 0 && c < grid.size;
   for (const r of list) {
     const za = zones.get(r.a), zb = zones.get(r.b);
     const ca = Array.isArray(r.path) && r.path.length ? r.path[0] : za?.anchor?.cell;
     const cb = Array.isArray(r.path) && r.path.length ? r.path[r.path.length - 1] : zb?.anchor?.cell;
     if (ca == null || cb == null || ca === cb) continue;
-    const ia = seen.get(ca) || 0, ib = seen.get(cb) || 0;
-    seen.set(ca, ia + 1);
-    seen.set(cb, ib + 1);
-    const idx = Math.max(ia, ib);
-    const bow = (idx % 2 ? -1 : 1) * Math.min(0.42, 0.12 + 0.08 * Math.ceil(idx / 2));
-    const arc = routeArc(grid, ca, cb, bow);
+    const chain = Number.isFinite(r.volume) && r.top_mode !== "air" && Array.isArray(r.path) && r.path.length > 2 && r.path.every(okCell);
+    let geo, bow = 0;
+    if (chain) {
+      geo = routeChain(grid, r.path);
+    } else {
+      const ia = seen.get(ca) || 0, ib = seen.get(cb) || 0;
+      seen.set(ca, ia + 1);
+      seen.set(cb, ib + 1);
+      const idx = Math.max(ia, ib);
+      bow = (idx % 2 ? -1 : 1) * Math.min(0.42, 0.12 + 0.08 * Math.ceil(idx / 2));
+      geo = routeArc(grid, ca, cb, bow);
+    }
     routes.push({
-      route: r, a: za || null, b: zb || null, ...arc, bow,
-      weight: Math.sqrt((r.value_musd || 0) / vmax), top: routes.length < TOP_ROUTES,
-      style: MODE_STYLE[r.top_mode] || MODE_STYLE.other,
+      route: r, a: za || null, b: zb || null, ...geo, bow, chain,
+      weight: Math.sqrt(routeVolume(r) / vmax), top: routes.length < TOP_ROUTES,
+      style: modeStyle(r.top_mode),
     });
   }
   return routes;
