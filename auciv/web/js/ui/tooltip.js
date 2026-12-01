@@ -1,11 +1,28 @@
 import { esc, int, popShort, compact } from "../format.js";
-import { formatLensValue } from "./lenses.js";
+import { lensValueText, nationalText } from "./lenses.js";
 import { glyph } from "./icon.js";
 import { FOREIGN } from "../world.js";
 
 const el = () => document.getElementById("tooltip");
 
 const nameOf = (table, id) => table.find((t) => t.id === id)?.name;
+
+// The residents line (AU M2) reads lenses.json `residents` and the `density` lens from the world: `w.residents` and
+// `w.lensById`, which world.js attachLensData sets once at load (main.js, au-map-renderer). Without them (no M2
+// data) the line is simply left out.
+
+// Residents to 2 significant figures (nearest 10 under 1,000), as DATA_CONTRACTS.md "Hex tooltip (AU)" says.
+function residentsText(n) {
+  if (n === 0) return "no residents (ERP 0)";
+  const r = n < 1000 ? Math.round(n / 10) * 10 : +n.toPrecision(2);
+  return `≈ ${Math.max(r, 10).toLocaleString("en-US")} residents`;
+}
+// People per km² in full ("1,541 /km²", "7.4 /km²", "0.34 /km²"), not the legend's compact "1.5K".
+function densityText(v) {
+  const a = Math.abs(v);
+  const num = a >= 10 ? Math.round(v).toLocaleString("en-US") : a >= 1 ? v.toFixed(1) : String(+v.toPrecision(2));
+  return `≈ ${num} people/km²`;
+}
 
 export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   const raw = w.raw;
@@ -35,7 +52,21 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   if (o >= 0) {
     const county = raw.county[i] >= 0 ? raw.counties[raw.county[i]].name + ", " : "";
     lines.push(`${esc(county)}${esc(raw.states[o].name)}`);
-    if (lens) lines.push(`${glyph(lens, 13)} ${esc(lens.name)}: <b>${formatLensValue(lens, lens.values[i])}</b>`);
+    const n = w.residents?.values?.[i];
+    if (n != null && Number.isFinite(n)) {
+      const d = w.lensById?.get("density")?.values?.[i];
+      lines.push(`<span class="muted">${esc(residentsText(n))}${n > 0 && d != null && Number.isFinite(d) ? ` · ${esc(densityText(d))}` : ""}</span>`);
+    }
+    if (lens) {
+      const v = lens.values[i];
+      // The national value goes on its own line ("Australia: A$375"), so a long lens line never wraps into an orphan.
+      const nat = v != null && nationalText(lens) ? `<span class="muted">${esc(nationalText(lens, ": "))}</span>` : "";
+      // SEIFA deciles, when the lens carries them per hex (optional `deciles` array, 1 = most disadvantaged).
+      const dec = Array.isArray(lens.deciles) && Number.isFinite(lens.deciles[i]) ? ` <span class="muted">· decile ${lens.deciles[i]} of 10</span>` : "";
+      // No literal space after the icon (its gap is CSS margin), so there is never a double space before the name.
+      lines.push(`<span class="tt-ic">${glyph(lens, 13)}</span>${esc(lens.name)}: <b>${esc(lensValueText(lens, v))}</b>${dec}`);
+      if (nat) lines.push(nat);
+    }
   } else if (o === FOREIGN) {
     lines.push(`<span class="muted">Beyond the borders (not mapped)</span>`);
   }
@@ -79,5 +110,10 @@ function show(mx, my, html) {
 }
 
 export function hideTooltip() {
-  el().hidden = true;
+  const t = el();
+  if (t) t.hidden = true;
 }
+
+// A link, back/forward or a hand-edited hash changes the view under a still mouse: drop the old cell's text (as the
+// share popover closes, app/share.js).
+if (typeof window !== "undefined") for (const ev of ["hashchange", "popstate"]) window.addEventListener(ev, () => hideTooltip());
