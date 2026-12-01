@@ -206,6 +206,14 @@ Lenses replace the terrain colour (`world.js applyLens`). Rules:
 - Specialty badges use plain Australian words: "Mining town", "Port city", "Capital", "University city",
   "Defence town", "Tourism town", "Farm town", "Finance capital". Keep the reference's tab style.
 - Metric only: km, km², ha, t, ML, MW and GWh.
+- **≈ on estimates.** A banner value listed in the city's `estimates` gets a ≈ prefix. In M1 that is only the Gold
+  yield; population and growth never carry ≈ when they come from ERP.
+- **Placement order.** The selected city first, then the national capital and the capital-city GCCSAs whatever their
+  size, then cities by population. A plate that collides may slide sideways by up to its half-width, with its pointer
+  kept on the city, before it is dropped. A plate never covers a state name: the state label yields first.
+- **Focus mode.** Faded (unfocused) plates still collide with each other and with the footprint pills.
+- **Hyphenated SUA names.** On the plate, a hyphenated SUA name ("Gold Coast–Tweed Heads") shows its first part only
+  ("Gold Coast"). The City View header shows the full ABS name.
 
 ### 5.2 Resource icons (M3)
 Glyphs go in `web/js/icons.js` (24×24, the two-tone layers tone, main and detail, stroke weights 2.2 and 1.6) and sit
@@ -244,6 +252,18 @@ Wonders are painted map art on their hex, plus a named medallion. All original, 
   nothing that suggests restricted sites. Label "Kakadu".
 - Any future wonder on Country with a First Nations name uses the official dual name and gets the same review; if
   unsure, draw the landform only.
+
+### 5.4 City View pictograms (M1)
+- **One colour per category.** The legend swatch, the bar segment and the figure's clothing use the same hex value.
+  A figure borrowed from another category takes that category's colour, or the swatch takes the figure's.
+- **Separable within a row.** Every pair of category colours in one row is at least ΔE 14 apart (CIE76), and no hue
+  family appears twice in a row (for example, only one green).
+- **New figures** (AU: sales worker, labourer) use the shared parchment skin, ink outline and 24-unit grid. Each is
+  told apart by a prop silhouette (bag and name badge; shovel and hi-vis stripe), never by colour alone.
+- **Empty and short rows.** A category that rounds to 0 figures stays in the legend, dimmed. A row whose counted total
+  is under 90% of the city's residents is a data error, not a styling case: send it to the pipeline.
+- **Financial years.** Financial-year data is labelled "YYYY–YY" with an en dash (GDP 2025–26), never as a single
+  calendar year. Monthly series read "Oct 2026", not "2026-10".
 
 ## 6. Changes made by the art director (M0)
 
@@ -339,3 +359,5 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
 
 ## Changelog
 - 2026-12-01: first version (M0 review).
+- 2026-12-01: M1 review: §5.1 banner rules (≈, placement order, focus mode, hyphenated names); new §5.4 City View
+  pictograms (colour matching, row separation, new figures, empty rows, financial-year labels).
