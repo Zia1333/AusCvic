@@ -1,0 +1,138 @@
+"""Readers shared by the ABS M1 sources: time-series workbooks, Census DataPack zips and ERP cubes.
+
+Not a source itself (no Source subclass), so the registry ignores it. Standard library only.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+import zipfile
+from datetime import date, timedelta
+from pathlib import Path
+
+from ._resource_util import xlsx_rows
+
+ABS_LICENCE = "CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data."
+ABS_HOME = "https://www.abs.gov.au/"
+STE_ABBR = {"1": "NSW", "2": "VIC", "3": "QLD", "4": "SA", "5": "WA", "6": "TAS", "7": "NT", "8": "ACT"}
+STATE_NAMES = {"New South Wales": "NSW", "Victoria": "VIC", "Queensland": "QLD", "South Australia": "SA",
+               "Western Australia": "WA", "Tasmania": "TAS", "Northern Territory": "NT",
+               "Australian Capital Territory": "ACT"}
+
+
+def excel_date(serial: str | float) -> date:
+    return date(1899, 12, 30) + timedelta(days=int(float(serial)))
+
+
+def num(text) -> float | None:
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
+# --- ABS time-series workbooks (5220.0, 6202.0, 6432.0) -------------------------------------------------------------
+# Row 1 holds each series' description, row 3 its type (Original, Seasonally Adjusted, Trend), row 10 its Series ID;
+# data rows start after the "Series ID" row with an Excel date serial in column A. Series are picked by description
+# (and type), never by column letter, which differs between workbooks.
+
+
+def read_series(path: Path, sheet: str) -> list[dict]:
+    """[{description, type, id, values: [(date, float)]}] for every series column of the sheet."""
+    rows = list(xlsx_rows(path, sheet))
+    if not rows:
+        return []
+    head = rows[0]
+    id_row = next((i for i, r in enumerate(rows) if r.get("A") == "Series ID"), None)
+    if id_row is None:
+        raise ValueError(f"{path.name} {sheet}: no 'Series ID' row")
+    type_row = next((r for r in rows[:id_row] if r.get("A") == "Series Type"), {})
+    out = []
+    for col, desc in head.items():
+        if col == "A" or not desc:
+            continue
+        values = []
+        for r in rows[id_row + 1:]:
+            v, d = num(r.get(col)), r.get("A")
+            if v is not None and num(d) is not None:
+                values.append((excel_date(d), v))
+        out.append({"description": " ".join(desc.split()), "type": type_row.get(col, ""),
+                    "id": rows[id_row].get(col, ""), "values": values})
+    return out
+
+
+def find_series(series: list[dict], pattern: str, kind: str | None = None) -> dict:
+    """The one series whose description matches the regex `pattern` (and whose type is `kind`)."""
+    rx = re.compile(pattern)
+    hits = [s for s in series if rx.search(s["description"]) and (kind is None or s["type"] == kind)]
+    if len(hits) != 1:
+        raise ValueError(f"expected one series matching {pattern!r} ({kind}), found {[h['description'] for h in hits]}")
+    return hits[0]
+
+
+def latest(s: dict) -> tuple[date, float]:
+    if not s["values"]:
+        raise ValueError(f"series {s['id']} has no values")
+    return s["values"][-1]
+
+
+# --- Census DataPacks ---------------------------------------------------------------------------------------------
+
+
+def datapack_tables(path: Path, tables: list[str]) -> dict[str, dict[str, float]]:
+    """{geography code: {column: value}} for the named tables (e.g. "G01", "G04A", "W09A") of a DataPack zip.
+
+    Files are matched on the table id (`_G04A_`), since their full names differ between packs. The first column is
+    the geography key (`GCCSA_CODE_2021`, `SUA_CODE_2021`, `POW_SA2_CODE_2021` …)."""
+    out: dict[str, dict[str, float]] = {}
+    with zipfile.ZipFile(path) as z:
+        for t in tables:
+            names = [n for n in z.namelist() if n.endswith(".csv") and f"_{t}_" in Path(n).name]
+            if len(names) != 1:
+                raise ValueError(f"{path.name}: expected one CSV for table {t}, found {names}")
+            with z.open(names[0]) as f:
+                rows = csv.reader(io.TextIOWrapper(f, encoding="utf-8-sig"))
+                header = next(rows)
+                for row in rows:
+                    rec = out.setdefault(row[0], {})
+                    for k, v in zip(header[1:], row[1:]):
+                        x = num(v)
+                        if x is not None:
+                            rec[k] = x
+    return out
+
+
+# --- ERP cubes (3218.0) ---------------------------------------------------------------------------------------------
+
+
+def erp_table(path: Path, sheet: str, code_header: str, years: range) -> dict[str, dict[int, int]]:
+    """{area code: {year: ERP}} from a Regional population sheet. The year row is the one holding the years as text;
+    the header row is the one containing `code_header` (e.g. "SUA code"). Rows without a code (totals) are keyed by
+    their first non-empty text cell (e.g. "Total Australia")."""
+    rows = list(xlsx_rows(path, sheet))
+    year_col: dict[int, str] = {}
+    hdr_i = None
+    for i, r in enumerate(rows):
+        ys = {int(v): c for c, v in r.items() if re.fullmatch(r"(19|20)\d\d", v or "")}
+        if len(ys) >= 5 and not year_col:
+            year_col = ys
+        if code_header in r.values():
+            hdr_i = i
+            code_col = next(c for c, v in r.items() if v == code_header)
+            break
+    if hdr_i is None or not year_col:
+        raise ValueError(f"{path.name} {sheet}: header {code_header!r} or year row not found")
+    missing = [y for y in years if y not in year_col]
+    if missing:
+        raise ValueError(f"{path.name} {sheet}: no column for years {missing}")
+    out = {}
+    for r in rows[hdr_i + 1:]:
+        vals = {y: num(r.get(year_col[y])) for y in years}
+        if any(v is None for v in vals.values()):
+            continue
+        key = r.get(code_col) or next((v for c, v in sorted(r.items()) if v and num(v) is None), "")
+        if key:
+            out[key] = {y: int(v) for y, v in vals.items()}
+    return out
