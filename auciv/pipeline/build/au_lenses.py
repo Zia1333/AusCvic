@@ -12,6 +12,8 @@ import json
 import math
 from collections import Counter
 
+from ..core.text import day_text
+
 from ..core.geo import Shape, ShapeIndex
 from ..core.store import load_interim, load_interim_payload, write_web
 from ..core.paths import WEB_DATA
@@ -320,7 +322,7 @@ def build() -> None:
     land_cells = [i for i in range(grid.size) if owner[i] >= 0 and world["cover"][i]]
     w_text = ", ".join(f"{a.replace('_over', '+').replace('_', '–')} {w:.1%}" for a, w in zip(AGE_BANDS, weights))
     seifa_sa2 = [seifa.get(c, [None, None]) for c in codes]
-    drfa_window = f"{drfa['first']} to {drfa['last']}"
+    drfa_window = f"{day_text(drfa['first'])} to {day_text(drfa['last'])}"  # STYLE_AU: "8 Sep 2017", not ISO
 
     L = []
     L.append(lens(

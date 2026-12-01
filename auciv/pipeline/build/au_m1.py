@@ -75,6 +75,61 @@ def gdp_shares(acc: dict, wpp: dict, erp_sa2: dict, alloc: dict) -> dict[str, di
     return out
 
 
+GDP_KEYS = list(AU_INDUSTRIES) + ["dwellings"]
+GDP_NOTE = ("≈ Each city's GDP by industry shares its state's output among its jobs, so ×Australia here largely mirrors "
+            "the Workforce tab; it is not an independent measure.")
+
+
+def gdp_by_industry_sa2(acc: dict, wpp: dict, erp_sa2: dict, alloc: dict) -> dict[str, dict[str, dict[str, float]]]:
+    """{state abbr: {SA2: {industry key | 'dwellings': GDP $m}}}: gdp_shares() kept per industry (AU M3). Summed over
+    the keys, an SA2's values equal its gdp_shares() value."""
+    divisions = list(AU_INDUSTRIES)
+    out: dict[str, dict[str, dict[str, float]]] = {}
+    for abbr, s in acc["states"].items():
+        ste = ABBR_STE[abbr]
+        sa2s = [c for c, a in alloc.items() if a[1] == ste and not is_pseudo_sa2(c)]
+        jobs = {c: wpp["sa2"].get(c, [0] * 20) for c in sa2s}
+        tot = [sum(j[i] for j in jobs.values()) for i in range(20)]
+        pop = {c: (erp_sa2.get(c) or {}).get(str(YEAR), 0) for c in sa2s}
+        pop_tot = sum(pop.values())
+        scale = s["gsp"] / (sum(s["gva"].values()) + s["dwellings"])
+        res = {}
+        for c in sa2s:
+            row = {}
+            for i, d in enumerate(divisions):
+                if tot[i] > 0:
+                    row[d] = s["gva"][d] * jobs[c][i] / tot[i] * scale
+                elif tot[19] > 0:
+                    row[d] = s["gva"][d] * jobs[c][19] / tot[19] * scale
+                else:
+                    row[d] = 0.0
+            row["dwellings"] = (s["dwellings"] * pop[c] / pop_tot if pop_tot else 0.0) * scale
+            res[c] = row
+        out[abbr] = res
+    return out
+
+
+def split_to_total(raw: dict[str, float], total_aud: int) -> dict[str, int]:
+    """{key: $m (float)} → {key: A$ in whole millions} summing exactly to `total_aud` (largest remainder)."""
+    total_m = round(total_aud / 1_000_000)
+    scale = total_m / sum(raw.values()) if sum(raw.values()) else 0
+    exact = {k: raw[k] * scale for k in GDP_KEYS}
+    out = {k: math.floor(v) for k, v in exact.items()}
+    for k in sorted(GDP_KEYS, key=lambda k: -(exact[k] - out[k]))[:total_m - sum(out.values())]:
+        out[k] += 1
+    return {k: v * 1_000_000 for k, v in out.items()}
+
+
+def state_industries(s: dict) -> dict[str, float]:
+    """A state's GVA by industry + dwellings ($m), as published (State Accounts)."""
+    return {**{k: s["gva"][k] for k in AU_INDUSTRIES}, "dwellings": s["dwellings"]}
+
+
+def economy_fields(by: dict[str, int], estimates: list[str]) -> dict:
+    return {"gdp_by_industry": by, "gdp_undisclosed": None, "gdp_estimated": [k for k in GDP_KEYS if by[k] is not None],
+            "estimates": estimates + ["gdp_by_industry"]}
+
+
 # ---------------------------------------------------------------- geometry
 
 
@@ -208,6 +263,7 @@ def build() -> None:
 
     city_parts = {cid: parts(cid) for cid in CITY_IDS}
     shares = gdp_shares(acc, wpp, erp["sa2"], sa2)
+    ind_shares = gdp_by_industry_sa2(acc, wpp, erp["sa2"], sa2)
     gsp = {a: s["gsp"] for a, s in acc["states"].items()}
     gdp_year = acc["year_end"]
 
@@ -235,7 +291,11 @@ def build() -> None:
             "gdp_by_state": {a: v * 1_000_000 for a, v in by_state.items()},
             "home_value": hv, "home_value_basis": basis("median", dw["period"]) if hv else None,
             "rent_burden": raid(rdh, "sa2", members[cid]),
-            "estimates": [] if whole else list(CITY_ESTIMATES),
+            **economy_fields(
+                split_to_total(state_industries(acc["states"]["ACT"]) if whole else
+                               {k: sum(ind_shares[a][c][k] for a, codes in city_parts[cid].items() for c in codes)
+                                for k in GDP_KEYS}, gdp),
+                [] if whole else list(CITY_ESTIMATES)),
             "counties": [c for c in members[cid] if not is_pseudo_sa2(c)],
             "footprint": fps[cid],
             "pop_series": {str(y): series[str(y)] for y in range(BASE_YEAR, YEAR + 1)},
@@ -254,7 +314,8 @@ def build() -> None:
         row = econ_row(gcp["ste"][code], erp["ste"][code], g)
         states.append(order_econ({
             "fips": code, "abbr": a, "name": st["name"], **row, "gdp_year": gdp_year,
-            "gdp_outside_cities": g - in_cities, "estimates": ["gdp_outside_cities"],
+            "gdp_outside_cities": g - in_cities,
+            **economy_fields(split_to_total(state_industries(acc["states"][a]), g), ["gdp_outside_cities"]),
             "home_value": dw["mean"][a], "home_value_basis": basis("mean", dw["period"]),
             "rent_burden": raid(rdh, "ste", [code]),
             "unemployment_latest": {"rate": lf["states_trend"][a], "period": lf["period"], "basis": "Trend",
@@ -274,7 +335,9 @@ def build() -> None:
 
     # nation
     nat = order_econ(econ_row(gcp["aus"]["AUS"], erp["aus"], round(acc["gdp_aus"]) * 1_000_000))
-    nat.update(gdp_year=gdp_year, estimates=[], home_value=dw["mean"]["AUS"],
+    # Australia = Σ of the states' rows (AU M3, contract): it still adds up to GDP, since the states' GSP add up to it
+    nat.update(economy_fields({k: sum(s["gdp_by_industry"][k] for s in states) for k in GDP_KEYS}, []))
+    nat.update(gdp_year=gdp_year, home_value=dw["mean"]["AUS"],
                home_value_basis=basis("mean", dw["period"]), rent_burden=raid(rdh, "aus", ["AUS"]),
                unemployment_latest={"rate": lf["nation_sa"], "period": lf["period"], "basis": "Seasonally Adjusted",
                                     "source": "abs_labour_force"})
@@ -283,7 +346,8 @@ def build() -> None:
         "gdp_vintage": f"ABS State Accounts {acc['year']}, current prices (cities ≈ estimated)", "currency": "AUD",
         "city_set": CITY_SET_RULE, "nation": nat,
         "yields": [{k: y[k] for k in ("key", "icon", "emoji", "label", "color", "unit", "description")} for y in AU_YIELDS],
-        "industries": {k: name for k, (_, name) in AU_INDUSTRIES.items()},
+        "industries": {**{k: name for k, (_, name) in AU_INDUSTRIES.items()}, "dwellings": "Ownership of Dwellings"},
+        "gdp_note": GDP_NOTE,
     }
 
     # citizens

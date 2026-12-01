@@ -330,6 +330,8 @@ def check(web_dir) -> list[tuple[str, str]]:
     if not path.exists():
         return [("NOTE", "wonders.json not built (optional)")]
     d = json.loads(path.read_text())
+    if "dcceew_world_heritage" in (d.get("sources") or []):
+        return [("NOTE", "wonders.json: the Australian file (checked by au_wonders and check_au_m3_wonders)")]
     world = _load(web_dir, "world.json") or {}
     cities = _load(web_dir, "cities.json") or []
     g = world.get("grid") or {}

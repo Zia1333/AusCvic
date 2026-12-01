@@ -950,21 +950,23 @@ def _check_resource_summary(r: Report, summary, types: dict, items: list) -> Non
     """summary.national/states recomputed from the items: counts and value sums must match."""
     if not need_keys(r, "resources.json summary", summary, ["note", "national", "states"]):
         return
-    expect_n: dict = defaultdict(lambda: [0, 0])
-    expect_s: dict = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    expect_n: dict = defaultdict(lambda: [0, 0, 0])
+    expect_s: dict = defaultdict(lambda: defaultdict(lambda: [0, 0, 0]))
     for it in items:
         v = it.get("value") if is_num(it.get("value")) else 0
         for row in [expect_n[it.get("type")]] + ([expect_s[it["state"]][it.get("type")]] if it.get("state") else []):
             row[0] += 1
             row[1] += v
+            row[2] += is_num(it.get("value"))  # items with a value
 
     def same(what, got, want, t):
         if not (isinstance(got, dict) and {"count", "value", "unit"} <= got.keys()):
             return f"{what}: needs count, value, unit"
         if got["count"] != want[0] or (types.get(t) and got["unit"] != types[t]["unit"]):
             return f"{what}: count/unit {got['count']}/{got['unit']!r} do not match the items ({want[0]})"
-        if t in NOT_ADDITIVE or (types.get(t) or {}).get("value_kind") == "resource_class":
-            return None if got["value"] is None else f"{what}: value must be null (play areas are not additive)"
+        if t in NOT_ADDITIVE or (types.get(t) or {}).get("value_kind") == "resource_class" or (
+                want[0] and not want[2]):  # resource classes, or no item has a value (AU LNG): null
+            return None if got["value"] is None else f"{what}: value must be null (not additive, or no value known)"
         if not is_num(got["value"]) or abs(got["value"] - want[1]) > 1:
             return f"{what}: value {got['value']!r} != sum of item values {round(want[1])}"
         return None
@@ -1014,6 +1016,12 @@ AU_M3_MW_TYPES = [t for t, (_, _, u, _) in AU_M3_TYPES.items() if u == "MW"]
 AU_M3_OFFSHORE_OK = {"lng"}  # types whose items may be offshore (water cells): floating LNG
 AU_M3_SITES_RANGE = (1, 60)  # WARN outside this many sites per type
 AU_M3_NULL_CAPACITY_SCORE = 0.5
+AU_M3_YEARS = (1950, 2026)  # value_year is null or in this range
+AU_M3_STATIONS = {"coal_plant", "gas_plant", "hydro", "pumped_storage"}
+AU_NEM_ONLY = {"NSW", "ACT", "VIC", "SA", "TAS"}  # states wholly in the NEM (Queensland's Mount Isa grid is not)
+AU_MARKETS = {"nemweb_registration", "wem_facilities"}
+AU_M3_FUEL = {"coal_plant": ("coal",), "gas_plant": ("gas", "methane"), "hydro": ("hydro",),
+              "pumped_storage": ("hydro",)}  # AEMO CO2E_ENERGY_SOURCE words a summed unit must have
 
 AU_WONDER_KINDS = {"natural", "cultural", "mixed"}
 AU_WONDER_MOTIFS = {"reef", "bay", "rainforest", "ranges", "sand_island", "fossil", "island", "hall", "concert_hall",
@@ -1133,11 +1141,33 @@ def check_au_m3_resources(r: Report, doc: dict, ctx: dict | None, cities: list, 
         if not isinstance(it.get("id"), str) or not it["id"].startswith(f"{it.get('type')}-") or it["id"] in seen:
             errs.append(f"{what}: id must be '<type>-<slug>' and unique")
         seen.add(it.get("id"))
-        for k in ("value_class", "value_text", "value_year", "offshore", "curated", "estimates", "score", "source"):
+        for k in ("value_class", "value_text", "value_year", "offshore", "curated", "estimates", "data_note", "register",
+                  "score", "source"):
             if k not in it:
                 errs.append(f"{what}: needs {k!r}")
         if "operator" in it:
             errs.append(f"{what}: no `operator` in AU (neither GA file has one)")
+        reg = it.get("register")
+        if not (isinstance(reg, dict) and isinstance(reg.get("refs"), list) and reg.get("refs") and reg.get("source")
+                and reg.get("status")):
+            errs.append(f"{what}: register must be {{source, refs: [..], status}}")
+            reg = {}
+        vy = it.get("value_year")
+        if vy is not None and not (is_int(vy) and AU_M3_YEARS[0] <= vy <= AU_M3_YEARS[1]):
+            errs.append(f"{what}: value_year {vy!r} must be null or {AU_M3_YEARS[0]}–{AU_M3_YEARS[1]}")
+        if it.get("data_note") is not None and not (isinstance(it["data_note"], str) and it["data_note"].strip()):
+            errs.append(f"{what}: data_note must be null or text")
+        if t.get("value_kind") == "resource_class" and (reg.get("source") != "ga_operating_mines_2025"
+                                                        or reg.get("status") != "Operating mine"):
+            errs.append(f"{what}: a mine must be an operating mine in GA Operating Mines 2025 (register)")
+        if it.get("type") in AU_M3_STATIONS:
+            exception = "status" in (it.get("estimates") or []) and it.get("data_note")
+            if it.get("state") in AU_NEM_ONLY and reg.get("source") != "nemweb_registration":
+                errs.append(f"{what}: a NEM station's status must come from nemweb_registration")
+            elif reg.get("source") not in AU_MARKETS and not exception:
+                errs.append(f"{what}: a station outside the market registers needs estimates ['status', …] and a data_note")
+            elif it.get("state") == "WA" and reg.get("source") not in ("wem_facilities",) and not exception:
+                errs.append(f"{what}: a WA station's status must come from wem_facilities")
         if not isinstance(it.get("estimates"), list):
             errs.append(f"{what}: estimates must be a list")
         if th.get("per") in ("site", "hex") and not (is_num(it.get("value")) and is_num(th.get("min"))
@@ -1169,6 +1199,15 @@ def check_au_m3_resources(r: Report, doc: dict, ctx: dict | None, cities: list, 
         r.fail(f"resources.json (AU M3) {e}")
     if len(errs) > 8:
         r.fail(f"resources.json (AU M3): {len(errs) - 8} more item errors")
+    seen_sites: dict[tuple, str] = {}
+    for it in items:
+        reg = it.get("register") if isinstance(it.get("register"), dict) else {}
+        for key in ((it.get("type"), "point", it.get("x"), it.get("y")),
+                    (it.get("type"), "register", reg.get("source"), tuple(reg.get("refs") or []))):
+            if key in seen_sites:
+                r.fail(f"resources.json (AU M3): {it.get('id')!r} is the same site as {seen_sites[key]!r} "
+                       f"(one item per site and type)")
+            seen_sites[key] = it.get("id")
     summary = (doc.get("summary") or {}).get("national") or {}
     for tid, t in types.items():
         if t.get("value_kind") == "resource_class" and (summary.get(tid) or {}).get("value") is not None:
@@ -1432,6 +1471,95 @@ def check_au_m3(r: Report, docs: dict, ctx: dict | None, sizes: dict | None = No
         check_au_m3_economy(r, "nation.json nation", nat["nation"], [])
 
 
+def quality_au_m3_registers(r: Report, resources, interim_dir: Path) -> None:
+    """Every mapped mine is an operating mine in the cached GA Operating Mines 2025, every NEM station's units are
+    current in the cached AEMO registration and every WEM facility is registered (skipped when the interims are
+    not here)."""
+    if not (isinstance(resources, dict) and resources.get("types")):
+        return
+    aom, nem, wem = (_interim(interim_dir, n) for n in ("ga_operating_mines_2025", "nemweb_registration",
+                                                         "wem_facilities"))
+    if not (aom and nem and wem):
+        r.note("AU M3 registers: interims not here, cross-check skipped")
+        return
+    status = defaultdict(set)
+    for m in aom["data"]["mines"]:
+        status[m["name"]].add(m["status"])
+    units, fac = nem["data"]["units"], wem["data"]["facilities"]
+    bad = []
+    for it in resources["items"]:
+        reg = it.get("register") or {}
+        refs = reg.get("refs") or []
+        if reg.get("source") == "ga_operating_mines_2025" and not all("Operating mine" in status.get(x, ()) for x in refs):
+            bad.append(f"{it['id']} (not operating: {[sorted(status.get(x, ())) for x in refs]})")
+        if reg.get("source") == "nemweb_registration":
+            fuel = AU_M3_FUEL.get(it["type"], ())
+            if not all(units.get(d, {}).get("current") for d in refs):
+                bad.append(f"{it['id']} (AEMO units not current)")
+            if any(units.get(d, {}).get("schedule") == "NON-SCHEDULED" for d in refs):
+                bad.append(f"{it['id']} (sums a NON-SCHEDULED unit)")
+            if fuel and not all(any(f in " ".join(units.get(d, {}).get("sources") or []).lower() for f in fuel)
+                                for d in refs):
+                bad.append(f"{it['id']} (sums a unit of another fuel)")
+        if reg.get("source") == "wem_facilities" and not all(c in fac for c in refs):
+            bad.append(f"{it['id']} (WEM facilities not registered)")
+    if bad:
+        r.fail(f"AU M3 registers: {len(bad)} items not confirmed by their register: {_sample(bad)}")
+    else:
+        r.ok("AU M3 registers: every mine operating (GA Operating Mines 2025), every NEM unit current, scheduled and "
+             "of the item's fuel, every WEM facility registered")
+
+
+# ---------------------------------------------------------------- date text (STYLE_AU §5.4, region au)
+
+DATE_TEXT_SKIP = {"retrieved", "url", "file", "sha256", "homepage", "period", "id", "geoid"}  # machine fields
+
+
+def check_date_text(r: Report, docs: dict) -> None:
+    """Human-readable strings must write financial years with an en dash ("2023–24") and months as "Oct 2026": FAIL
+    on a YYYY-YY financial year or a YYYY-MM month written with a hyphen. Machine fields (ISO dates in `retrieved`,
+    `period`, URLs, file names, ids) are skipped."""
+    from .core.text import is_bad_date_text
+
+    bad: dict[str, list[str]] = {}
+
+    def walk(o, path, name):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k not in DATE_TEXT_SKIP:
+                    walk(v, f"{path}.{k}", name)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, f"{path}[]", name)
+        elif isinstance(o, str):
+            hit = is_bad_date_text(o)
+            if hit:
+                bad.setdefault(name, []).append(f"{path or '.'} {hit!r}")
+
+    for name, doc in docs.items():
+        if doc is not None:
+            walk(doc, "", name)
+    # ISO dates (2017-09-08) in the lenses' human-readable text: "8 Sep 2017"
+    from .core.text import ISO_DATE
+    lens_doc = docs.get("lenses.json")
+    if isinstance(lens_doc, dict):
+        texts = [(".method", lens_doc.get("method")), (".residents.rule", (lens_doc.get("residents") or {}).get("rule"))]
+        for l in lens_doc.get("lenses") or []:
+            for k in ("description", "note", "unit", "name"):
+                texts.append((f".lenses[{l.get('id')}].{k}", l.get(k)))
+            for c in l.get("categories") or []:
+                texts.append((f".lenses[{l.get('id')}].categories.description", c.get("description")))
+        for path, t in texts:
+            m = ISO_DATE.search(t) if isinstance(t, str) else None
+            if m:
+                bad.setdefault("lenses.json", []).append(f"{path} {m.group(0)!r} (write '8 Sep 2017')")
+    for name, hits in bad.items():
+        r.fail(f"{name}: date text must read '2023–24' (en dash) and 'Oct 2026', found {len(hits)}: "
+               f"{_sample(sorted(set(hits)))}")
+    if not bad:
+        r.ok(f"date text: financial years with an en dash and months as 'Oct 2026' in {len(docs)} files")
+
+
 def check_counties(r: Report, doc, ctx: dict | None, city_ids: set | None) -> None:
     if not need_keys(r, "counties.json", doc, ["vintage", "fields", "columns", "rows"]):
         return
@@ -1499,7 +1627,7 @@ def check_sources(r: Report, doc) -> set | None:
         bad = [f for f in s["files"] if not isinstance(f, dict) or not {"file", "url", "retrieved", "sha256", "bytes"} <= f.keys()]
         if bad:
             r.fail(f"{what}: {len(bad)} file entries lack file/url/retrieved/sha256/bytes")
-        if not s["files"]:
+        if not s["files"] and not str(s.get("publisher", "")).startswith("auciv"):  # a curated list has no file
             r.warn(f"{what}: no files cited (not fetched yet?)")
     if r.count("FAIL") == fails_before:
         r.ok(f"sources.json: {len(doc)} sources, {sum(len(s['files']) for s in doc if isinstance(s, dict))} files")
@@ -1895,6 +2023,9 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     if ctx and ctx["region"] == "au":
         m3 = {n: _load(r, web_dir, n, False) for n in AU_M3_FILES}
         check_au_m3(r, dict(docs, **m3), ctx, {n: _size(web_dir / n) for n in AU_M3_FILES})
+        extra = {p.name: _load(r, web_dir, p.name, False) for p in sorted(web_dir.glob("*.json"))
+                 if p.name not in docs and p.name not in m3}
+        check_date_text(r, {**docs, **m3, **extra})
 
     r.section("data quality")
     if ctx is None:
@@ -1919,6 +2050,7 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         else:
             r.note("county coverage: Australia has no small areas yet (county = -1, counties = []; SA2/LGA in M2)")
         quality_au_world(r, ctx, docs["world.json"])
+        quality_au_m3_registers(r, docs.get("resources.json"), interim_dir)
         quality_au_hex_names(r, docs["world.json"], docs.get("nation.json"), interim_dir)
     else:
         quality_counties(r, ctx, world_interim, county_pop, gaz.get("data") if gaz else None, ratio)

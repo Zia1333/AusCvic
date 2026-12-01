@@ -111,6 +111,16 @@ ITEMS = [
 ]
 
 
+# Where each fake item's status "comes from" (resources.json `register`); refs are filled with the item's name.
+REGISTER = {"coal_plant": {"source": "nemweb_registration", "status": "current"},
+            "wind": {"source": "ga_major_power_stations", "status": "Operational"},
+            "battery": {"source": "ga_battery_storage", "status": "In Service"},
+            "lng": {"source": "lng_plants", "status": "operating (curated)"},
+            "iron": {"source": "ga_operating_mines_2025", "status": "Operating mine"},
+            "gold": {"source": "ga_operating_mines_2025", "status": "Operating mine"},
+            "lithium": {"source": "ga_operating_mines_2025", "status": "Operating mine"}}
+
+
 def lower(cls):
     """Lower bound of an AIMR class string; None for an open '<X' class."""
     if cls.startswith("<"):
@@ -150,7 +160,8 @@ def resources():
                       "value_class": cls, "value_text": text,
                       "value_year": (2026 if kinds[t] == "capacity" else 2024) if value is not None else None,
                       "detail": f"{FAKE}{st}", "state": st, "cbsa": None if off else footprint_city(cell),
-                      "offshore": off, "curated": cur, "estimates": ["point"] if cur else [], "score": score,
+                      "offshore": off, "curated": cur, "estimates": ["point"] if cur else [], "data_note": None,
+                      "register": REGISTER[t] | {"refs": [name]}, "score": score,
                       "source": next(tt[9] for tt in TYPES if tt[0] == t)})
     nat, sts = {}, {}
     def blank(t):
