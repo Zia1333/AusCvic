@@ -135,7 +135,8 @@ function auAirport(a, m) {
 function auBase(f) {
   const kind = AU_BASE_KINDS[fortKind(f.component)] || AU_BASE_KINDS.joint;
   const lines = [`<b>${esc(f.name)}</b> ${muted(esc(f.state || ""))}`, esc(kind.name)];
-  const ap = approxLine(f);
+  // military.json `locality`: the locality whose centre the base is placed at (else the generic ≈ line)
+  const ap = APPROX(f) && f.locality ? muted(`≈ Placed at the centre of ${esc(f.locality)}, not the base itself`) : approxLine(f);
   if (ap) lines.push(ap);
   return lines.join("<br>");
 }
