@@ -1233,6 +1233,41 @@ def quality_counties(r: Report, ctx: dict, world_interim: dict | None, county_po
         r.ok("county coverage: every unsampled county's centre is on a US land cell")
 
 
+def quality_au_hex_names(r: Report, w: dict, nation, interim_dir: Path) -> None:
+    """AU M2: every labelled hex (world.json `county`) names an SA2 of the state giving that hex the most residents.
+    Recomputes the SA2 weights from the abs_sa2_2021 and abs_erp_regional interims (a NOTE when they are missing)."""
+    if not w.get("counties"):
+        return
+    sa2_doc, erp_doc = _interim(interim_dir, "abs_sa2_2021"), _interim(interim_dir, "abs_erp_regional")
+    if not sa2_doc or not erp_doc:
+        r.note("hex SA2 names: abs_sa2_2021 / abs_erp_regional interims missing, not checked")
+        return
+    from .build.au_sa2 import main_state, place_sa2, sa2_people, spread_weights, state_fips_of, world_frame
+
+    grid, proj, owner, fips = world_frame(w)
+    placed = place_sa2(grid, proj, owner, fips, sa2_doc["data"]["sa2"], w.get("width"), w.get("height"))
+    codes = [s["code"] for s in placed["sa2"]]
+    if codes != [c.get("geoid") for c in w["counties"]]:
+        r.fail("hex SA2 names: world.json counties differ from the SA2 placement (rebuild world)")
+        return
+    year = (nation or {}).get("year") if isinstance(nation, dict) else None
+    parts = spread_weights(placed["samples"], placed["home"], sa2_people(codes, erp_doc["data"], year))
+    sa2_fips = [state_fips_of(s) for s in placed["sa2"]]
+    bad = []
+    for i, ps in enumerate(parts):
+        if owner[i] < 0:
+            continue
+        main = main_state(ps, sa2_fips, fips[owner[i]])
+        k = w["county"][i]
+        if main is not None and (k < 0 or sa2_fips[k] != main):
+            bad.append(f"{i} {w['counties'][k]['name'] if k >= 0 else '-'}")
+    if bad:
+        r.fail(f"hex SA2 names: {len(bad)} hexes are not named by an SA2 of the state with most of their residents: "
+               f"{_sample(bad)}")
+    else:
+        r.ok("hex SA2 names: every populated hex is named by an SA2 of the state holding most of its residents")
+
+
 def quality_au_world(r: Report, ctx: dict, w: dict) -> None:
     """Australia: every state owns hexes, no county leftovers, a land-cover summary and the relief mix."""
     owner = ctx["owner"]
@@ -1432,6 +1467,7 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         else:
             r.note("county coverage: Australia has no small areas yet (county = -1, counties = []; SA2/LGA in M2)")
         quality_au_world(r, ctx, docs["world.json"])
+        quality_au_hex_names(r, docs["world.json"], docs.get("nation.json"), interim_dir)
     else:
         quality_counties(r, ctx, world_interim, county_pop, gaz.get("data") if gaz else None, ratio)
     if isinstance(docs["cities.json"], list):

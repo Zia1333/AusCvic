@@ -79,8 +79,13 @@ class PlacementTest(unittest.TestCase):
         owner = [0, 0, 1, -1]
         samples = [[0, 0, 0, 0, 1, 1, 1], [2, 2, 2, 2, 2, 2, 2], [-1] * 7, []]
         parts = [[(0, 10.0), (1, 30.0), (3, 500.0)], [(2, 0.0)], [], []]
-        # SA2 3 (another state) gives cell 0 the most people, but the cell's own state has SA2s there
-        self.assertEqual(hex_county(samples, parts, owner, ["1", "1", "1", "8"], ["1", "8"]), [1, 2, -1, -1])
+        # cell 0 is owned by state "1", but SA2 3 (state "8") gives it most of its residents: state "8" names it
+        self.assertEqual(hex_county(samples, parts, owner, ["1", "1", "1", "8"], ["1", "8"]), [3, 2, -1, -1])
+        # SA2s 4 and 5 (state "8") together outweigh SA2 1 (state "1"), though SA2 1 alone is the biggest part
+        parts2 = [[(1, 50.0), (4, 30.0), (5, 30.0)], [(2, 0.0)], [], []]
+        self.assertEqual(hex_county(samples, parts2, owner, ["1", "1", "1", "8", "8", "8"], ["1", "8"])[0], 4)
+        # with no residents, the owner state's sample points win
+        self.assertEqual(hex_county([[3, 3, 3, 0, 0, -1, -1]], [[]], [0], ["1", "1", "1", "8"], ["1", "8"]), [0])
         self.assertEqual(hex_county(samples, parts, owner), [3, 2, -1, -1])
 
     def test_place_sa2_on_a_tiny_grid(self):
@@ -238,6 +243,23 @@ class BuiltFilesTest(unittest.TestCase):
                 self.assertTrue(l["unit"].startswith("A$"), l["id"])
             for text in (l["unit"], l["description"], l.get("note") or ""):
                 self.assertNotRegex(text, r"(?<!A)\$|\bU\.?S\b", l["id"])
+
+    def test_hex_names_follow_the_residents_state(self):
+        import copy
+        from pipeline.core.paths import INTERIM
+        if not (INTERIM / "abs_sa2_2021.json").exists() or not (INTERIM / "abs_erp_regional.json").exists():
+            self.skipTest("SA2 interims not processed")
+        nation = json.loads((WEB / "nation.json").read_text())
+        r = K.Report(quiet=True)
+        K.quality_au_hex_names(r, self.world, nation, INTERIM)
+        self.assertEqual([m for lv, m in r.lines if lv == "FAIL"], [])
+        bad = copy.deepcopy(self.world)
+        nsw = next(k for k, c in enumerate(bad["counties"]) if c["geoid"].startswith("1"))
+        canberra = next(c["cell"] for c in self.cities if c["id"] == "8ACTE")
+        bad["county"][canberra] = nsw
+        r = K.Report(quiet=True)
+        K.quality_au_hex_names(r, bad, nation, INTERIM)
+        self.assertTrue(any(lv == "FAIL" for lv, _ in r.lines))
 
     def test_every_lens_source_is_cited(self):
         ids = {s["id"] for s in json.loads((WEB / "sources.json").read_text())}

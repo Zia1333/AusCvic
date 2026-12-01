@@ -102,27 +102,43 @@ def spread_weights(samples: list[list[int]], home: list[int], people: list[float
     return parts
 
 
+def main_state(parts: list[tuple[int, float]], sa2_fips: list[str], owner_fips: str | None) -> str | None:
+    """The state (fips) whose SA2s give the cell the most residents; ties go to the owner state, then the lower
+    fips; None if the cell has no residents."""
+    by_state: dict[str, float] = {}
+    for k, p in parts:
+        if p > 0:
+            by_state[sa2_fips[k]] = by_state.get(sa2_fips[k], 0.0) + p
+    if not by_state:
+        return None
+    return min(by_state, key=lambda f: (-by_state[f], f != owner_fips, f))
+
+
 def hex_county(samples: list[list[int]], parts: list[list[tuple[int, float]]], owner: list[int],
                sa2_fips: list[str] | None = None, state_fips: list[str] | None = None) -> list[int]:
-    """world.json `county` (AU): per land cell, the SA2 giving it the most residents; with no residents, the SA2 with
-    the most of its 7 sample points; else -1. SA2s of the cell's own state come first when it has any (so the ACT's
-    hex is named by an ACT SA2, not by a bigger NSW neighbour). Ties go to the lower SA2 index (code order)."""
+    """world.json `county` (AU): per land cell, the SA2 giving it the most residents among the SA2s of the state that
+    gives it the most residents (`main_state`), so a border hex full of Canberrans is named by an ACT SA2 even if NSW
+    owns it. A cell with no residents takes the SA2 with the most of its 7 sample points, the owner state's first;
+    else -1. Ties go to the lower SA2 index (code order). Without state lists, states are ignored."""
     out = [-1] * len(owner)
+    states = sa2_fips is not None and state_fips is not None
     for i, o in enumerate(owner):
         if o < 0:
             continue
-        own = (lambda k: True) if sa2_fips is None or state_fips is None else \
-            (lambda k, f=state_fips[o]: sa2_fips[k] == f)
         people: dict[int, float] = {}
-        mine = [(k, p) for k, p in parts[i] if own(k) and p > 0]
-        for k, p in mine or parts[i]:
-            people[k] = people.get(k, 0.0) + p
-        if any(p > 0 for p in people.values()):
-            out[i] = min(people, key=lambda k: (-people[k], k))
-        else:
-            hits = Counter(k for k in samples[i] if k >= 0 and own(k)) or Counter(k for k in samples[i] if k >= 0)
-            if hits:
-                out[i] = min(hits, key=lambda k: (-hits[k], k))
+        for k, p in parts[i]:
+            if p > 0:
+                people[k] = people.get(k, 0.0) + p
+        if people:
+            main = main_state(parts[i], sa2_fips, state_fips[o]) if states else None
+            pool = [k for k in people if main is None or sa2_fips[k] == main]
+            out[i] = min(pool, key=lambda k: (-people[k], k))
+            continue
+        hits = Counter(k for k in samples[i] if k >= 0)
+        own = Counter({k: n for k, n in hits.items() if states and sa2_fips[k] == state_fips[o]})
+        pick = own or hits
+        if pick:
+            out[i] = min(pick, key=lambda k: (-pick[k], k))
     return out
 
 
