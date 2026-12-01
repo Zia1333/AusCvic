@@ -67,7 +67,7 @@ async function main() {
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
     loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
   ]);
-  setLocale(world);
+  setLocale(world, { sources });
   // Money prefix: nation.json `currency` ("AUD" → A$); an AU build without it (M0) is still Australian dollars.
   setCurrency(nation.currency || (L().region === "au" ? "AUD" : "USD"));
   const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };

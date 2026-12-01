@@ -60,7 +60,8 @@ const PROFILES = {
     searchPlaceholder: (hasCities) => (hasCities ? "Search cities & states" : "Search states & territories"),
     // DATA_CONTRACTS.md "Other files in AU (M0)": counties.json and every optional map-layer file are not written in
     // AU, so the app does not request them (no 404s). Drop a name here when the AU pipeline starts writing it.
-    // citizens.json is written from M1 (DATA_CONTRACTS.md "AU M1").
+    // citizens.json is written from M1 (DATA_CONTRACTS.md "AU M1"). counties (M2), districts and wonders (M3) are
+    // dropped by setLocale once the data shows they exist.
     absentData: ["counties", "districts", "infrastructure", "trade", "military", "wonders", "disasters"],
     // Cities: the 8 Greater Capital City Statistical Areas and Significant Urban Areas (cities.json `kind`).
     cityKind: (c) => (c?.kind === "gccsa" ? "Greater Capital City" : c?.kind === "sua" ? "Significant Urban Area" : "City"),
@@ -85,13 +86,24 @@ const PROFILES = {
 
 let current = PROFILES[REGION.US];
 
-/** Pick the profile for a world.json (call once, before any panel renders). */
-export function setLocale(world) {
+// AU M3: a source's sources.json `used_for` names the file it feeds ("Districts: jobs by place of work …", "Wonders:
+// World Heritage properties", DATA_CONTRACTS.md "AU M3" sources.json), so a build whose sources cite it wrote that file.
+const USED_FOR = { districts: /^Districts\b/i, wonders: /^Wonders\b/i };
+const usedFor = (sources, re) => (Array.isArray(sources) ? sources : []).some((s) =>
+  (Array.isArray(s?.used_for) ? s.used_for : [s?.used_for]).some((u) => re.test(String(u ?? "").trim())));
+
+/** Pick the profile for a world.json (call once, before any panel renders). data: {sources} (sources.json or null). */
+export function setLocale(world, data = {}) {
   current = PROFILES[worldRegion(world)] || PROFILES[REGION.US];
+  if (current.region !== REGION.AU) return current;
+  const present = new Set();
   // AU M2: counties.json (the SA2 table) is written together with world.json `counties` (the mapped SA2s), so a
   // world with SA2s has the file and the app may request it; before M2 it stays absent (no 404).
-  if (current.region === REGION.AU && Array.isArray(world?.counties) && world.counties.length > 0 && current.absentData.includes("counties")) {
-    current = { ...current, absentData: current.absentData.filter((n) => n !== "counties") };
+  if (Array.isArray(world?.counties) && world.counties.length > 0) present.add("counties");
+  // AU M3: districts.json and wonders.json exist once sources.json credits a source for them.
+  for (const [name, re] of Object.entries(USED_FOR)) if (usedFor(data?.sources, re)) present.add(name);
+  if ([...present].some((n) => current.absentData.includes(n))) {
+    current = { ...current, absentData: current.absentData.filter((n) => !present.has(n)) };
   }
   return current;
 }
