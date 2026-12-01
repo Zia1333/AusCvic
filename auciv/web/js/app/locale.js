@@ -188,5 +188,17 @@ export function regionText(text) {
 /** Financial years in display text take an en dash: "2025-26" → "2025–26" (only a year followed by the next year's
  * two digits, so months such as "2026-10" and dates are left alone). Data strings keep their hyphen. */
 export function fyDash(text) {
-  return String(text ?? "").replace(/\b((?:19|20)\d\d)-(\d\d)\b/g, (m, y, n) => ((+y + 1) % 100 === +n ? `${y}–${n}` : m));
+  return String(text ?? "")
+    .replace(/\b((?:19|20)\d\d)-(\d\d)\b/g, (m, y, n) => ((+y + 1) % 100 === +n ? `${y}–${n}` : m))
+    .replace(QUARTER_RE, (m, y, q) => quarterLabel(`${y}-Q${q}`));
+}
+
+// Quarters (e.g. home_value_basis.period "2026-Q3") display in the ABS style, named after the quarter's last month:
+// "Sep qtr 2026". The data keeps the machine format.
+const QUARTER_END = ["Mar", "Jun", "Sep", "Dec"];
+const QUARTER_RE = /\b((?:19|20)\d\d)-Q([1-4])\b/g;
+/** "2026-Q3" → "Sep qtr 2026" (any other text is returned as it is). */
+export function quarterLabel(period) {
+  const m = /^((?:19|20)\d\d)-Q([1-4])$/.exec(String(period ?? "").trim());
+  return m ? `${QUARTER_END[+m[2] - 1]} qtr ${m[1]}` : String(period ?? "");
 }

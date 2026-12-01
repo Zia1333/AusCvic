@@ -7,7 +7,7 @@ import { createTable } from "../../core/table.js";
 import { createScatter } from "../../core/scatter.js";
 import { section, tiles, segmented, lensButton, sourcesHtml, topBy, frameBtn } from "../../core/view.js";
 import { rowsHighlight } from "../../core/data.js";
-import { L, monthLabel, labourForceLabel } from "../../../../app/locale.js";
+import { L, monthLabel, labourForceLabel, quarterLabel } from "../../../../app/locale.js";
 import { nameHtml, ax } from "./shared.js";
 
 export function mount(ctx) {
@@ -20,7 +20,7 @@ export function mount(ctx) {
 
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Household income", value: dollars(n.median_income), sub: `median per year; rent ${dollars(n.median_rent)}/mo (Census ${data.census})` },
-    { label: "Dwelling price", value: money(n.home_value), sub: hvb ? `${hvb.stat}, ${hvb.period}` : "" },
+    { label: "Dwelling price", value: money(n.home_value), sub: hvb ? `${hvb.stat}, ${quarterLabel(hvb.period)}` : "" },
     { label: "Unemployment", value: pct(lf?.rate ?? n.unemployment), sub: lf ? labourForceLabel(lf) : `Census ${data.census}` },
   ]));
 
@@ -62,7 +62,7 @@ export function mount(ctx) {
   selInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) clearSel(); });
 
   // --- housing table --------------------------------------------------------------------------------------------
-  const hBody = section(el, { title: "Housing costs", note: `House prices are published for the capital cities only (ABS median established house price${hvb ? `, ${esc(hvb.period)}` : ""}); states show the ABS mean dwelling price. Other cities have no official figure (–). Mortgage repayments are a housing cost, not a home value.` });
+  const hBody = section(el, { title: "Housing costs", note: `House prices are published for the capital cities only (ABS median established house price${hvb ? `, ${esc(quarterLabel(hvb.period))}` : ""}); states show the ABS mean dwelling price. Other cities have no official figure (–). Mortgage repayments are a housing cost, not a home value.` });
   let hLevel = "metros";
   segmented(hBody, { label: "Areas", value: hLevel, options: [{ value: "metros", label: "Cities" }, { value: "states", label: L().statesLabel }], onChange: (v) => { hLevel = v; drawHousing(); } });
   const hCols = () => [
@@ -174,7 +174,7 @@ export function mount(ctx) {
   drawU();
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["abs_census_gcp_2021", "rdh_rent_affordability", "abs_dwelling_prices", "abs_seifa_2021_sa2", "abs_labour_force"], [
-    `Incomes, rents, mortgages and the Census unemployment rate are from Census night ${data.census}, in ${data.census} dollars; house prices are ${esc(hvb?.period || "the latest quarter")}. Price ÷ income divides figures years apart.`,
+    `Incomes, rents, mortgages and the Census unemployment rate are from Census night ${data.census}, in ${data.census} dollars; house prices are ${esc(hvb?.period ? quarterLabel(hvb.period) : "the latest quarter")}. Price ÷ income divides figures years apart.`,
     "House prices: medians of established house transfers for the capitals; states and Australia show the mean price of all residential dwellings, a different measure.",
     "Rent burden is the share of renting households paying more than 30% of household income on rent (Census RAID).",
     "SEIFA scores rank areas, not people: a mid-ranked SA2 can hold disadvantaged households. Hexes on the map average SA2 scores.",
