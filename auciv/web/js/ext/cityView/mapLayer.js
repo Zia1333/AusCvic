@@ -84,6 +84,60 @@ function tentMark(ctx, x, y, r) {
 
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
+// A district plaque's label: its short name (AU: the catalog name) and LQ, "Arts precinct ×2.0".
+export const plaqueLabel = (d) => `${clip(d.short || "", 22)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`;
+const plaqueFont = (r) => `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
+
+/** The screen rect (css px) a district plaque covers, with its label when `label`. */
+export function plaqueRect(ctx, d, sx, sy, r, label) {
+  if (!label) return { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
+  ctx.font = plaqueFont(r);
+  const tw = ctx.measureText(plaqueLabel(d)).width + 10;
+  return { x: Math.min(sx - r, sx - tw / 2), y: sy - r, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r };
+}
+
+/**
+ * A district plaque in screen space (css px): a hex in the district colour with its icon and, when `label`, a pill
+ * under it with the name and LQ. d = {short, lq, color, icon}. Used by the City View map layer and the art gallery.
+ */
+export function paintDistrictPlaque(ctx, d, sx, sy, r, label) {
+  let txt = "", tw = 0;
+  if (label) {
+    ctx.font = plaqueFont(r);
+    txt = plaqueLabel(d);
+    tw = ctx.measureText(txt).width + 10;
+  }
+  ctx.textBaseline = "middle";
+  hexScreen(ctx, sx, sy, r);
+  const grd = ctx.createLinearGradient(sx, sy - r, sx, sy + r);
+  grd.addColorStop(0, d.color);
+  grd.addColorStop(1, "rgba(10,14,20,.92)");
+  ctx.fillStyle = grd;
+  ctx.globalAlpha = 0.92;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = Math.max(1.5, r * 0.09);
+  ctx.strokeStyle = "#120d06";
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  ctx.strokeStyle = "#e8c77a";
+  ctx.stroke();
+  const iy = sy - (label ? r * 0.08 : 0);
+  if (!(d.icon && hasIcon(d.icon) && drawIcon(ctx, d.icon, sx, iy, r * 1.05, { bg: d.color }))) tentMark(ctx, sx, iy, r);
+  if (label) {
+    const ty = sy + r * 0.98;
+    roundRect(ctx, sx - tw / 2, ty - 7, tw, 14, 7);
+    ctx.fillStyle = "rgba(8,12,18,.92)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(232,199,122,.7)";
+    ctx.stroke();
+    ctx.fillStyle = "#f3e6c4";
+    ctx.textAlign = "center";
+    ctx.fillText(txt, sx, ty + 0.5);
+  }
+}
+
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
@@ -186,44 +240,9 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
     const plaques = []; // laid out first (they win every collision), drawn after the pills
     const plaque = (d, sx, sy, r, label) => plaques.push([d, sx, sy, r, label]);
     const drawPlaque = (d, sx, sy, r, label) => {
-      let txt = "", tw = 0;
-      if (label) {
-        ctx.font = `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
-        txt = `${clip(d.short || "", 18)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`;
-        tw = ctx.measureText(txt).width + 10;
-      }
-      const rect = label
-        ? { x: Math.min(sx - r, sx - tw / 2), y: sy - r, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r }
-        : { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
+      const rect = plaqueRect(ctx, d, sx, sy, r, label);
       if (!mine(rect)) return;
-      hexScreen(ctx, sx, sy, r);
-      const grd = ctx.createLinearGradient(sx, sy - r, sx, sy + r);
-      grd.addColorStop(0, d.color);
-      grd.addColorStop(1, "rgba(10,14,20,.92)");
-      ctx.fillStyle = grd;
-      ctx.globalAlpha = 0.92;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = Math.max(1.5, r * 0.09);
-      ctx.strokeStyle = "#120d06";
-      ctx.stroke();
-      ctx.lineWidth = Math.max(1, r * 0.05);
-      ctx.strokeStyle = "#e8c77a";
-      ctx.stroke();
-      const iy = sy - (label ? r * 0.08 : 0);
-      if (!(d.icon && hasIcon(d.icon) && drawIcon(ctx, d.icon, sx, iy, r * 1.05, { bg: d.color }))) tentMark(ctx, sx, iy, r);
-      if (label) {
-        const ty = sy + r * 0.98;
-        roundRect(ctx, sx - tw / 2, ty - 7, tw, 14, 7);
-        ctx.fillStyle = "rgba(8,12,18,.92)";
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = "rgba(232,199,122,.7)";
-        ctx.stroke();
-        ctx.fillStyle = "#f3e6c4";
-        ctx.textAlign = "center";
-        ctx.fillText(txt, sx, ty + 0.5);
-      }
+      paintDistrictPlaque(ctx, d, sx, sy, r, label);
     };
     if (Rpx >= 9) {
       const r = Math.max(9, Math.min(30, Rpx * 0.42));
@@ -244,12 +263,7 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
       }
     }
 
-    const plaqueRects = plaques.map(([d, sx, sy, r, label]) => {
-      if (!label) return { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
-      ctx.font = `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
-      const tw = ctx.measureText(`${clip(d.short || "", 18)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`).width + 10;
-      return { x: Math.min(sx - r, sx - tw / 2), y: sy - r, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r };
-    });
+    const plaqueRects = plaques.map(([d, sx, sy, r, label]) => plaqueRect(ctx, d, sx, sy, r, label));
 
     // 1. Tile yields: [people ≈12K | land 41%] under each footprint hex (not the city's own hex: its banner). They
     //    give way to the plaques and to each other; on phones only the five most populous hexes get one.
