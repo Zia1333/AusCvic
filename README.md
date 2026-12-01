@@ -66,11 +66,12 @@ auciv/                    the app (forked from usaciv)
   web/                    the static site: index.html, js/ (render, ui, ext/ for City View, advisors, layers), data/
   tests/                  unittest suite and small hand-made fixtures
   docs/DATA_CONTRACTS.md  the JSON contract between pipeline and browser
-  LICENSE                 MIT (usaciv)
+  LICENSE                 MIT (usaciv, plus the auciv contributors)
+  CREDITS.md              every dataset, its licence and the attribution it requires
 docs/AU_SOURCES.md        vetted Australian sources, licences and open questions
 docs/STYLE_AU.md          visual style guide
 REFERENCE_usaciv.md       teardown of the original app
-CREDITS.md                every dataset, its licence and the attribution it requires
+LICENSE                   the same MIT licence, at the root for GitHub
 ```
 
 ## Branches
@@ -106,6 +107,6 @@ auciv handles them like this (see [docs/STYLE_AU.md §5.3](docs/STYLE_AU.md)):
 - **Code:** MIT, inherited from usaciv. The original copyright line, "Copyright (c) 2026 Andrej Karpathy", is kept
   in [auciv/LICENSE](auciv/LICENSE), followed by a line for the auciv contributors' own changes.
 - **Data:** not covered by the MIT licence. Each dataset keeps its own licence (mostly CC BY). The full list with
-  the required attribution wording is in **[CREDITS.md](CREDITS.md)**.
+  the required attribution wording is in **[auciv/CREDITS.md](auciv/CREDITS.md)**.
 - **Art:** inspired by turn-based 4X strategy games, but every glyph, icon and texture is original and drawn in code.
   auciv is not affiliated with or endorsed by any game publisher, or by any agency whose data it uses.

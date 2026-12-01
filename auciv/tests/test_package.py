@@ -25,6 +25,7 @@ class PackageNamesTest(unittest.TestCase):
                 (web / rel).parent.mkdir(parents=True, exist_ok=True)
                 (web / rel).write_text("x")
             (root / "README.md").write_text("readme")
+            (root / "CREDITS.md").write_text("credits")
             (root / "pipeline").mkdir()
             (root / "pipeline" / "x.py").write_text("pass")
             (root / "usaciv.zip").write_bytes(b"stale")  # an old-name output is cleared away
@@ -41,6 +42,7 @@ class PackageNamesTest(unittest.TestCase):
                 self.assertNotIn("auciv/dev/art.html", names)  # dev pages stay out of the site
                 src = zipfile.ZipFile(io.BytesIO(z.read("auciv/auciv-source.zip"))).namelist()
             self.assertIn("auciv/README.md", src)
+            self.assertIn("auciv/CREDITS.md", src)  # data attribution ships with the source
             self.assertIn("auciv/web/dev/art.html", src)
             self.assertFalse(any("usaciv" in n for n in names + src))
 

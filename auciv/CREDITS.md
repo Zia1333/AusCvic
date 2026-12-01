@@ -1,10 +1,10 @@
 # Credits and data attribution
 
 auciv is a fork of **usaciv** by **Andrej Karpathy** ([karpathy.ai/usaciv](https://karpathy.ai/usaciv)). The code is
-used under the MIT licence; see [auciv/LICENSE](auciv/LICENSE). That licence covers the **code only**. Every dataset
-below keeps its own licence, and the files in `auciv/web/data/` are derived from them.
+used under the MIT licence; see [LICENSE](LICENSE). That licence covers the **code only**. Every dataset
+below keeps its own licence, and the files in `web/data/` are derived from them.
 
-This list is generated from `auciv/web/data/sources.json`: the `dev` build plus the M4 additions on `pipeline/m4`
+This list is generated from `web/data/sources.json`: the `dev` build plus the M4 additions on `pipeline/m4`
 (marked *M4*). That makes **34 datasets**: 33 from ten publishers, plus one list curated by auciv. In the app, the **Almanac → Sources** lists the same
 datasets with every downloaded file, its URL, retrieval date, size and sha256. If you reuse the data, keep these
 attributions.
@@ -146,7 +146,7 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
 - **Defence bases were transcribed by hand, facts only.** defence.gov.au is © Commonwealth of Australia, all rights
   reserved, with no Creative Commons licence. The Base induction directory refuses scripted clients, so it was read in
   a browser on 1 Dec 2026 and only facts were copied: base names, the service each is listed under, and its state
-  (`auciv/pipeline/config/defence_bases_2026-12-01.csv`). No page text, crests, badges or images are used. 57 of the
+  (`pipeline/config/defence_bases_2026-12-01.csv`). No page text, crests, badges or images are used. 57 of the
   64 entries are kept (offices and regional groupings left out). Positions are ABS locality centroids (≈), not base
   boundaries, and nothing about units, capabilities or personnel is shown.
 - **WA LNG capacities were deliberately not used.** The WA Government's *Western Australia LNG profile* (July 2026)
@@ -159,7 +159,10 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
   - OpenStreetMap (ODbL): not used, because the derived database would have to be share-alike.
 - **Changes made by auciv.** Boundaries are simplified and reprojected to Australian Albers; figures are summed or
   shared onto the 50 km hex grid and onto cities. Estimates are marked ≈ in the app and explained in the Almanac.
-- **First Nations places.** See [Respect for First Nations places](README.md#respect-for-first-nations-places).
+- **First Nations places.** The six World Heritage properties inscribed for First Nations cultural values are shown
+  only as a plain emblem, with nothing of the place depicted. The Traditional Owners are named where the property's
+  management names them, following Parks Australia's guidance and the ICIP principles (`docs/STYLE_AU.md` §5.3 in
+  the repository).
 
 ## Still UNVERIFIED
 

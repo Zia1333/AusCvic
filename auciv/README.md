@@ -5,7 +5,7 @@ an Australian port of **[usaciv](https://karpathy.ai/usaciv)** by **Andrej Karpa
 
 **The project overview is in the [root README](../README.md).** It covers features by milestone, how real data is
 handled, branches and respect for First Nations places. Every dataset and its required attribution is in
-[CREDITS.md](../CREDITS.md). This file covers working on the code.
+[CREDITS.md](CREDITS.md). This file covers working on the code.
 
 It is a static site: plain ES modules and Canvas 2D, with no framework, no npm and no build step. The data comes from a
 small Python pipeline that uses only the standard library and needs no API keys.
@@ -54,7 +54,7 @@ The flow is always **source → interim → builder → web/data**:
 - **Builders** put data onto the shared hex grid (50 km corner to corner). They declare `REQUIRES` and
   `PRODUCES`, run in dependency order, and are skipped when they are up to date.
 - **`catalog`** writes `sources.json` from the source registry and download manifests (URL, sha256, size, date).
-  This is the Almanac's bibliography and the basis of [CREDITS.md](../CREDITS.md).
+  This is the Almanac's bibliography and the basis of [CREDITS.md](CREDITS.md).
 - **`check`** is the gate. Every line is PASS, NOTE, WARN or FAIL, and any FAIL exits 1.
 - The region is `au` by default (`[tool.auciv] region` in `pyproject.toml`). The original US sources are still in
   the code, and `--region us` selects them.
@@ -85,7 +85,7 @@ uv run python -m unittest discover -s tests           # tests
 2. Write `pipeline/sources/<name>.py` with a `Source` subclass and a `SourceInfo` whose `license` holds the exact
    attribution wording.
 3. Agree any new JSON shape in `docs/DATA_CONTRACTS.md` before writing code. Then use the source from a builder.
-4. Run `fetch`, `process`, `build --deps <builder>` and `check`. Then add the dataset to `../CREDITS.md`.
+4. Run `fetch`, `process`, `build --deps <builder>` and `check`. Then add the dataset to `CREDITS.md`.
 
 ## Reading the map honestly
 
@@ -100,5 +100,5 @@ uv run python -m unittest discover -s tests           # tests
 ## Licence
 
 The code is MIT-licensed ([LICENSE](LICENSE)), and the original copyright of Andrej Karpathy is kept. The licence
-covers the code, not the data; see [CREDITS.md](../CREDITS.md). Every glyph, icon and texture is original and drawn
+covers the code, not the data; see [CREDITS.md](CREDITS.md). Every glyph, icon and texture is original and drawn
 in code. The project is not affiliated with any game publisher.
