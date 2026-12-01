@@ -22,6 +22,9 @@ import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS } from ".
 import { drawCitizen, citizenSVG, CITIZEN_KINDS, CITIZEN_ROWS } from "../js/render/art/people.js";
 import { createModel, SITE_RULES } from "../js/ext/layers/model.js";
 import { fixtureURL } from "../js/devFixture.js";
+// Namespace import, so a figures.js without the gallery API (auFigureList, figureCanvas's region option) still loads.
+import * as FIG from "../js/ext/cityView/figures.js";
+import { setLocale, L } from "../js/app/locale.js";
 import { makeLayers } from "../js/ext/layers/layers.js";
 
 const R = 25; // km, as in world.json
@@ -1076,13 +1079,19 @@ function renderSites() {
   });
 }
 
-function renderCitizens() {
+async function renderCitizens() {
   const sec = section("citizens", "Citizens",
-    "<code>render/art/people.js</code>: every citizen kind of citizens.json, by row, drawn by <code>drawCitizen()</code> on canvas at " +
-    "16, 24, 40 and 64 px (one neutral skin tone for every figure), then five variants (hair colour and a slight clothing shade only), greyed (<code>dim</code>) and on a disk; the last line is the HTML " +
-    "version (<code>citizenSVG()</code>) at 28 px.");
+    "First the <b>AU set</b>: the City View's Citizens figures for the Census 2021 categories of citizens.json " +
+    "(<code>ext/cityView/figures.js figureCanvas()</code>), each with its AU label and swatch, by row. Then the " +
+    "<b>US reference set</b> from usaciv (<code>render/art/people.js</code>), which the AU map does not show.");
+  await renderCitizensAU(sec);
+  const us = tierBlock(sec, "US reference set <span class=\"ref\">usaciv · not shown in AU</span>",
+    "render/art/people.js: every US citizen kind, by row, drawn by drawCitizen() at 16, 24, 40 and 64 px (one neutral skin " +
+    "tone for every figure), then five variants (hair colour and a slight clothing shade only), greyed (dim) and on a disk; " +
+    "the last line is the HTML version (citizenSVG()) at 28 px. Labels are the US Census (ACS) categories.");
+  us.querySelector("h3").style.marginTop = "18px";
   for (const [row, kinds] of Object.entries(CITIZEN_ROWS)) {
-    const block = tierBlock(sec, row);
+    const block = tierBlock(sec, `${row} <span class="ref">US reference</span>`);
     const sizes = [16, 24, 40, 64];
     const colW = 210, rowH = 86;
     const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
@@ -1114,6 +1123,90 @@ function renderCitizens() {
     html.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px";
     html.innerHTML = kinds.map((kind, k) => citizenSVG(kind, { size: 28, title: CITIZEN_KINDS[kind].label })).join("");
     block.appendChild(html);
+  }
+}
+
+// The AU set. Against figures.js's gallery API (auFigureList, figureCanvas(..., {region})) when it has one; otherwise
+// from citizens.json's groups, with the app locale switched to AU around each synchronous figures.js call (figures.js
+// reads the region from the locale), then switched back.
+const AU_LOCALE_WORLD = { projection: { crs: "EPSG:3577" } }; // terrain.js worldRegion → "au"
+function inRegion(region, fn) {
+  const was = L().region;
+  if (was === region) return fn();
+  setLocale(region === "au" ? AU_LOCALE_WORLD : {});
+  try {
+    return fn();
+  } finally {
+    setLocale(was === "au" ? AU_LOCALE_WORLD : {});
+  }
+}
+const auColor = (row, key) => inRegion("au", () => FIG.categoryColor(row, key, "au"));
+const auFigure = (row, key, cssH, dpr) => inRegion("au", () => FIG.figureCanvas(row, key, cssH, dpr, { region: "au" }));
+
+async function auFigureRows() {
+  if (typeof FIG.auFigureList === "function") return { list: FIG.auFigureList(), api: true };
+  const cz = await fetch(fixtureURL("citizens") || "../data/citizens.json").then((r) => {
+    if (!r.ok) throw new Error(`data/citizens.json: HTTP ${r.status}`);
+    return r.json();
+  });
+  const list = Object.entries(cz.groups || {}).flatMap(([row, gs]) =>
+    (gs || []).map((g) => ({ row, key: g.key, label: g.label, color: auColor(row, g.key) })));
+  return { list, api: false };
+}
+
+async function renderCitizensAU(sec) {
+  if (typeof FIG.figureCanvas !== "function") {
+    sec.insertAdjacentHTML("beforeend", "<p class=\"err\">ext/cityView/figures.js has no figureCanvas(), so there is no AU set.</p>");
+    return;
+  }
+  let got;
+  try {
+    got = await auFigureRows();
+  } catch (err) {
+    sec.insertAdjacentHTML("beforeend", `<p class="err">Could not list the AU citizen figures (${err.message}).</p>`);
+    return;
+  }
+  const { list, api } = got;
+  const head = tierBlock(sec, "AU set <span class=\"ref au\">Census 2021 · shown in AU</span>",
+    api ? "figures.js auFigureList()" : "citizens.json groups (figures.js has no auFigureList() yet)");
+  head.querySelector("h3").style.marginTop = "6px";
+  if (!list.length) {
+    sec.insertAdjacentHTML("beforeend", "<p>citizens.json has no AU categories.</p>");
+    return;
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const rows = [...new Set(list.map((f) => f.row))];
+  const sizes = [24, 40, 64];
+  for (const row of rows) {
+    const items = list.filter((f) => f.row === row);
+    const block = tierBlock(sec, `${row} <span class="ref au">AU</span>`, `${items.length} categories`);
+    const box = document.createElement("div");
+    box.className = "scroll figs";
+    for (const it of items) {
+      const color = it.color || auColor(row, it.key);
+      const cell = document.createElement("div");
+      cell.className = "fig";
+      const strip = document.createElement("div");
+      strip.className = "row";
+      for (const h of sizes) {
+        // Copy the cached figure: figures.js hands back one shared canvas per (row, key, size), so it must not be
+        // moved into the page.
+        const src = auFigure(row, it.key, h, DEVICE_DPR);
+        const cv = document.createElement("canvas");
+        cv.width = src.width;
+        cv.height = src.height;
+        cv.style.width = `${Math.round((h * 2) / 3)}px`;
+        cv.style.height = `${h}px`;
+        cv.getContext("2d").drawImage(src, 0, 0);
+        strip.appendChild(cv);
+      }
+      cell.appendChild(strip);
+      cell.insertAdjacentHTML("beforeend",
+        `<span><i class="swatch" style="background:${esc(color)}"></i>${esc(it.label)}</span><code style="font-size:10px">${esc(it.key)} · ${esc(color)}</code>`);
+      cell.title = `${row} / ${it.key}`;
+      box.appendChild(cell);
+    }
+    block.appendChild(box);
   }
 }
 
