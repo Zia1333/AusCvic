@@ -2,6 +2,8 @@
 
 ## AU changelog
 
+* 2026-12-01 citizens.json (AU): + `base` per row and a completeness rule (total within 5% of base, no zero category
+  in areas over 10,000); `other_overseas` is the sum of G09's other birthplace columns; degree shares are aged 25+.
 * 2026-12-01 AU M1 wording: `unemployment_latest.basis` is the ABS series type verbatim ("Trend" for states,
   "Seasonally Adjusted" for the nation); the US cities.json example notes the AU `rent_burden` (RAID > 30% share);
   cross-border `states` order by ERP 2025; sources.json `used_for` names the fields each source covers.
@@ -499,6 +501,13 @@ Differences from the US:
 * `reliable` is always `true` (the Census is a full count, not a survey); the "micropolitan" warning never shows.
 * `total` = the sum of the row's category counts (perturbation, see above); "not stated" and "inadequately
   described" are in no category and not in the total.
+* `base` **(new, AU rows)**: the row's universe from published totals minus what the row leaves out: workforce = G43
+  employed − occupation not stated; age = G01 persons; commute = G43 employed − did not go to work − not stated;
+  education = G01 persons 25+ − level inadequately described / not stated (25+); nativity = G01 persons − birthplace
+  not stated. `pipeline check` fails when `|total / base − 1| > 5%` or when a category is exactly 0 in an area of over
+  10,000 people; the build also fails when `nativity.foreign_born` is more than 1 point off G01's
+  Birthplace_Elsewhere ÷ (Australia + Elsewhere). Every DataPack column is read from an explicit table (column
+  names such as `P_Tot_Tot` repeat across tables). Degree shares are of people **aged 25+** (QuickStats uses 15+).
 * Category keys (display order) and what they count:
 
 | row (UI title) | universe | categories |
