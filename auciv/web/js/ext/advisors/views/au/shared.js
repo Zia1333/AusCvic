@@ -74,3 +74,12 @@ export const nameHtml = (r) => `${esc(r.name)}${r.sub ? ` <span class="sub">${es
 
 /** Text with a ≈ prefix when the row's value is an estimate. */
 export const ax = (r, key, text) => `${r?.est?.has(key) && text !== "–" ? "≈ " : ""}${text}`;
+
+/** How a city/state measure was obtained: the Census figure, or (≈) a hex average where it is missing. */
+export function sourceNote(data, key) {
+  const rows = [...data.levels.states.rows, ...data.levels.metros.rows].filter((r) => Number.isFinite(r.v[key]));
+  const est = rows.filter((r) => r.est?.has(key)).length;
+  if (!est) return "Each city, state and territory shows its own Census figure.";
+  if (est === rows.length) return "≈ States and cities are hex averages: their hexes weighted by residents, not ABS figures.";
+  return "Cities, states and territories show their own Census figure; ≈ marks a hex average where none is published.";
+}

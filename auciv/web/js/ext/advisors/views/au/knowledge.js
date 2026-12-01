@@ -7,7 +7,7 @@ import { createTable } from "../../core/table.js";
 import { section, tiles, segmented, mapPicker, sourcesHtml, topBy } from "../../core/view.js";
 import { rowsHighlight } from "../../core/data.js";
 import { L } from "../../../../app/locale.js";
-import { levelLens, nameHtml, ax } from "./shared.js";
+import { levelLens, nameHtml, ax, sourceNote } from "./shared.js";
 
 export async function mount(ctx) {
   const { app, data, el, link } = ctx;
@@ -42,7 +42,7 @@ export async function mount(ctx) {
   });
 
   // --- degrees --------------------------------------------------------------------------------------------------
-  const dBody = section(el, { title: "Degrees", note: `People aged 25+ with a bachelor degree or higher, of those whose level was stated (Census ${data.census}; Australia ${pct(natDeg)}). Cities are their own Census figure; ≈ states are means of their hexes weighted by residents.` });
+  const dBody = section(el, { title: "Degrees", note: `People aged 25+ with a bachelor degree or higher, of those whose level was stated (Census ${data.census}; Australia ${pct(natDeg)}). ${esc(sourceNote(data, "bachelors"))}` });
   let dLevel = "metros";
   const dHost = document.createElement("div");
   segmented(dBody, { label: "Areas", value: dLevel, options: [{ value: "metros", label: "Cities" }, { value: "states", label: L().statesLabel }], onChange: (v) => { dLevel = v; drawDeg(); } });

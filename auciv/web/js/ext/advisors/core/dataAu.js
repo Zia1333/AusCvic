@@ -30,6 +30,19 @@ const CZ_EXACT = {
   transit: (c) => c?.commute?.shares?.transit,
 };
 
+// AU M4: the official Census 2021 values for each city, state and Australia (the `census` block). Preferred over the
+// ≈ hex average, which stays only as a fallback where the block or its value is missing.
+export const CENSUS_KEYS = ["median_age", "veterans", "bachelors", "faith", "health", "transit"];
+const censusOf = (o) => Object.fromEntries(CENSUS_KEYS.map((k) => [k, o?.census?.[k]]).filter(([, v]) => Number.isFinite(v)));
+const CENSUS_DESC = {
+  median_age: "Median age of persons (G02).",
+  veterans: "People 15+ who previously served in the ADF (not currently serving) ÷ people 15+ whose service was stated (G22).",
+  bachelors: "People 25+ with a bachelor degree or higher ÷ people 25+ whose level was stated.",
+  faith: "People with a religious affiliation per 100 who answered the optional question (G14).",
+  health: "Share with one or more long-term health conditions, age-standardised to the 2021 Australian population (G20).",
+  transit: "Share of people who travelled to work by train, bus, ferry or tram (G62); Census day 10 Aug 2021, Sydney and Melbourne in lockdown.",
+};
+
 export function buildDataAU(app) {
   const { cities = [], states = [], nation = {}, counties, resources, sources = [] } = app.data;
   const citizens = app.data.citizens || null;
@@ -175,9 +188,14 @@ export function buildDataAU(app) {
     const l = lens(lensId);
     return `${HEX_AVG_LABEL}: ${scope.toLowerCase()}'s hexes averaged, each weighted by its estimated residents (lenses.json); not an ABS figure for the area.${l?.note ? ` ${l.note}` : ""} Measure: ${l?.description ? l.description.replace(/\s*Colours span.*$/, "") : l?.name || ""}`;
   };
-  const lensField = (key, scope, approx = true, extra = {}) => {
+  const lensField = (key, scope, approx = true, extra = {}, rows = null) => {
     const id = HEX[key], l = lens(id);
     if (!l) return null;
+    // Official where every row of the level has its Census value (the hex average only fills gaps, marked per row).
+    if (rows && CENSUS_KEYS.includes(key) && rows.every((r) => !r.est.has(key))) {
+      approx = false;
+      extra = { ...extra, source: "abs_census_gcp_2021", description: `Census ${census}, the ABS figure for the ${scope.replace(/^The /, "").toLowerCase()}: ${CENSUS_DESC[key]}` };
+    }
     const label = { median_age: "Median age", foreign_born: "Born overseas", veterans: "Veterans", bachelors: "Degrees", rent_wk: "Rent / week", transit: "Public transport", homeownership: "Homeowners", health: "Long-term conditions", faith: "Religious affiliation", disasters: "Disasters since 2017" }[key] || l.name;
     return F(key, label, l.format === "years" ? "years" : l.format === "usd" ? "usd" : l.format === "int" ? "float" : l.format, {
       unit: l.unit, higher_is: l.higher_is, source: l.source, lens: id, group: groupOf(key), approx,
@@ -215,13 +233,13 @@ export function buildDataAU(app) {
   const stateRows = (Array.isArray(states) ? states : []).map((s, idx) => {
     const hex = rollHex(stateCells.get(idx) || []);
     const v = {
-      name: s.name, abbr: s.abbr, ...econValues(s), ...sa2Of(sa2.states, s.abbr), ...hex,
+      name: s.name, abbr: s.abbr, ...econValues(s), ...sa2Of(sa2.states, s.abbr), ...hex, ...censusOf(s),
       unemp_latest: s.unemployment_latest?.rate ?? null,
       gdp_outside: ratio(s.gdp_outside_cities, s.gdp),
       ...Object.fromEntries(LAND_KEYS.map((k) => [`land_${k}`, s.land?.[k] ?? null])),
       energy_mw: s.energy ? s.energy.total : null, ...siteCounts(sitesByState.get(s.abbr)),
     };
-    return { key: s.abbr, name: s.name, sub: s.abbr, level: "states", ref: idx, v, est: estOf(s, [...Object.keys(HEX), "faith_tradition", "irsd"]) };
+    return { key: s.abbr, name: s.name, sub: s.abbr, level: "states", ref: idx, v, est: estOf(s, [...Object.keys(HEX).filter((k) => !(k in censusOf(s))), "faith_tradition", "irsd"]) };
   });
   const landSrc = landSource();
   const landSrcName = srcTitle.get(landSrc)?.title || "land cover";
@@ -234,7 +252,7 @@ export function buildDataAU(app) {
     F("unemp_latest", "Unemployment (latest)", "pct", { unit: "unemployed ÷ labour force, trend", higher_is: "bad", source: "abs_labour_force", group: "Prosperity", description: `ABS Labour Force, trend series, ${monthLabel(states.find((s) => s.unemployment_latest)?.unemployment_latest?.period) || "latest month"}. Not comparable with the Census rate of the cities.` }),
     F("gdp_outside", "GSP outside cities", "pct", { unit: "share of GSP", source: "abs_state_accounts", group: "Economy", approx: true, description: "≈ The share of the state's GSP not apportioned to any of its cities (rural areas, mines, towns under 30,000)." }),
     ...sa2Fields("state"),
-    ...Object.keys(HEX).filter((k) => k !== "rent_wk").map((k) => lensField(k, "The state or territory")).filter(Boolean),
+    ...Object.keys(HEX).filter((k) => k !== "rent_wk").map((k) => lensField(k, "The state or territory", true, {}, stateRows)).filter(Boolean),
     faithField("state"),
     ...landFields, energyField, ...siteFields("state or territory"),
   ].filter(Boolean);
@@ -254,6 +272,7 @@ export function buildDataAU(app) {
     const cz = czCity[c.id];
     const exact = {};
     for (const [k, f] of Object.entries(CZ_EXACT)) { const v = f(cz); if (fin(v)) exact[k] = v; }
+    Object.assign(exact, censusOf(c));
     const est = estOf(c, [...Object.keys(HEX).filter((k) => !(k in exact)), "faith_tradition", "irsd"]);
     return {
       key: c.id, name: c.name, sub: (c.states || []).join("–"), level: "metros", ref: c,
@@ -273,6 +292,7 @@ export function buildDataAU(app) {
     transit: `Workers who travelled by train, bus, ferry or tram, Census day ${census}. Sydney and Melbourne were in lockdown that day.`,
   };
   const cityLensFields = Object.keys(HEX).map((k) => {
+    if (CENSUS_KEYS.includes(k) && metroRows.every((r) => !r.est.has(k))) return lensField(k, "The city", true, {}, metroRows);
     if (citizens && CZ_EXACT[k]) {
       const l = lens(HEX[k]);
       return F(k, czLabel[k], k === "median_age" ? "years" : "pct", { unit: l?.unit, higher_is: l?.higher_is, source: "abs_census_gcp_2021", lens: HEX[k], group: groupOf(k), description: czDesc[k] });
@@ -419,5 +439,32 @@ export function extendDistrictsAU(data, d) {
       top_lq: top?.lq ?? null,
     });
     if (fin(r.v.median_pay)) r.est.add("median_pay");
+  }
+}
+
+// --- infrastructure.json and military.json counts for the Explorer (AU M4: counted per city `cbsa` and state) -----
+export function extendPlacesAU(data, { infra = null, mil = null } = {}) {
+  const { states, metros } = data.levels;
+  const F4 = (key, label, format, o = {}) => ({ key, label, format, unit: o.unit || null, higher_is: "neutral", source: o.source || "", description: o.description || "", lens: null, group: o.group || "Commerce", derived: false, approx: false });
+  const tally = (list, by, val = () => 1) => {
+    const m = new Map();
+    for (const x of list || []) { const k = x[by]; if (k) m.set(k, (m.get(k) || 0) + (val(x) || 0)); }
+    return m;
+  };
+  const sets = [];
+  if (infra) {
+    sets.push(
+      ["airports", "Airports", "int", infra.airports, () => 1, { source: "bitre_airport_traffic", unit: "airports", description: "Airports with 100,000+ passenger movements (or 1,000 t of international freight), BITRE." }],
+      ["air_pax", "Airport passengers", "int", infra.airports, (a) => a.passengers, { source: "bitre_airport_traffic", unit: "passenger movements", description: "Passenger movements at those airports (a domestic trip counts at both ends), BITRE." }],
+      ["ports", "Major seaports", "int", infra.ports, () => 1, { source: "kfr_points", unit: "ports", description: "Major seaports on the National Key Freight Routes Map (2022). Not ranked: port tonnage is not openly published." }],
+    );
+  }
+  if (mil) sets.push(["bases", "Defence bases", "int", mil.installations, () => 1, { source: "defence_bases", group: "Defence", unit: "bases", description: "Bases named in the Department of Defence's base directory (existence and service only)." }]);
+  for (const [key, label, fmt, list, val, o] of sets) {
+    const byCity = tally(list, "cbsa", val), byState = tally(list, "state", val);
+    for (const [lv, m] of [[metros, byCity], [states, byState]]) {
+      lv.addFields([F4(key, label, fmt, o)]);
+      for (const r of lv.rows) r.v[key] = m.get(r.key) ?? 0;
+    }
   }
 }

@@ -6,7 +6,7 @@ import { createScatter } from "../../core/scatter.js";
 import { section, tiles, segmented, mapPicker, frameBtn, sourcesHtml, topBy, lensButton } from "../../core/view.js";
 import { rowsHighlight } from "../../core/data.js";
 import { L } from "../../../../app/locale.js";
-import { growthLensAU, ax } from "./shared.js";
+import { growthLensAU, ax, sourceNote } from "./shared.js";
 
 export function mount(ctx) {
   const { app, data, el, link } = ctx;
@@ -139,7 +139,7 @@ export function mount(ctx) {
   // --- veterans -------------------------------------------------------------------------------------------------
   const vLens = app.lensById?.get("veterans");
   if (vLens) {
-    const vBody = section(el, { title: "Veterans", note: `${esc(vLens.unit.replace(/^./, (c) => c.toUpperCase()))} (Census ${data.census}; Australia ${pct(vLens.national?.value)}). ${esc(vLens.note || "")} ≈ States and cities are means of their hexes weighted by residents.` });
+    const vBody = section(el, { title: "Veterans", note: `${esc(vLens.unit.replace(/^./, (c) => c.toUpperCase()))} (Census ${data.census}; Australia ${pct(vLens.national?.value)}). ${esc(vLens.note || "")} ${esc(sourceNote(data, "veterans"))}` });
     const vCtl = document.createElement("div");
     vCtl.className = "adv-row";
     vBody.appendChild(vCtl);
@@ -167,7 +167,7 @@ export function mount(ctx) {
     "The growth map colours each city's hexes by its own change; grey hexes are outside the cities. Switch the chart to states and territories to colour every hex.",
     `Population and growth are ERP (30 June); median age and birthplace are Census ${data.census} counts of the city's own SA2s, so they do not divide exactly.`,
     "SA2 density uses the ABS area including inland water.",
-    "≈ State and city veteran shares average the hex values (each an SA2 figure spread by people); they are not the ABS's own figure for the area.",
+    sourceNote(data, "veterans"),
   ]));
 
   return {
