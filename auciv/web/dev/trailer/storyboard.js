@@ -3,10 +3,10 @@
 //
 // To re-render with the site's name, edit CONFIG and press Render again.
 export const CONFIG = {
-  title: "The United States",
+  title: "Australia",
   subtitle: "as a strategy game — built from real public data",
-  url: "karpathy.ai/usaciv", // shown big on the end card ("" shows the cta line instead)
-  cta: "Open source · link below", // shown on the end card instead while url is empty ("" hides the line)
+  url: "", // shown big on the end card ("" shows the cta line instead)
+  cta: "auciv · open source · after usaciv by Andrej Karpathy", // shown on the end card instead while url is empty ("" hides the line)
 };
 
 import {
@@ -150,7 +150,7 @@ export function buildStoryboard(stage, cfg = CONFIG) {
         kicker: "Cities",
         title: ny.name,
         sub: `${money(ny.gdp)} GDP · ${people(ny.population)} people`,
-        source: `Metro GDP: BEA ${ny.gdp_year} · population: Census ${data.nation.vintage}`,
+        source: `City GDP: ABS ${ny.gdp_year} · population: Census ${data.nation.vintage}`,
       }, a, clamp01((t - 1.3) / 0.6));
     },
   });
@@ -204,7 +204,7 @@ export function buildStoryboard(stage, cfg = CONFIG) {
       caption(ctx, W, H, {
         kicker: "Lenses",
         title: `${nLens} lenses`,
-        sub: "Colour the map by income, degrees, broadband, faith…",
+        sub: "Colour the map by income, degrees, rent, disadvantage…",
         source: `${cur.name}: ${s ? srcLabel(s) : cur.source}`,
       }, whole, clamp01((t - 0.55) / 0.6));
     },
@@ -215,10 +215,10 @@ export function buildStoryboard(stage, cfg = CONFIG) {
   const infra = data.infrastructure, mil = data.military, won = data.wonders;
   const IMP_T = T_CITY - T_IMP, ZI = 1.0;
   const STAGES = [
-    { at: 1.05, on: { roads: true, rail: true }, chip: { icon: "t-road", label: "Interstates & railroads", sub: stripParen(infra.vintage.roads) } },
-    { at: 1.75, on: { hubs: true }, chip: { icon: "d-harbor", label: `U.S.: ${infra.ports.length} ports · ${infra.airports.length} airports`, sub: "Ranked by USACE tonnage and FAA boardings" } },
-    { at: 2.45, on: { military: true }, chip: { icon: "m-army", label: `${int(mil.installations.length)} military sites nationwide`, sub: stripParen(mil.vintage.installations) } },
-    { at: 3.15, on: { wonders: true }, chip: { icon: "w-landmark", label: `${won.wonders.length} wonders nationwide`, sub: "Top parks by visits, R&D universities, landmarks" } },
+    { at: 1.05, on: { roads: true, rail: true }, chip: { icon: "t-road", label: "Key freight roads & rail", sub: stripParen(infra.vintage.roads) } },
+    { at: 1.75, on: { hubs: true }, chip: { icon: "d-harbor", label: `Australia: ${infra.ports.length} ports · ${infra.airports.length} airports`, sub: "Key Freight Routes seaports · BITRE passenger movements" } },
+    { at: 2.45, on: { military: true }, chip: { icon: "m-army", label: `${int(mil.installations.length)} Defence bases nationwide`, sub: stripParen(mil.vintage.installations) } },
+    { at: 3.15, on: { wonders: true }, chip: { icon: "w-landmark", label: `${won.wonders.length} wonders nationwide`, sub: "Australia's World Heritage properties" } },
   ];
   const layersAt = (n) => Object.assign({}, ...STAGES.slice(0, n).map((s) => s.on));
   const pugA = { x: sea.x - 55, y: sea.y + 5, rpx: 62 };
@@ -274,7 +274,7 @@ export function buildStoryboard(stage, cfg = CONFIG) {
   const lqLine = (d) => {
     if (d.lq == null) return d.subName || "";
     const lead = d.subName ? ` · led by ${d.subName.charAt(0).toLowerCase()}${d.subName.slice(1)}` : "";
-    return `${d.lower_bound ? "≥" : ""}${d.lq.toFixed(1)}× the U.S. share of jobs${lead}`;
+    return `${d.lower_bound ? "≥" : ""}${d.lq.toFixed(1)}× the national share of jobs${lead}`;
   };
   const panel = {
     name: sj.name,
@@ -284,10 +284,10 @@ export function buildStoryboard(stage, cfg = CONFIG) {
     highlight: spec ? `Glowing: ${specLabel.toLowerCase()}` : "",
     rows: [
       { label: sj.name, figs: figs(cit.workforce.figures), hi: spec?.key, ratio: spec ? `${oneIn(spec.share)} workers` : "" },
-      { label: "United States", figs: figs(natW.figures), hi: spec?.key, ratio: spec ? `${oneIn(spec.national)} workers` : "" },
+      { label: "Australia", figs: figs(natW.figures), hi: spec?.key, ratio: spec ? `${oneIn(spec.national)} workers` : "" },
     ],
     districts: dists.map((d) => ({ icon: d.icon, name: d.name, line: lqLine(d) })),
-    source: `Census ${data.citizens.vintage} · BEA GDP · ${data.districts.vintage}`,
+    source: `Census ${data.citizens.vintage} · ABS GDP · ${data.districts.vintage}`,
   };
   const CITY_T = T_TRADE - T_CITY, FLY = 1.7, CITY_IN = 0.6;
   // frame: the metro in the left part of the frame (the panel covers the right 45%)
@@ -357,9 +357,9 @@ export function buildStoryboard(stage, cfg = CONFIG) {
       routeGlow(ctx, topRt, frame.toScreen, t, win(t, 0.25, TRADE_T, 0.4, 0.4), 7);
       caption(ctx, W, H, {
         kicker: "Trade routes",
-        title: `${trade.routes.length} largest interstate freight flows`,
+        title: `${trade.routes.length} busiest trade routes`,
         sub: `#1: ${za?.short} ↔ ${zb?.short} (${int(top.dist_km)} km), ${money(top.value_musd * 1e6)} a year`,
-        source: `Between states${minKm ? `, ${minKm} km+ apart` : ""} · Freight Analysis Framework ${trade.vintage}`,
+        source: `Between cities${minKm ? `, ${minKm} km+ apart` : ""} · ${trade.vintage}`,
       }, win(t, 0.45, TRADE_T - 0.05, 0.45, 0.3), clamp01((t - 0.45) / 0.6));
     },
   });
