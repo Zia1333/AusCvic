@@ -11,10 +11,15 @@
 //                                                         when state.cityBadges has one: the City View extension
 //                                                         fills it from districts.json once the map is zoomed in)
 //
-// De-cluttering: the selected and hovered cities go first, then cities by population, down to a population floor
+// Values a city lists in cities.json `estimates` (population, growth, "yields.<key>": in AU every city's Gold, a GSP
+// apportionment) carry a ≈ prefix.
+//
+// De-cluttering: the selected city goes first, then the capitals (the national capital and AU's capital-city GCCSAs,
+// whatever their size), then cities by population, down to a population floor
 // that falls with zoom and a count budget that scales with the screen area. Only the biggest few cities in view
 // (plus the selected and hovered ones) get the yield tier. Plates keep a margin from each other, so they never sit
-// edge to edge. state.bannerFocus fades every other banner (see drawBanners).
+// edge to edge; a plate that collides slides sideways (pointer still on its city) before it is dropped.
+// state.bannerFocus fades every other banner (see drawBanners).
 //
 // Each banner is painted once into an offscreen sprite (per city, layout, selection and device scale) and then
 // blitted, so panning costs one drawImage per banner.
@@ -110,6 +115,19 @@ function growthOf(city) {
   return Math.abs(g) > 1.5 ? g / 100 : g;
 }
 
+/** The city's estimated fields (cities.json `estimates`, e.g. ["gdp", "yields.gold"]) as a Set; empty when absent. */
+const NO_EST = new Set();
+const estCache = new WeakMap(); // estimates array → Set
+function estimatesOf(city) {
+  const e = city.estimates;
+  if (!Array.isArray(e) || !e.length) return NO_EST;
+  let set = estCache.get(e);
+  if (!set) estCache.set(e, (set = new Set(e)));
+  return set;
+}
+/** "≈" in front of a value whose field is a modelled estimate (DATA_CONTRACTS "Estimates"). */
+const approx = (est, path, t) => (est.has(path) && t !== "–" ? `≈${t}` : t);
+
 // --- measuring ------------------------------------------------------------------------------------------------------
 
 /** Split a name into small-caps runs: capitals, digits and punctuation full size, lower case as small capitals. */
@@ -131,7 +149,7 @@ const metrics = new Map(); // `${city.id}|${layout}` -> measured layout (fonts a
 function measure(ctx, city, yields, nation, L) {
   const key = `${city.id}|${L.name}`;
   let m = metrics.get(key);
-  if (m && m.nation === nation && m.yields === yields && m.cityRef === city.name + city.population) return m;
+  if (m && m.nation === nation && m.yields === yields && m.cityRef === city.name + city.population && m.est === city.estimates) return m;
   ctx.save();
   const runs = smallCapRuns(city.name);
   let nameW = 0;
@@ -143,18 +161,19 @@ function measure(ctx, city, yields, nation, L) {
   const capital = isCapital(city);
   if (capital) nameW += L.star + 3;
   ctx.font = L.pop;
-  const pop = popShort(city.population);
+  const est = estimatesOf(city);
+  const pop = approx(est, "population", popShort(city.population));
   const popW = ctx.measureText(pop).width;
   const growth = growthOf(city);
   const chevW = growth == null ? 0 : L.chev + 3;
   const capW = Math.ceil(Math.max(L.capMin, popW + chevW + 14));
   ctx.font = L.yieldFont;
   const parts = (yields || []).map((yd) => {
-    const t = compact(city.yields?.[yd.key]);
+    const t = approx(est, `yields.${yd.key}`, compact(city.yields?.[yd.key]));
     return { yd, t, w: ctx.measureText(t).width };
   });
   const yieldsW = parts.reduce((a, p) => a + L.yieldIcon + 2 + p.w + L.yieldGap, 0) - L.yieldGap;
-  const growthTxt = growth == null ? "" : `${growth >= 0 ? "+" : "−"}${Math.abs(growth * 100).toFixed(1)}%`;
+  const growthTxt = growth == null ? "" : approx(est, "growth", `${growth >= 0 ? "+" : "−"}${Math.abs(growth * 100).toFixed(1)}%`);
   const growthW = growthTxt ? ctx.measureText(growthTxt).width : 0;
   ctx.restore();
   const spec = specialty(city, nation);
@@ -163,7 +182,7 @@ function measure(ctx, city, yields, nation, L) {
   const tierW = parts.length ? Math.ceil(yieldsW + 18) : 0;
   m = {
     runs, nameW, capital, pop, popW, chevW, capW, parts, yieldsW, tierW, spec, specW, plateW,
-    growth, growthTxt, growthW, nation, yields, cityRef: city.name + city.population,
+    growth, growthTxt, growthW, nation, yields, cityRef: city.name + city.population, est: city.estimates,
   };
   metrics.set(key, m);
   return m;
@@ -568,6 +587,26 @@ function popFloor(Rpx) {
 }
 
 /**
+ * Capitals are placed before other cities and ignore the population floor: the national capital, and in AU the
+ * eight capital-city GCCSAs (cities.json kind "gccsa": Hobart and Darwin are smaller than several regional cities,
+ * but they anchor the national view). Everything else keeps the population order of cities.json.
+ */
+const isAnchor = (c) => !!c.capital || c.kind === "gccsa";
+const orderCache = new WeakMap(); // cities array → {n, first, order} (redone if the list was changed in place)
+function placementOrder(cities) {
+  let o = orderCache.get(cities);
+  if (!o || o.n !== cities.length || o.first !== cities[0]) {
+    o = { n: cities.length, first: cities[0], order: [...cities.filter(isAnchor), ...cities.filter((c) => !isAnchor(c))] };
+    orderCache.set(cities, o);
+  }
+  return o.order;
+}
+// A plate that collides slides sideways along its row (shares of its free half-width, the pointer still on the
+// city) before it gives up: the dense east coast (Sydney, Central Coast, Newcastle, Wollongong, Canberra; SEQ)
+// keeps more names than a plate fixed over its city would.
+const SLIDES = [0, -0.5, 0.5, -1, 1];
+
+/**
  * Draw the banners and return the hit list: [{x, y, w, h, city, specialty}] in screen css px.
  * `nation` (nation.json) is optional; it falls back to state.nation. Without it there is no specialty icon.
  *
@@ -597,7 +636,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
   const sel = state.selectedCity || null;
   const hov = state.hoverCell >= 0 ? w.cityByCell?.get(state.hoverCell) ?? null : null;
   const focus = state.bannerFocus || null;
-  const cities = state.cities;
+  const cities = placementOrder(state.cities);
   // Horizontal room for plates: the screen, or state.bannerBounds {x0, x1} (css px) beside an open dock.
   const bx0 = state.bannerBounds?.x0 ?? 0, bx1 = state.bannerBounds?.x1 ?? cam.w;
   const badges = state.cityBadges || null; // Map id → {label, color}: the city-type tab on tiered banners
@@ -609,7 +648,8 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
     const city = pinned ? sel : cities[k];
     if (!pinned) {
       if (city === sel) continue; // already placed
-      if (city.population < minPop || shown >= budget) break; // cities are sorted by population
+      if (shown >= budget) break;
+      if (city.population < minPop && !isAnchor(city)) continue; // below the floor (anchors go first, then by size)
     }
     if (city.cell == null) continue;
     const [sx, sy] = cam.toScreen(grid.cx(city.cell), grid.cy(city.cell));
@@ -622,30 +662,35 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
     let tiered = showYields && m.parts.length > 0 && tierOk;
     const badge0 = badges && showYields ? badgeFor(badges, city) : null;
     let width, height, x, y, rect, ptr, tab;
-    const layout = () => {
+    const layout = (slide = 0) => {
       width = Math.ceil(tiered ? Math.max(m.plateW, m.tierW + 12) : m.plateW);
       height = L.h + (tiered ? L.yieldH - 2 : 0);
-      x = Math.round(sx - width / 2);
+      x = Math.round(sx - width / 2 + slide * Math.max(0, width / 2 - 12));
       // A city near the screen edge keeps its whole plate on screen; the pointer still aims at the city.
       ptr = null;
-      if (sx >= bx0 - 24 && sx <= bx1 + 24 && bx1 - bx0 > width + 16) {
-        const cx = Math.max(bx0 + EDGE, Math.min(bx1 - EDGE - width, x));
-        if (cx !== x) {
-          x = cx;
-          ptr = Math.round(Math.max(9, Math.min(width - 9, sx - x))); // at the plate's end when the city is just off screen
-        }
+      if (sx >= bx0 - 24 && sx <= bx1 + 24 && bx1 - bx0 > width + 16) x = Math.max(bx0 + EDGE, Math.min(bx1 - EDGE - width, x));
+      if (x !== Math.round(sx - width / 2)) {
+        ptr = Math.round(Math.max(9, Math.min(width - 9, sx - x))); // at the plate's end when the city is just off screen
       }
       // Full city tiles (towers, the capitol dome) stand taller than a dot: lift the plate clear of them.
       y = Math.round(sy - Math.max(10, Rpx * (cityIsDot(city, Rpx) ? 0.55 : 0.75)) - height);
       tab = tiered && badge0 ? TAB_H : 0;
       rect = { x: x - GAP_X, y: y - GAP_Y - tab, w: width + 2 * GAP_X, h: height + POINTER + 2 * GAP_Y + tab };
     };
-    layout();
-    if (blocked(rect) && tiered) {
+    // First free spot: over the city, then slid sideways; a tiered plate that finds none drops its yield row.
+    const fit = () => {
+      for (const sl of SLIDES) {
+        layout(sl);
+        if (!blocked(rect)) return true;
+      }
+      return false;
+    };
+    let ok = fit();
+    if (!ok && tiered) {
       tiered = false; // no room for the yield row: try the one-line plate
-      layout();
+      ok = fit();
     }
-    if (blocked(rect)) continue;
+    if (!ok) continue;
     placed.push(rect);
     const onScreen = x + width > 0 && x < cam.w && y + height > 0 && y < cam.h;
     if (!pinned && onScreen) {
