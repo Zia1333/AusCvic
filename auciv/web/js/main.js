@@ -109,7 +109,7 @@ async function main() {
   let animTimer = 0;
   let lastCamSig = "";
   let lastUrlCamSig = "";
-  const perf = { static: [], frame: [], warm: [], recoveries: [] }; // ms per static render / frame / idle warm-up strip
+  const perf = { static: [], frame: [], warm: [], recoveries: [], slow: [], slowStatic: [] }; // ms per static render / frame / idle warm-up strip
 
   const minimap = new Minimap(document.getElementById("minimap"), w, cam, (x, y) => {
     userMoved = true;
@@ -163,14 +163,18 @@ async function main() {
       cache.cv.height = H;
     }
     const hitsOut = {};
+    const timings = {};
     drawStatic(cctx, vp, w, {
       lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits: hitsOut,
-      layers: staticLayers, app,
+      layers: staticLayers, app, timings,
     });
     cache.hits = { resources: hitsOut.resources || [] };
     cache.vp = vp;
     cache.key = cacheKey();
-    record(perf.static, performance.now() - t0);
+    const ms = performance.now() - t0;
+    record(perf.static, ms);
+    // Slow renders keep their per-section times (docs/PERFORMANCE.md): app.perf.slowStatic in the console.
+    if (ms > 50) record(perf.slowStatic, { t: Math.round(t0), ms: Math.round(ms), Rpx: Math.round(w.grid.R * s * 10) / 10, ...Object.fromEntries(Object.entries(timings).filter(([, v]) => v >= 2).map(([k, v]) => [k, Math.round(v)])) });
   }
 
   // CACHE_MARGIN, or less when the cache would pass MAX_CACHE_PX / MAX_CACHE_SIDE (css px, >= 0).
@@ -291,6 +295,7 @@ async function main() {
       renderStatic(pan);
       if (!settling) scheduleWarm();
     }
+    const tS = performance.now();
 
     const vp = cache.vp;
     const k = cam.scale / vp.s;
@@ -311,11 +316,18 @@ async function main() {
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();
     state.bannerBounds = d && d.open ? { x0: d.l, x1: cam.w - d.r } : null;
+    const tB = performance.now();
     hits = drawBanners(ctx, cam, w, state, nation.yields, nation);
+    const tO = performance.now();
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMin: 100 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const tM = performance.now();
     minimap.draw();
-    record(perf.frame, performance.now() - t0);
+    const t1 = performance.now();
+    record(perf.frame, t1 - t0);
+    // Time to first map paint, for the load budget (docs/PERFORMANCE.md; dev/perf.js load()).
+    if (perf.frame.length === 1 && !performance.getEntriesByName("auciv:first-frame").length) performance.mark("auciv:first-frame");
+    if (t1 - t0 > 50) record(perf.slow, { t: Math.round(t0), static: Math.round(tS - t0), overlay: Math.round(tB - tS), banners: Math.round(tO - tB), overlaysTop: Math.round(tM - tO), minimap: Math.round(t1 - tM) });
   }
 
   function frame(now) {
