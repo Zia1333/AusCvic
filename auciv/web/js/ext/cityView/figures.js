@@ -15,6 +15,7 @@
 // AU categories each have their own painter, keyed by their AU name (PAINT_AU); none draws a US figure by alias.
 
 import { L } from "../../app/locale.js";
+import { newCanvas, onCanvasLoss } from "../../render/canvasLoss.js";
 
 let external = null; // render/art/people.js's drawCitizen, once loaded
 let tried = null;
@@ -86,7 +87,16 @@ const SKIN = "#e9cfa4"; // one parchment tone for every figure: the rows show oc
 const SKIN_RIM = "#7a5a32";
 const INK = "#120d06";
 
-const cache = new Map(); // `${row}|${key}|${cssH}|${dpr}` → canvas
+const cache = new Map(); // `${region}|${row}|${key}|${cssH}|${dpr}` → canvas
+
+// The cached figures are canvases too: Chrome can wipe their backing stores (GPU reset, sleep, memory pressure) and
+// hand them back blank. They are watched (render/canvasLoss.js newCanvas), and a loss empties the cache so the next
+// figureCanvas() repaints; citizens.js then redraws the open City View's rows (it listens to the same channel).
+/** Forget every cached figure (they are repainted on demand). */
+export function resetFigureCache() {
+  cache.clear();
+}
+onCanvasLoss(resetFigureCache);
 
 export function figureCanvas(row, key, cssH, dpr = 1, { region } = {}) {
   const reg = regionOf(region);
@@ -94,9 +104,7 @@ export function figureCanvas(row, key, cssH, dpr = 1, { region } = {}) {
   let cv = cache.get(k);
   if (cv) return cv;
   const cssW = Math.round(cssH * 2 / 3);
-  cv = document.createElement("canvas");
-  cv.width = Math.ceil(cssW * dpr);
-  cv.height = Math.ceil(cssH * dpr);
+  cv = newCanvas(Math.ceil(cssW * dpr), Math.ceil(cssH * dpr));
   const ctx = cv.getContext("2d");
   ctx.scale(dpr, dpr);
   let done = false;
