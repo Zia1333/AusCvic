@@ -647,7 +647,7 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
   computed over all AU land samples (land lenses). For a category lens `value` is the category index of Australia's
   largest. `disasters` has `null` (no national figure). The UI shows it as "Australia: …" in the legend and tooltip.
 * **Rounding** of hex values: pct 3 decimals; years, float 1 decimal; usd nearest 100 from $10,000 up, else whole
-  dollars (weekly rent); index, int, category whole numbers; density 1 decimal (2 under 10). `residents` whole numbers.
+  dollars (weekly rent); index, int, category whole numbers; density 1 decimal (2 under 10, 4 under 0.01). `residents` whole numbers.
 * **Null handling**: `null` on every non-AU cell and as stated in the method; never 0 for unknown. `check` WARNs when
   more than 5% of AU land cells are null for a lens that is not a land lens (as the US `LENS_NULL_WARN`; huge
   near-empty SA2s such as SA's "Western", 144 people over about 85 hexes, are null for ratios below 50).
@@ -716,7 +716,7 @@ change):
 | `state` | text | postal abbr of the SA2's state (Jervis Bay: `"NSW"`) |
 | `population` | int | ERP at nation.json `year` (`abs_erp_regional`), as the lens weights |
 | `land_km2` | km2 | ABS `area_albers_sqkm`, 1 decimal (2 under 10). **Total area including inland water**; key kept from the US |
-| `density` | float | `population ÷ land_km2`, 1 decimal (2 under 10); null if the area is null or 0 |
+| `density` | float | `population ÷ land_km2`, 1 decimal (2 under 10, 4 under 0.01); null if the area is null or 0 |
 | `income` | usd | the `income` lens's SA2 value (Census 2021 median household income × 52); null as in the method |
 | `cbsa` | text | the cities.json `id` whose `counties` contains the SA2, or null |
 | `cell` | int | the AU land cell holding the SA2's representative point (nearest AU land cell of its state if water) |
