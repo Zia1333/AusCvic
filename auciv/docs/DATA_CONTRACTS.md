@@ -2,6 +2,16 @@
 
 ## AU changelog
 
+* 2026-12-01 **AU M2 contract** (lenses, small areas, tooltips, Almanac), see "AU M2" under "Australian region (AU)".
+  lenses.json: AU lens set of 15 (+ `home`, `disasters` if their sources are vetted) with fixed ids, groups,
+  formats and caveats; lens format + `"index"` (SEIFA IRSD); per lens + `estimate` (bool, ≈) and `national` ("vs
+  Australia": {value, label, basis} or null); top level + `method` (Almanac text) and `residents` (estimated
+  residents per hex for the tooltip); a dropped lens is absent. SA2 → hex: 7 samples, ERP area-share weights,
+  pseudo-SA2s and off-map SA2s excluded. world.json AU: `counties` = mapped SA2s, `county` = SA2 at the cell centre.
+  counties.json written in AU (lazy, ≤ 250 kB): 9 columns, SA2 rows. sources.json: + `abs_sa2_2021`,
+  `abs_seifa_2021` (+ `abs_lga_2021` and a hazards source if vetted). Items marked [R] await `docs/m2-lens-sources`.
+  Fixture: `tests/fixtures/m2_lenses_fixture/`.
+
 * 2026-12-01 citizens.json (AU): + `base` per row and a completeness rule (total within 5% of base, no zero category
   in areas over 10,000); `other_overseas` is the sum of G09's other birthplace columns; degree shares are aged 25+.
 * 2026-12-01 AU M1 wording: `unemployment_latest.basis` is the ABS series type verbatim ("Trend" for states,
@@ -176,7 +186,7 @@ and `pipeline check` validates each file against the region named there.
 * `owner -2` (foreign land, fogged): Natural Earth countries other than Australia and its external territories, i.e.
   Papua New Guinea, Indonesia, Timor-Leste (and the Solomon Islands where they reach the margin).
 * `county`: every cell `-1`; `counties`: `[]`; `_world.county_samples`: `[]` for every cell. Small areas (SA2/LGA)
-  arrive in M2.
+  arrive in M2 (then `counties` holds the mapped SA2s, see "AU M2").
 * `tables.cover` entries carry `dea` (DEA Land Cover level-4 codes) instead of `nlcd`. Cover ids (fixed, AU):
 
   | id | key | name | colour | DEA level 4 |
@@ -536,6 +546,174 @@ the Gold unit is `aud` and nation `currency` `AUD`; `estimates` is a list of kno
 pop_series[year]` when both are set; `home_value` non-null only with a `home_value_basis` (and null for SUAs);
 `unemployment_latest` shape; the GSP reconciliation above.
 
+### AU M2: SA2 lenses, hex residents, member-SA2 table, Almanac Lenses and Sources
+
+Milestone M2 fills lenses.json, writes counties.json (the small-area file; the US name stays, it holds **SA2s** in
+AU), gives world.json its SA2 list and adds the M2 sources to sources.json. Every key keeps its US name and meaning
+unless a rule below says otherwise; **(new)** keys are optional for US readers. Advisors stay gated until M4. A
+hand-made fixture with fake values is in `auciv/tests/fixtures/m2_lenses_fixture/` (never copy it to `web/data/`).
+Until the M2 builders land, the M0/M1 rules (`lenses: []`, no counties.json, `county` all −1) stay valid.
+
+**Pending the source vetting (branch `docs/m2-lens-sources`).** This section names *what* each lens measures, not
+DataPack table or column ids; the builder takes those from `docs/AU_SOURCES.md`. The items marked **[R]** below
+depend on the researcher's findings and may change by a contract edit without a shape change: the exact Census
+table/columns of every Census lens; the `veterans` universe; `health` (Census vs PHIDU); the `home` lens (kept only
+if an SA2 dwelling-price source is vetted); the `disasters` lens and its source id, window and LGA matching; the
+`abs_seifa_2021` file and the IRSD national reference; the `faith_tradition` grouping of minor religions.
+
+**SA2 → hex (one method for every SA2 lens).**
+
+* Small areas: ASGS 2021 SA2s from `abs_sa2_2021` (SA2_GEN polygons). **Excluded**: pseudo-SA2s with no geometry
+  (codes ending 9499 "No usual address", 9799 "Migratory - Offshore - Shipping", `ZZZZZZZZZ`), and SA2s whose ABS
+  representative point (SA2_PT) is outside the map box (Christmas Island, Cocos (Keeling) Islands, Norfolk Island,
+  Lord Howe Island). Jervis Bay (901031003) is mapped and reported under `"NSW"`, as for ownership. The build prints
+  the excluded codes; they are in no file.
+* **world.json (AU, from M2)**: `counties` = the mapped SA2s in ascending code order, `{"geoid": "801011001", "name":
+  "Aranda"}` (ABS name verbatim); `county[cell]` = index of the SA2 containing the cell centre, −1 on water, foreign
+  land, or a land centre in no SA2. `_world.county_samples[cell]` = the 7 SA2 indices of an AU land cell's sample points
+  (centre + 6, as in the US; −1 for a point in no SA2), `[]` for other cells. Expected world.json growth ≤ 150 kB.
+* **Weights**: each SA2's people `P` = ERP at nation.json `year` (`abs_erp_regional`, SA2 level). An SA2 hit by `h`
+  of its `H` sample points (over all cells) gives `P × h / H` people to each cell it hits (area-share: a sample point
+  stands for 1/7 of the hex). An SA2 hit by **no** sample point (most inner-city SA2s are far smaller than a
+  1,624 km² hex) gives all of `P` to the cell holding its representative point, moved to the nearest AU land cell of
+  its state if that cell is water. Every mapped SA2's people are counted exactly once.
+* **Hex values**: `residents[cell]` = Σ people from its SA2 parts. `density` = residents ÷ (hex area × land samples ÷ 7).
+  Every other SA2 lens = the people-weighted mean of its parts' SA2 values, skipping parts whose value is null (null if
+  none has one). A **category** lens sums each category's SA2 count × (part people ÷ `P`) over the parts and takes the
+  largest (null if all are 0). An SA2 with `P = 0` adds no weight: its hex gets `residents` 0 and density 0 (real
+  zeros), and null for the other SA2 lenses if no part has people.
+* **SA2 values from Census ratios are null** when the ratio's denominator is under 50 (small-cell perturbation makes
+  them noise) or when the ABS publishes no figure (e.g. income in SA2s with few households, SEIFA where withheld).
+* LGA-only data (disasters) reaches SA2s first: an SA2 takes the value of the ASGS 2021 LGA (`abs_lga_2021`) that
+  contains its representative point; the SA2 value is then spread like any other. **[R]** naming/vintage matching.
+
+**lenses.json (AU M2).** The US shape (keys, formats, categorical rules above under "lenses.json") with these additions:
+
+```jsonc
+{
+  "vintage": "Census 2021 (SA2) · ERP 2025",
+  "method": "Each hex is sampled at 7 points …",   // (new) the SA2 → hex rule above in plain words, plus the Census
+                                                   // perturbation caveat; the Almanac Lenses page quotes it verbatim
+  "groups": [{"id": "people", "name": "People"}, …],  // only groups that have a lens, in the order below
+  "lenses": [{
+    "id": "age", "group": "people", "name": "Median age", "icon": "l-age", "emoji": "🎂",
+    "unit": "years", "format": "years", "scale": "linear", "domain": [31, 52], "ramp": ["#00224e", "…"],
+    "higher_is": "neutral", "source": "abs_census_gcp_2021", "description": "… Colours span the 2nd–98th …",
+    "note": null,                                  // legend caveat, required for the lenses marked below
+    "estimate": false,                             // (new) true: the UI prefixes ≈ to the hex value (density only)
+    "national": {"value": 38.0, "label": "Australia", "basis": "published"},   // (new) "vs Australia"; or null
+    "values": [number|null]                        // per cell, null on non-AU cells
+  }],
+  "residents": {                                   // (new) estimated residents per hex, for the tooltip
+    "values": [int|null], "year": 2025, "source": "abs_erp_regional", "estimate": true,
+    "rule": "ERP at 30 June 2025 of each SA2, spread over hexes by area share (7 sample points) …"
+  }
+}
+```
+
+* **format** gains `"index"` **(new)**: a dimensionless score, printed as a whole number with thousands separators and
+  no unit suffix (the unit goes on the legend's unit line). The other formats are unchanged (`int|usd|pct|float|
+  minutes|years|category`); `scale` stays `log|linear`. `usd` values are Australian dollars (printed `$`).
+* **domain**: `[2nd, 98th]` percentile of the non-null hex values on AU land cells, rounded outward to 2 significant
+  digits (`lenses.percentile_domain`; positive values only on a log scale), and the description ends with the
+  percentile sentence. Fixed domains: categories `[0, n−1]`. Values beyond the domain draw at the end colours.
+* **ramp**: 6 stops dark → light; a lens with a US id reuses the US ramp; categories' colours as listed below.
+* **national** `{value, label: "Australia", basis}` or `null`: `basis` `"published"` = the same formula on the ABS
+  Australia (AUS) row of the same release (Census lenses; density = ERP Australia ÷ Australia's area), `"definition"`
+  = fixed by the index (IRSD), `"map"` = computed over all AU land samples (land lenses). For a category lens `value`
+  is the category index of Australia's largest. The UI shows it as "Australia: …" in the legend and tooltip.
+* **Rounding** of hex values: pct 3 decimals; years, float 1 decimal; usd nearest 100; index, int, category whole
+  numbers; density 1 decimal (2 under 10). `residents` whole numbers.
+* **Null handling**: `null` on every non-AU cell and as stated in the method; never 0 for unknown. `check` WARNs when
+  more than 1% of AU land cells are null for a lens that is not a land lens.
+* **A dropped lens is simply absent**: no placeholder, no null array; a group left empty is left out of `groups`.
+  Readers must look lenses up by id (the default quick row `density, income, bachelors` skips missing ids) and never by
+  position. The order of the present lenses is the order of the table.
+
+The AU lens set (ids are a contract with the front end, which may link to them; icons fall back to the emoji):
+
+| id | group | name | format · scale | unit | higher_is | source | SA2 value | note (legend caveat) |
+|---|---|---|---|---|---|---|---|---|
+| `density` | people | Population | int · log | people / km² | neutral | abs_erp_regional | (hex rule above); `estimate: true` | |
+| `age` | people | Median age | years · linear | years | neutral | abs_census_gcp_2021 | Census median age of persons | |
+| `foreign_born` | people | Born overseas | pct · linear | share of residents born overseas | neutral | abs_census_gcp_2021 | born overseas ÷ (born in Australia + overseas); not stated excluded (as citizens `nativity`) | |
+| `veterans` | people | Veterans | pct · linear | share of people 15+ who have served in the ADF | neutral | abs_census_gcp_2021 | previously served (regular and/or reserves) ÷ persons of the question's universe, not stated excluded; people **currently** serving are not counted **[R]** | required: first asked in 2021; current members not counted |
+| `income` | prosperity | Income | usd · linear | median household income, $ / year | good | abs_census_gcp_2021 | median total household income $/week × 52 (as cities `median_income`) | |
+| `home` | prosperity | Home value | usd · log | median dwelling price, $ | neutral | **[R]** | only if an SA2 sale-price source is vetted; **otherwise absent**. Never derived from mortgage repayments | |
+| `irsd` | prosperity | SEIFA disadvantage | index · linear | IRSD score (Australia ≈ 1,000) | good | abs_seifa_2021 | SEIFA 2021 IRSD score as published for the SA2 (higher = less disadvantaged); stands in for Poverty | required: a relative index, not a poverty rate; low scores = more disadvantage |
+| `bachelors` | knowledge | Degrees | pct · linear | adults 25+ with a bachelor degree or higher | good | abs_census_gcp_2021 | (bachelor + postgraduate) ÷ persons 25+ (as citizens `education.bachelors_plus`) | |
+| `commute` | life | Public transport | pct · linear | share of commuters who took public transport | neutral | abs_census_gcp_2021 | citizens `commute.transit` ÷ commuters (worked at home, did not go to work and not stated excluded). The Census has no travel time, so this replaces minutes | required: Census day 10 Aug 2021, Sydney and Melbourne in lockdown |
+| `homeownership` | life | Homeowners | pct · linear | occupied private dwellings owned by their residents | neutral | abs_census_gcp_2021 | (owned outright + with a mortgage) ÷ occupied private dwellings with tenure stated | |
+| `health` | life | Long-term conditions | pct · linear | share of people with a long-term health condition | bad | abs_census_gcp_2021 **[R]** | persons with one or more long-term health conditions ÷ persons with the question answered; stands in for Wellbeing | required: self-reported and not age-adjusted (older areas score higher) |
+| `faith` | faith | Religion | pct · linear | share of people stating a religion | neutral | abs_census_gcp_2021 | (persons − no religion/secular/other spiritual − not stated) ÷ (persons − not stated) | required: self-reported affiliation on an optional question, not attendance |
+| `faith_tradition` | faith | Largest religion | category | largest religious group | neutral | abs_census_gcp_2021 | the largest category below among people stating a religion (no religion is not a category) | required: as `faith`; can be a plurality of a small share |
+| `disasters` | hazards | Disasters | int · linear | disaster funding activations | bad | **[R]** (e.g. `nema_drfa_activations`) | distinct DRFA activations naming the LGA in the window **[R]**, rounded to a whole number per hex; 0 = none (a real zero). Absent unless vetted | required: an activation is an administrative act that unlocks funding, not a measure of damage |
+| `forest` | land | Forest | pct · linear | share of land | neutral | dea_land_cover | world.json `pct.forest` ÷ 100 per hex (not via SA2s); null where `cover` is 0 | |
+| `farmland` | land | Cropland | pct · linear | share of land | neutral | dea_land_cover | `pct.crop` ÷ 100 | required: grazing on native or sown pasture is not counted (DEA does not separate it) |
+| `developed` | land | Built-up | pct · linear | share of land | neutral | dea_land_cover | `pct.developed` ÷ 100 | |
+
+Not in AU (absent): `poverty` (→ `irsd`), `broadband` (no Census question since 2016), `uninsured`, `amenities`
+(→ `health`). New icons `l-irsd` (⚖️) and `l-health` (🩺); the rest reuse the US icons.
+
+`faith_tradition` categories, in this order (`{id, name, color, description}`), from the Census religious affiliation
+groups: `catholic` Catholic #e3b23c · `anglican` Anglican #4f7cc0 · `uniting` Uniting Church #8a5bb5 ·
+`other_christian` Other Christian (Presbyterian and Reformed, Baptist, Pentecostal, Lutheran, other and nfd) #c8643b ·
+`orthodox` Orthodox (Eastern and Oriental) #2f9e95 · `islam` Islam #5f9e3f · `buddhism` Buddhism #e88fb0 ·
+`hinduism` Hinduism #b8326a · `other` Other religions (Judaism, Sikhism, Australian Aboriginal Traditional Religions,
+other) #9a9aa8. **[R]** may move a minor group between `other_christian` and `other`; ids and order stay.
+
+**Hex tooltip (AU).** On every AU land cell with `residents.values[cell] != null`, whatever lens is active, one line:
+**"≈ 12,000 residents · ≈ 7.4 /km²"** from `residents.values[cell]` and the `density` lens value. Both always carry ≈
+(spread by area share). Residents print as 2 significant figures (nearest 10 under 1,000); 0 prints "no residents
+(ERP 0)". The SA2 line is `world.json counties[county[cell]].name` (the SA2 at the hex centre). With a lens active
+the lens line adds ≈ when the lens has `estimate: true` and "· Australia X" from `national`.
+
+**counties.json (AU M2, lazy).** One row per mapped SA2, in world.json `counties` order (ascending SA2 code), same
+column-oriented shape as the US file. Columns, exactly and in this order (only what the City View member-SA2 table and
+the hex tooltip need; more columns need a contract change):
+
+| column | format | meaning |
+|---|---|---|
+| `geoid` | text | 9-digit SA2 code (ASGS 2021) |
+| `name` | text | ABS SA2 name, verbatim |
+| `state` | text | postal abbr of the SA2's state (Jervis Bay: `"NSW"`) |
+| `population` | int | ERP at nation.json `year` (`abs_erp_regional`), as the lens weights |
+| `land_km2` | km2 | ABS `area_albers_sqkm`, 1 decimal (2 under 10). **Total area including inland water**; key kept from the US |
+| `density` | float | `population ÷ land_km2`, 1 decimal (2 under 10); null if the area is null or 0 |
+| `income` | usd | the `income` lens's SA2 value (Census 2021 median household income × 52); null as in the method |
+| `cbsa` | text | the cities.json `id` whose `counties` contains the SA2, or null |
+| `cell` | int | the AU land cell holding the SA2's representative point (nearest AU land cell of its state if water) |
+
+* `vintage` = `"Census 2021 · ERP <year>"`. `fields[]` as in the US (`source` per column: `abs_sa2_2021`,
+  `abs_erp_regional`, `abs_census_gcp_2021`, `abs_m1_city_set`). The City View footnote quotes `vintage`.
+* **Mapping from cities.json**: every code in a city's `counties` is a counties.json `geoid` (cities never list
+  pseudo-SA2s), and that row's `cbsa` is the city's id; the cities' SA2 sets are disjoint. For every city, Σ member
+  `population` = the city's `population` (both ERP of `year`).
+* **Loading**: lazy (`app.loadData("counties")`, on first City View open); drop `counties` from the AU `absentData` in
+  `web/js/app/locale.js` once it is written. **Size budget ≤ 250 kB** uncompressed (≈ 2,450 rows × 9 columns,
+  about 160 kB expected); `check` WARNs above it. lenses.json is eager: **≤ 2.0 MB** (≈ 17 lenses + `residents` over
+  14,520 cells); `check` WARNs above it.
+
+**sources.json (AU M2).** Shape unchanged; each entry's `used_for` names the lenses and columns it covers. Adds:
+`abs_sa2_2021` (SA2 polygons, names, areas: the method, world.json `counties`, counties.json), `abs_seifa_2021`
+(SEIFA 2021 SA2 IRSD: `irsd`) **[R file]**, `abs_lga_2021` (only with `disasters`), and the hazards source **[R id]**
+if vetted. Existing ids gain files: `abs_census_gcp_2021` the SA2 GCP DataPack (the Census lenses, `income`),
+`abs_erp_regional` the SA2 ERP (`density`, `residents`, `population`), `dea_land_cover` (`forest`, `farmland`,
+`developed`). `health` may cite a PHIDU id instead **[R]**. Every lens `source` and counties.json field `source` is a
+sources.json id.
+
+**Almanac (from data).** The Lenses page shows lenses.json `method` (not the US county text), then per lens its
+`description`, `note`, scale/domain/unit, `national` ("Australia: …") and the source title (sources.json); dropped
+lenses are not mentioned. The Sources page lists sources.json as is. No other Almanac data is needed.
+
+**Checks (pipeline/check.py, region `au`, once lenses.json has lenses).** Lens ids are AU ids in table order; group,
+format, scale and higher_is as in the table; the required `note`s; `national` shape (category: a valid index);
+`estimate` true only on `density`; the domain equals the percentile rule (except fixed domains); the categories of
+`faith_tradition` are the ids above in order; `residents` shape (ints ≥ 0, null off AU land) and its total within
+0.5% of Σ counties.json `population`; groups not empty. counties.json: the AU columns in order, 9-digit non-pseudo
+`geoid`s, rows ascending (= world.json `counties`), `cbsa` consistent with cities.json, every city member present,
+city population sums, size budgets.
+
 ## cities.json
 
 A list sorted by population, descending:
@@ -648,7 +826,8 @@ Also, per state:
 
 ## lenses.json
 
-Produced by `pipeline/build/lenses.py`.
+Produced by `pipeline/build/lenses.py`. The AU lens set and the AU additions (`method`, `residents`, `estimate`,
+`national`, format `index`) are under "AU M2".
 
 ```jsonc
 {
@@ -743,7 +922,8 @@ additive: oil and gas items each carry their whole play's area, so summing them 
 
 ## counties.json
 
-One row per county on the map (the lower 48 + DC, world.json `counties` order), **column-oriented**:
+One row per county on the map (the lower 48 + DC, world.json `counties` order), **column-oriented** (AU: one row per
+mapped SA2 with the 9 columns of "AU M2"):
 
 ```jsonc
 {
