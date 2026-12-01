@@ -525,14 +525,24 @@ function fitTwoLines(w, s, a, lines, cap) {
 
 // --- resources ------------------------------------------------------------------------------------------------
 
-// resources.json → {types, typeById, byCell: Map<cell, items sorted best-first>, norm: Map<item, 0..1>, count}.
+// resources.json → {types, typeById, byCell: Map<cell, items sorted best-first>, norm: Map<item, 0..1>, count, byScore}.
 // Null if not loaded or when no site maps to a cell (AU until M3), so `w.resources` alone says whether there are
-// resources to show (main.js also checks w.resources?.count). Priority: energy > minerals > agriculture, then the biggest site (value relative to the
-// largest site of the same type, so MW and tonnes compare), then the type order in resources.json.
+// resources to show (main.js also checks w.resources?.count).
+// Ranking inside a hex:
+//   * AU (resources.json `ranking.rule` "score", DATA_CONTRACTS "AU M3"): the highest item `score` (value ÷ the
+//     largest value of its type) first, then the earlier type in `types`, then the larger `value`. No energy-first rule.
+//     `norm` is the item's `score`.
+//   * US (no ranking rule): energy > minerals > agriculture, then the biggest site (value relative to the largest site
+//     of the same type, so MW and tonnes compare), then the type order in resources.json.
+// Types whose `threshold.per` is "hex" (AU wind, solar, battery) are already summed per hex by the pipeline: one item
+// per (hex, type). Should a file carry several for one hex, the map shows the largest and the rest stay in
+// `hexGroups` (Map<shown item, [items of that type in the hex]>) for readers that want them.
+// Offshore items (`offshore: true`) may sit on water cells; they are kept like any other.
 export const RESOURCE_CATEGORY_RANK = { energy: 0, mineral: 1, agri: 2 };
 
 function prepareResources(res) {
   if (!res || !Array.isArray(res.items) || !Array.isArray(res.types)) return null;
+  const byScore = res.ranking?.rule === "score";
   const typeById = new Map(res.types.map((t, k) => [t.id, {
     ...t, rank: k, rgb: parseHex(t.color || "#c9a45c"), cat: RESOURCE_CATEGORY_RANK[t.category] ?? 3, max: 0,
   }]));
@@ -542,19 +552,43 @@ function prepareResources(res) {
   }
   const norm = new Map();
   const byCell = new Map();
+  const hexGroups = new Map();
+  const perHex = new Map(); // `${cell}:${type}` → the shown item, for "per hex" types
+  const val = (it) => (Number.isFinite(it.value) ? it.value : -Infinity);
   for (const it of res.items) {
     if (it.cell == null || it.cell < 0 || !typeById.has(it.type)) continue;
     const t = typeById.get(it.type);
-    norm.set(it, t.max > 0 && Number.isFinite(it.value) ? Math.max(0, it.value / t.max) : 0);
+    const n = byScore && Number.isFinite(it.score) ? it.score
+      : t.max > 0 && Number.isFinite(it.value) ? it.value / t.max : 0;
+    norm.set(it, Math.max(0, Math.min(1, n)));
+    if (t.threshold?.per === "hex") {
+      const k = `${it.cell}:${it.type}`;
+      const cur = perHex.get(k);
+      if (cur) {
+        const group = hexGroups.get(cur) || [cur];
+        group.push(it);
+        const best = val(it) > val(cur) ? it : cur;
+        hexGroups.delete(cur);
+        hexGroups.set(best, group);
+        if (best !== cur) {
+          const list = byCell.get(it.cell);
+          list[list.indexOf(cur)] = it;
+          perHex.set(k, it);
+        }
+        continue;
+      }
+      perHex.set(k, it);
+    }
     if (!byCell.has(it.cell)) byCell.set(it.cell, []);
     byCell.get(it.cell).push(it);
   }
   if (!byCell.size) return null;
   const key = (it) => typeById.get(it.type);
-  for (const list of byCell.values()) {
-    list.sort((a, b) => key(a).cat - key(b).cat || norm.get(b) - norm.get(a) || key(a).rank - key(b).rank);
-  }
-  return { types: res.types, typeById, byCell, norm, count: res.items.length };
+  const cmp = byScore
+    ? (a, b) => norm.get(b) - norm.get(a) || key(a).rank - key(b).rank || val(b) - val(a)
+    : (a, b) => key(a).cat - key(b).cat || norm.get(b) - norm.get(a) || key(a).rank - key(b).rank;
+  for (const list of byCell.values()) list.sort(cmp);
+  return { types: res.types, typeById, byCell, norm, count: res.items.length, byScore, cmp, hexGroups };
 }
 
 // --- state outlines (selection highlight) ----------------------------------------------------------------------

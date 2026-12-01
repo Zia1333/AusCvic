@@ -84,6 +84,65 @@ function tentMark(ctx, x, y, r) {
 
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
+// A district plaque's label: its short name (AU: the catalog name) and LQ, "Arts precinct ×2.0".
+export const plaqueLabel = (d) => `${clip(d.short || "", 22)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`;
+const plaqueFont = (r) => `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
+
+/** The screen rect (css px) a district plaque covers, with its label when `label` (true: under it, "above"). */
+export function plaqueRect(ctx, d, sx, sy, r, label) {
+  if (!label) return { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
+  ctx.font = plaqueFont(r);
+  const tw = ctx.measureText(plaqueLabel(d)).width + 10;
+  const y = label === "above" ? sy - r * 0.98 - 7 : sy - r;
+  return { x: Math.min(sx - r, sx - tw / 2), y, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r };
+}
+
+/**
+ * A district plaque in screen space (css px): a hex in the district colour with its icon and, when `label`, a pill
+ * under it (or above it, label = "above") with the name and LQ. d = {short, lq, color, icon}. Used by the City View map layer and the art gallery.
+ */
+export function paintDistrictPlaque(ctx, d, sx, sy, r, label) {
+  let txt = "", tw = 0;
+  if (label) {
+    ctx.font = plaqueFont(r);
+    txt = plaqueLabel(d);
+    tw = ctx.measureText(txt).width + 10;
+  }
+  ctx.textBaseline = "middle";
+  hexScreen(ctx, sx, sy, r);
+  const grd = ctx.createLinearGradient(sx, sy - r, sx, sy + r);
+  grd.addColorStop(0, d.color);
+  grd.addColorStop(1, "rgba(10,14,20,.92)");
+  ctx.fillStyle = grd;
+  ctx.globalAlpha = 0.92;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = Math.max(1.5, r * 0.09);
+  ctx.strokeStyle = "#120d06";
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  ctx.strokeStyle = "#e8c77a";
+  ctx.stroke();
+  const iy = sy + (label === "above" ? r * 0.08 : label ? -r * 0.08 : 0);
+  if (!(d.icon && hasIcon(d.icon) && drawIcon(ctx, d.icon, sx, iy, r * 1.05, { bg: d.color }))) tentMark(ctx, sx, iy, r);
+  if (label) {
+    const ty = label === "above" ? sy - r * 0.98 : sy + r * 0.98;
+    roundRect(ctx, sx - tw / 2, ty - 7, tw, 14, 7);
+    ctx.fillStyle = "rgba(8,12,18,.92)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(232,199,122,.7)";
+    ctx.stroke();
+    ctx.fillStyle = "#f3e6c4";
+    ctx.textAlign = "center";
+    ctx.fillText(txt, sx, ty + 0.5);
+  }
+}
+
+// Room kept around the open city's banner rect (css px): the ribbon above the plate and the yield row's shadow below.
+const BANNER_PAD = { x: 4, top: 8, bottom: 6 };
+const padRect = (r) => (r ? { x: r.x - BANNER_PAD.x, y: r.y - BANNER_PAD.top, w: r.w + 2 * BANNER_PAD.x, h: r.h + BANNER_PAD.top + BANNER_PAD.bottom } : null);
+
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
@@ -174,7 +233,9 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
     if (Rpx < 7) return;
     const onScreen = (sx, sy, pad) => sx > -pad && sy > -pad && sx < cam.w + pad && sy < cam.h + pad;
     ctx.textBaseline = "middle";
-    const banner = cam === app.cam ? focusRect(ctx, cam) : null; // measured for the live view only
+    // measured for the live view only; padded so plaques and pills also keep off the city-type ribbon above the plate
+    // and the yield row under it (BANNER_PAD)
+    const banner = padRect(cam === app.cam ? focusRect(ctx, cam) : null);
     // The faded neighbour plates (live view only): a tile-yield pill never covers another city's banner.
     const neighbours = cam === app.cam ? bannerRects(ctx, cam).filter((r) => r.city !== m.city) : [];
     // Draw `fn` in this pass? Under the banner → the "under" pass; else the "over" pass; "all" draws both.
@@ -186,52 +247,33 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
     const plaques = []; // laid out first (they win every collision), drawn after the pills
     const plaque = (d, sx, sy, r, label) => plaques.push([d, sx, sy, r, label]);
     const drawPlaque = (d, sx, sy, r, label) => {
-      let txt = "", tw = 0;
-      if (label) {
-        ctx.font = `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
-        txt = `${clip(d.short || "", 18)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`;
-        tw = ctx.measureText(txt).width + 10;
-      }
-      const rect = label
-        ? { x: Math.min(sx - r, sx - tw / 2), y: sy - r, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r }
-        : { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
+      const rect = plaqueRect(ctx, d, sx, sy, r, label);
       if (!mine(rect)) return;
-      hexScreen(ctx, sx, sy, r);
-      const grd = ctx.createLinearGradient(sx, sy - r, sx, sy + r);
-      grd.addColorStop(0, d.color);
-      grd.addColorStop(1, "rgba(10,14,20,.92)");
-      ctx.fillStyle = grd;
-      ctx.globalAlpha = 0.92;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = Math.max(1.5, r * 0.09);
-      ctx.strokeStyle = "#120d06";
-      ctx.stroke();
-      ctx.lineWidth = Math.max(1, r * 0.05);
-      ctx.strokeStyle = "#e8c77a";
-      ctx.stroke();
-      const iy = sy - (label ? r * 0.08 : 0);
-      if (!(d.icon && hasIcon(d.icon) && drawIcon(ctx, d.icon, sx, iy, r * 1.05, { bg: d.color }))) tentMark(ctx, sx, iy, r);
-      if (label) {
-        const ty = sy + r * 0.98;
-        roundRect(ctx, sx - tw / 2, ty - 7, tw, 14, 7);
-        ctx.fillStyle = "rgba(8,12,18,.92)";
-        ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = "rgba(232,199,122,.7)";
-        ctx.stroke();
-        ctx.fillStyle = "#f3e6c4";
-        ctx.textAlign = "center";
-        ctx.fillText(txt, sx, ty + 0.5);
-      }
+      paintDistrictPlaque(ctx, d, sx, sy, r, label);
     };
     if (Rpx >= 9) {
       const r = Math.max(9, Math.min(30, Rpx * 0.42));
       const label = Rpx >= 36;
       const lift = Rpx >= 18 ? Rpx * 0.12 : 0; // room for the tile-yield pill below
+      const labelled = [];
       for (const d of m.placed) {
         const [sx, sy] = cam.toScreen(g.cx(d.cell), g.cy(d.cell));
-        if (onScreen(sx, sy, r * 3)) plaque(d, sx, sy - lift, r, label);
+        if (!onScreen(sx, sy, r * 3)) continue;
+        let y = sy - lift;
+        // A district on its real hex can stand just above the city, under the banner (most on phones): the plaque is
+        // nudged up clear of the banner, by less than a hex so it still reads as on its hex.
+        if (banner && overlaps(plaqueRect(ctx, d, sx, y, r, false), banner)) {
+          const ny = banner.y - r - 3;
+          if (ny < y && y - ny <= Rpx * 0.9) y = ny;
+        }
+        // Its label then goes above it when it would run into the banner.
+        let lab = label && banner && overlaps(plaqueRect(ctx, d, sx, y, r, true), banner) ? "above" : label;
+        // On phones only the two strongest districts are labelled; the others stay icons.
+        if (lab && cam.w <= 700 && (d.rank ?? 0) >= 2) lab = false;
+        // Two labels that would overlap (neighbouring hexes on a phone): the weaker district keeps only its icon.
+        if (lab && labelled.some((o) => overlaps(o, plaqueRect(ctx, d, sx, y, r, lab)))) lab = false;
+        if (lab) labelled.push(plaqueRect(ctx, d, sx, y, r, lab));
+        plaque(d, sx, y, r, lab);
       }
       if (m.inCity.length && m.city.cell != null && Rpx >= 22) {
         // Small metros: the remaining districts in a row across the lower part of the city's hex.
@@ -244,12 +286,7 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
       }
     }
 
-    const plaqueRects = plaques.map(([d, sx, sy, r, label]) => {
-      if (!label) return { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
-      ctx.font = `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
-      const tw = ctx.measureText(`${clip(d.short || "", 18)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`).width + 10;
-      return { x: Math.min(sx - r, sx - tw / 2), y: sy - r, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r };
-    });
+    const plaqueRects = plaques.map(([d, sx, sy, r, label]) => plaqueRect(ctx, d, sx, sy, r, label));
 
     // 1. Tile yields: [people ≈12K | land 41%] under each footprint hex (not the city's own hex: its banner). They
     //    give way to the plaques and to each other; on phones only the five most populous hexes get one.
@@ -267,7 +304,7 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
         const W = pillWidth(ctx, t, full), h = full ? 16 : 13;
         const rect = { x: sx - W / 2 - 2, y: sy - h / 2 - 2, w: W + 4, h: h + 4 };
         if (taken.some((o) => overlaps(o, rect)) || plaqueRects.some((o) => overlaps(o, rect))
-          || neighbours.some((o) => overlaps(o, rect))) continue;
+          || neighbours.some((o) => overlaps(o, rect)) || (banner && overlaps(rect, banner))) continue;
         taken.push(rect);
         obstacles.push(rect);
         if (mine(rect)) pill(ctx, sx, sy, t, full);

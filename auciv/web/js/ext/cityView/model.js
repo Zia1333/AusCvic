@@ -181,6 +181,29 @@ export function buildModel(app, city) {
   const free = footprint
     .filter((c) => c !== city.cell && !siteCells.has(c) && !w.cityByCell.has(c))
     .sort((a, b) => cost(a) - cost(b) || a - b);
+  // Footprint land hexes on the coast (a Port district prefers one; see placeDistricts).
+  const nearWater = (c) => {
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbour(c, d);
+      if (j >= 0 && w.water?.[j]) return true;
+    }
+    return false;
+  };
+  const coastal = new Set(footprint.filter((c) => !w.water?.[c] && nearWater(c)));
+  // Spill hexes for a metro with few footprint hexes (a one-hex city): land hexes one ring out that belong to no
+  // other city (its tile or footprint) and hold no resource site, best first (south before the banner side).
+  const spill = [];
+  if (city.cell != null) {
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbour(city.cell, d);
+      if (j < 0 || mask.has(j) || w.water?.[j] || owner[j] < 0) continue;
+      const other = w.cityByFootprint?.get(j) || w.cityByCell.get(j);
+      if (other && other !== city) continue;
+      if (siteCells.has(j) || w.resources?.byCell?.get(j)?.length) continue;
+      spill.push(j);
+    }
+    spill.sort((a, b) => cost(a) - cost(b) || a - b);
+  }
 
   // Bounding box of the footprint (km).
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -199,26 +222,59 @@ export function buildModel(app, city) {
 
   return {
     city, N, nation, stateIdx, hexArea: area, stateRGB, states, footprint, mask, tiles, residentsSum,
-    sites, siteCells, inds, gdpInds, free, districts: [], placed: [], inCity: [],
+    sites, siteCells, inds, gdpInds, free, coastal, spill, grid, districts: [], placed: [], inCity: [],
     bbox: Number.isFinite(x0) ? { x0, y0, x1, y1 } : null,
     peers, sources: app.data.sources || [],
   };
 }
 
 /**
- * Put the metro's districts on the map (schematic positions): the first ones on the free footprint hexes nearest
- * the city, the rest in a row inside the city's own hex. list = [{id, short, mapLq, color, icon, …}] (districts.js
- * cityDistricts). Sets m.districts, m.placed and m.inCity; the map layer reads them on its next frame.
+ * Put the metro's districts on the map. A district with a `cell` (AU districts.json: the footprint hex holding most of
+ * its jobs) stands on that hex. The others go schematically on the free footprint hexes nearest the city, then (a
+ * metro with few hexes, e.g. a one-hex city) on free land hexes one ring out that belong to no other city, and what
+ * is left in a row inside the city's own hex. A Port prefers a coastal footprint hex: off the coast, it trades hexes
+ * with the district on the nearest coastal one (or takes a free one). Each district keeps `rank` (its order in
+ * `list`, strongest first). list = [{id, short, mapLq, color, icon, cell?, …}] (districts.js cityDistricts). Sets
+ * m.districts, m.placed and m.inCity; the map layer reads them on its next frame.
  */
 export function placeDistricts(m, list) {
-  const ds = (list || []).map((d) => ({ ...d, lq: d.mapLq ?? null }));
+  const ds = (list || []).map((d, rank) => ({ ...d, lq: d.mapLq ?? null, rank }));
   m.districts = ds;
   m.placed = [];
   m.inCity = [];
-  ds.forEach((d, k) => {
-    if (k < m.free.length) m.placed.push({ ...d, cell: m.free[k] });
-    else m.inCity.push(d);
+  const taken = new Set();
+  const own = (d) => Number.isInteger(d.cell) && m.mask?.has(d.cell) && d.cell !== m.city.cell && !taken.has(d.cell);
+  const rest = [];
+  for (const d of ds) {
+    if (own(d)) {
+      taken.add(d.cell);
+      m.placed.push({ ...d, dataCell: true });
+    } else rest.push(d);
+  }
+  const free = [...m.free.filter((c) => !taken.has(c)), ...(m.spill || []).filter((c) => !taken.has(c))];
+  rest.forEach((d) => {
+    const c = free.shift();
+    if (c != null) {
+      taken.add(c);
+      m.placed.push({ ...d, cell: c });
+    } else m.inCity.push(d);
   });
+  // A Port off the coast moves to the nearest coastal footprint hex (free, or swapping with the district there).
+  const coastal = m.coastal || new Set();
+  for (const p of m.placed) {
+    if (p.id !== "port" || coastal.has(p.cell) || !coastal.size) continue;
+    const g = m.grid;
+    const dist = (c) => (g ? Math.hypot(g.cx(c) - g.cx(p.cell), g.cy(c) - g.cy(p.cell)) : 0);
+    const cands = [...coastal].filter((c) => c !== m.city.cell).sort((a, b) => dist(a) - dist(b) || a - b);
+    const target = cands.find((c) => !taken.has(c)) ?? cands.find((c) => m.placed.some((q) => q.cell === c && q.id !== "port"));
+    if (target == null) continue;
+    const other = m.placed.find((q) => q.cell === target);
+    if (other) { other.cell = p.cell; other.swapped = true; }
+    else { taken.delete(p.cell); taken.add(target); }
+    p.cell = target;
+    p.coastMoved = true;
+  }
+  m.placed.sort((a, b) => a.rank - b.rank);
 }
 
 /** Population series [{year, value}] from pop_series (null years dropped). */
