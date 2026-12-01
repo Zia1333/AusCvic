@@ -2,6 +2,9 @@
 
 ## AU changelog
 
+* 2026-12-01 AU M1 wording: `unemployment_latest.basis` is the ABS series type verbatim ("Trend" for states,
+  "Seasonally Adjusted" for the nation); the US cities.json example notes the AU `rent_burden` (RAID > 30% share);
+  cross-border `states` order by ERP 2025; sources.json `used_for` names the fields each source covers.
 * 2026-12-01 **AU M1, vetted sources** (additive to the entry below): final source ids (`abs_census_gcp_2021`,
   `abs_census_wpp_2021`, `abs_erp_regional`, `abs_state_accounts`, `abs_labour_force`, `abs_dwelling_prices`,
   `rdh_rent_affordability`, `abs_m1_city_set`, `abs_place_points`); city list frozen at 50 (8 GCCSAs + 42 SUAs, ERP
@@ -332,7 +335,8 @@ Amenities (not a yield) stay `unemployment` and `rent_burden` as below.
 * `unemployment` (every row) = Census 2021 unemployed ÷ labour force. Cities are compared only with
   `nation.unemployment` (Census 2021 Australia), never with Labour Force rates.
 * `unemployment_latest` **(new)** on states.json rows and nation.json `nation` (null when not built):
-  `{"rate": 0.0486, "period": "2026-10", "basis": "seasonally adjusted"|"trend", "source": "abs_labour_force"}`.
+  `{"rate": 0.0486, "period": "2026-10", "basis": "Seasonally Adjusted"|"Trend", "source": "abs_labour_force"}`
+  (`basis` is the ABS series type, verbatim).
   Nation: the seasonally adjusted Australia rate (**the top bar shows this**, labelled with its month). States: the
   **trend** series for all eight (NT and ACT have no seasonally adjusted series). Cities have none.
 
@@ -398,7 +402,7 @@ Per city, every US key with these AU meanings:
   "kind": "gccsa",                // (new) "gccsa" (a state or territory capital) | "sua"
   "name": "Sydney",               // GCCSA name without "Greater "; ACT → "Canberra". SUA: its name with " - " as "–"
   "full": "Greater Sydney (Greater Capital City Statistical Area)",   // ABS name + "(Significant Urban Area)" for SUAs
-  "states": ["NSW"],              // postal abbrs (world.json states), largest share of census_population first
+  "states": ["NSW"],              // postal abbrs (world.json states), largest share of ERP 2025 first
   "metro": true,                  // always true in AU (ASGS has no metro/micro split; the city floor is 30,000)
   "capital": false,               // the national capital only: true for 8ACTE (Canberra)
   "x": 1.0, "y": 2.0, "cell": 3,  // the point of the city's largest UCL 2021 (Urban Centre and Locality) inside it
@@ -454,11 +458,11 @@ ABS STE totals: Jervis Bay Territory (Other Territories) is **not** added to NSW
 hex.
 
 ```jsonc
-"unemployment_latest": {"rate": 0.041, "period": "2026-10", "basis": "trend", "source": "abs_labour_force"}
+"unemployment_latest": {"rate": 0.041, "period": "2026-10", "basis": "Trend", "source": "abs_labour_force"}
 ```
 
 `unemployment` stays the Census 2021 rate (comparable with cities); the state panel's headline rate is
-`unemployment_latest.rate`, labelled with its `period` and "trend".
+`unemployment_latest.rate`, labelled with its `period` and "Trend".
 The state panel's other parts come from existing data: "top industries" from `jobs`, "biggest cities" from
 cities.json rows whose `states` contain the state's `abbr`.
 
@@ -513,7 +517,9 @@ Differences from the US:
 **sources.json (AU M1).** Shape unchanged. Adds one entry per source in the table above that the build used
 (`abs_m1_city_set`, `abs_erp_regional`, `abs_census_gcp_2021`, `abs_census_wpp_2021`, `abs_state_accounts`,
 `rdh_rent_affordability`, `abs_labour_force`, `abs_dwelling_prices`, `abs_place_points`), each with `vintage` and the
-exact files. Readers should still take ids from the data (`citizens.json` `sources`, …).
+exact files. Each entry's `used_for` names the fields it covers (e.g. `rdh_rent_affordability`: "Rent burden"), so
+the Almanac can find a source by what it covers. Readers should still take ids from the data (`citizens.json`
+`sources`, …).
 
 **Checks (pipeline/check.py).** For region `au`: city ids match the GCCSA/SUA patterns above (not 5-digit CBSA) and
 are exactly the frozen list; `counties` are 9-digit SA2 codes; exactly one `capital` (8ACTE); `kind` matches the id;
@@ -536,6 +542,8 @@ A list sorted by population, descending:
   "yields": {"food": 15523, "production": 1059252, "gold": 2.1e12, "science": 1470849, "culture": 252479},  // any may be null
   "jobs": {"agriculture": 123, "...": null},
   "median_income": 98000, "median_rent": 1700, "home_value": 650000, "unemployment": 0.0578, "rent_burden": 0.227,
+  // US: rent_burden = median_rent × 12 ÷ median_income. AU (M1): the share of renting households paying MORE THAN 30%
+  // of income (RAID, SA2 sums); see "Housing and unemployment (AU M1 decisions)".
   "gdp": 2.1e12, "gdp_year": 2024,                       // BEA, current dollars; null if unavailable
   "gdp_by_industry": {"manufacturing": 1.2e11, "...": null},  // optional. BEA-withheld (D) county values are
                        // recovered from parent/sibling lines, else the parent's remainder is split in national proportions
