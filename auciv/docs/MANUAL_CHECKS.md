@@ -49,3 +49,15 @@ closing the advisors, or selecting another place also clears it.
 * Almanac, Sources: a source with many files (the DEA Land Cover tiles) shows one summary row ("183 files, ... MB
   total, retrieved ...") that expands into the list; sizes under 0.1 MB are shown in KB, never "0.0 MB".
 * Console: no errors throughout.
+
+## City View figures after a canvas loss
+
+Chrome can wipe canvas backing stores (sleep, GPU reset) and return them blank. The Citizens figures are canvases
+(ext/cityView/figures.js caches them, citizens.js copies them into the rows); both are watched through
+render/canvasLoss.js, and a loss repaints them. In the console, with a City View open (e.g. `#city=1GSYD&view=city`):
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | Run `document.querySelectorAll(".cv-fig canvas, .cv-great-fig canvas").forEach((c) => { c.getContext("2d").clearRect(0, 0, c.width, c.height); c.dispatchEvent(new Event("contextlost")); })` | The figure rows and the standout medallion go blank, then redraw within a frame |
+| 2 | Close the City View and open another city | Its figures draw (the cache was emptied and repainted, not left blank) |
+| 3 | Repeat at 390 px | Same |

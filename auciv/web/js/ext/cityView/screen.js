@@ -11,7 +11,7 @@ import { sparkline, meter, bar } from "./charts.js";
 import { popSeries, rankCount, resourceValue, LAND } from "./model.js";
 import { citizensHtml, mountCitizens } from "./citizens.js";
 import { badgeHtml, cityDistricts, districtsHtml } from "./districts.js";
-import { L, gdpYearLabel, cityOfficial } from "../../app/locale.js";
+import { L, gdpYearLabel, cityOfficial, fyDash } from "../../app/locale.js";
 import { approx, hasEstimates } from "../../app/estimates.js";
 
 const TABS = [
@@ -49,7 +49,7 @@ function rankBadge(rank, of, label, tip, pre = "") {
 
 function lqBadge(lq) {
   if (lq == null) return "";
-  const tip = `Location quotient: this share is ${lq.toFixed(2)}× the U.S. share`;
+  const tip = `Location quotient: this share is ${lq.toFixed(2)}× the ${L().adj} share`;
   const cls = lq >= 1.25 ? "hi" : lq <= 0.75 ? "lo" : "mid";
   return `<span class="cv-lq ${cls}" title="${esc(tip)}">×${lq.toFixed(1)}</span>`;
 }
@@ -227,13 +227,13 @@ function economy(m) {
   const gi = m.gdpInds;
   const maxShare = gi.length ? Math.max(...gi.map((d) => Math.max(d.share, d.natShare))) : 1;
   const gdpRow = (d) => d.undisclosed
-    ? `<div class="cv-ind und" title="BEA withholds some county figures to protect individual businesses: ${esc(d.missing.map((k) => nat.industries?.[k] || k).join(", ") || "several industries")}. This is the metro's GDP minus every disclosed industry.">
+    ? `<div class="cv-ind und" title="${esc(L().gdpPublisher)} withholds some ${L().region === "us" ? "county " : ""}figures to protect individual businesses: ${esc(d.missing.map((k) => nat.industries?.[k] || k).join(", ") || "several industries")}. This is the ${L().cityNoun}'s GDP minus every disclosed industry.">
       <span class="cv-ind-ic" style="--bg:${esc(d.color)}">${icon(d.icon, "?", { size: 13 })}</span>
       <span class="cv-ind-n">${esc(d.short)}</span>
       <span class="cv-ind-v">${money(d.value)} <small>${pct(d.share, 0)}</small></span>
       ${bar(d.share / maxShare, "#7c8494", 0)}
     </div>`
-    : `<div class="cv-ind" title="${esc(d.label)}: ${money(d.value)} (${pct(d.share)} of the metro's GDP; U.S. ${pct(d.natShare)})${d.estimated ? ". Includes an estimate for small counties whose figure BEA withholds." : ""}">
+    : `<div class="cv-ind" title="${esc(d.label)}: ${money(d.value)} (${pct(d.share)} of the ${L().cityNoun}'s GDP; ${esc(L().short)} ${pct(d.natShare)})${d.estimated ? (L().region === "us" ? ". Includes an estimate for small counties whose figure BEA withholds." : ". Includes an estimate.") : ""}">
       <span class="cv-ind-ic" style="--bg:${esc(d.color)}">${icon(d.icon, "•", { size: 13 })}</span>
       <span class="cv-ind-n">${esc(d.short)}${lqBadge(d.lq)}</span>
       <span class="cv-ind-v">${d.estimated ? "≈" : ""}${money(d.value)} <small>${pct(d.share, 0)}</small></span>
@@ -245,18 +245,21 @@ function economy(m) {
     <div class="cv-gdp">
       <div><span class="lbl">GDP${c.gdp_year ? ` (${gdpYearLabel(c.gdp_year)})` : ""}</span><b>${money(c.gdp)}</b>${r.gdp != null ? `<small>#${r.gdp} of ${countOf(cities, "gdp")}</small>` : ""}</div>
       <div><span class="lbl">GDP per person</span><b>${money(perCap)}</b>${
-        usPerCap ? `<small class="${perCap >= usPerCap ? "good" : "bad"}">US ${money(usPerCap)}</small>` : ""}</div>
-      <div><span class="lbl">Share of U.S. GDP</span><b>${c.gdp != null && n.gdp ? pct(c.gdp / n.gdp, 2) : "–"}</b><small>${pct(c.population / n.population, 2)} of people</small></div>
+        usPerCap ? `<small class="${perCap >= usPerCap ? "good" : "bad"}">${esc(L().cmp)} ${money(usPerCap)}</small>` : ""}</div>
+      <div><span class="lbl">Share of ${L().region === "us" ? "U.S." : `${esc(L().country)}'s`} GDP</span><b>${c.gdp != null && n.gdp ? pct(c.gdp / n.gdp, 2) : "–"}</b><small>${pct(c.population / n.population, 2)} of people</small></div>
     </div>
-    <h4 class="cv-h4">Yields <span class="muted">rank among metros</span></h4>
+    <h4 class="cv-h4">Yields <span class="muted">rank among ${esc(L().citiesNoun)}</span></h4>
     <div class="cv-yields">${yields}</div>
-    <h4 class="cv-h4">GDP by industry <span class="muted">tick = U.S. share</span></h4>
+    <h4 class="cv-h4">GDP by industry <span class="muted">tick = ${esc(L().adj)} share</span></h4>
     ${gi.length ? `<div class="cv-inds">${gi.slice(0, 8).map(gdpRow).join("")}</div>
       ${gi.length > 8 ? `<details class="cv-more"><summary>All ${gi.length} industries</summary><div class="cv-inds">${gi.slice(8).map(gdpRow).join("")}</div></details>` : ""}`
-      : `<p class="muted cv-note">No industry breakdown for this metro.</p>`}
-    <p class="cv-note">${esc(nat.gdp_vintage || "BEA GDP by county")}, current dollars, counted where the work is done; shares are of the metro's total GDP. ×N = the industry's share of GDP compared with its share of U.S. GDP.${
-      gi.some((d) => d.estimated) ? " ≈ includes an estimate where BEA withholds a small county's figure (its sector total, split in U.S. proportions)." : ""}${
-      gi.some((d) => d.undisclosed) ? " Undisclosed = GDP that BEA withholds for confidentiality." : ""}</p>
+      : `<p class="muted cv-note">No industry breakdown for this ${L().cityNoun}.</p>`}
+    <p class="cv-note">${L().region === "us"
+      ? `${esc(nat.gdp_vintage || "BEA GDP by county")}, current dollars, counted where the work is done; shares are of the metro's total GDP. ×N = the industry's share of GDP compared with its share of U.S. GDP.${
+        gi.some((d) => d.estimated) ? " ≈ includes an estimate where BEA withholds a small county's figure (its sector total, split in U.S. proportions)." : ""}${
+        gi.some((d) => d.undisclosed) ? " Undisclosed = GDP that BEA withholds for confidentiality." : ""}`
+      : `${esc(fyDash(nat.gdp_vintage || ""))}, current prices, counted where the work is done; shares are of the ${L().cityNoun}'s total GDP. ×N = the industry's share of GDP compared with its share of ${esc(L().country)}'s GDP.${
+        gi.some((d) => d.estimated) ? " ≈ marks an estimate." : ""}${gi.some((d) => d.undisclosed) ? ` Undisclosed = GDP the ${esc(L().gdpPublisher)} withholds for confidentiality.` : ""}`}</p>
   </section>`;
 }
 
@@ -264,7 +267,7 @@ function economy(m) {
 function workforce(m) {
   const cards = m.inds.map((d) => {
     const spec = d.lq != null && d.lq >= 1.25;
-    return `<div class="cv-bld${spec ? " spec" : ""}" title="${esc(d.label)}: ${int(d.jobs)} residents work here (${pct(d.share)}; U.S. ${pct(d.natShare)})">
+    return `<div class="cv-bld${spec ? " spec" : ""}" title="${esc(d.label)}: ${int(d.jobs)} residents work here (${pct(d.share)}; ${esc(L().short)} ${pct(d.natShare)})">
       ${medallion(d.icon, "•", d.color, 17)}
       <div class="cv-bld-t"><span class="cv-bld-n">${esc(d.short)}</span>
         <span class="cv-bld-v">${compact(d.jobs)} <small>${pct(d.share, 1)}</small></span></div>
@@ -274,9 +277,11 @@ function workforce(m) {
   return `
   <section class="cv-sec" id="cv-workforce" data-sec="workforce" aria-labelledby="cv-h-workforce">
     <h3 id="cv-h-workforce">${icon("y-production", "⚙️", { size: 15 })}Workforce</h3>
-    <p class="cv-lead">Where the metro's ${int(m.city.employed)} employed residents work, by industry. <span class="cv-lq hi">×N</span> compares an industry's share of jobs with its U.S. share.</p>
+    <p class="cv-lead">Where the ${L().cityNoun}'s ${int(m.city.employed)} employed residents work, by industry. <span class="cv-lq hi">×N</span> compares an industry's share of jobs with its ${esc(L().adj)} share.</p>
     <div class="cv-blds">${cards || `<p class="muted cv-note">No industry data.</p>`}</div>
-    <p class="cv-note">${esc(m.nation.vintage)}, table C24030 (where residents work, by where they live). The map's districts come from jobs counted where the employers are (BLS QCEW): see Districts.</p>
+    <p class="cv-note">${L().region === "us"
+      ? `${esc(m.nation.vintage)}, table C24030 (where residents work, by where they live). The map's districts come from jobs counted where the employers are (BLS QCEW): see Districts.`
+      : `${esc(m.nation.vintage)}: residents' industry of employment (ANZSIC divisions), counted where they live.`}</p>
   </section>`;
 }
 
@@ -298,13 +303,13 @@ function resources(m) {
   const summary = m.sites.length
     ? `<p class="cv-lead">${m.sites.length} mapped site${m.sites.length === 1 ? "" : "s"}${
       mw ? ` · ${mw >= 1000 ? `${(mw / 1000).toFixed(1)} GW` : `${Math.round(mw)} MW`} of mapped generating capacity` : ""}. Click one to fly there.</p>`
-    : `<p class="muted cv-note">No mapped resource sites in this metro. Only large sites are mapped (each type has a size threshold).</p>`;
+    : `<p class="muted cv-note">No mapped resource sites in this ${L().cityNoun}. Only large sites are mapped (each type has a size threshold).</p>`;
   return `
   <section class="cv-sec" id="cv-resources" data-sec="resources" aria-labelledby="cv-h-resources">
     <h3 id="cv-h-resources">${icon("resources", "⛏️", { size: 15 })}Resources</h3>
     ${summary}
     <div class="cv-sites">${list}</div>
-    ${m.sites.length ? `<p class="cv-note">Sites whose hex centre lies in one of the metro's counties. Mapped sites only, not the metro's full capacity.</p>` : ""}
+    ${m.sites.length ? `<p class="cv-note">Sites whose hex centre lies in one of the ${L().cityNoun}'s ${esc(L().smallAreas)}. Mapped sites only, not the ${L().cityNoun}'s full capacity.</p>` : ""}
   </section>`;
 }
 
@@ -360,7 +365,7 @@ function footer(m) {
   const nat = m.nation;
   if (L().region === "au") {
     const gold = nat.yields?.find((y) => y.key === "gold");
-    return `<div class="cv-foot">Sources: ABS ${esc(nat.vintage)}${nat.gdp_vintage ? `; GDP: ${esc(nat.gdp_vintage)}` : ""}.${
+    return `<div class="cv-foot">Sources: ABS ${esc(nat.vintage)}${nat.gdp_vintage ? `; GDP: ${esc(fyDash(nat.gdp_vintage))}` : ""}.${
       hasEstimates(m.city) ? ` <span title="${esc(gold?.description || "")}">≈ = estimate: the ABS publishes no GDP for cities; the method is in the Almanac (Yields).</span>` : ""}
       Ranks are among all ${m.cityList.length} cities on the map. <a href="#" data-pedia>Almanac ›</a></div>`;
   }

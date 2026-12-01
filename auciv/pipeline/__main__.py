@@ -170,8 +170,17 @@ def cmd_list():
         print(f"  {name:20} needs {', '.join(mod.REQUIRES) or '-'}")
 
 
+class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    """Static files with `Cache-Control: no-cache` on every response, so the browser revalidates each ES module and
+    data file (cheaply, via Last-Modified / If-Modified-Since → 304) instead of running a stale cached copy."""
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+
 def cmd_serve(port=8765):
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(WEB))
+    handler = functools.partial(NoCacheHandler, directory=str(WEB))
     with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as srv:
         print(f"serving web/ at http://127.0.0.1:{port}")
         srv.serve_forever()

@@ -8,7 +8,7 @@ import { approx } from "../app/estimates.js";
 export const DISTRICT_ICON = {
   agriculture: "🌾", mining: "⛏️", construction: "🏗️", manufacturing: "🏭", wholesale: "📦", retail: "🛍️",
   transportation: "🚢", utilities: "⚡", information: "📡", finance: "🏦", real_estate: "🏘️", professional: "🔬",
-  management: "🏢", admin: "🗂️", education: "🎓", health: "🏥", arts: "🎭", accommodation: "🍽️", other: "🔧",
+  management: "🏢", admin: "🗂️", education: "🎓", health: "🩺", arts: "🎭", accommodation: "🍽️", other: "🔧",
   public_admin: "🏛️",
 };
 

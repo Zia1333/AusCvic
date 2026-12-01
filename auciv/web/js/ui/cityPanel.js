@@ -2,7 +2,7 @@ import { css } from "../color.js";
 import { esc } from "../format.js";
 import { isCapital } from "../world.js";
 import { yieldGrid, amenities, industries, gdpRow, popLine, growthSpan, showPanel, hidePanel } from "./infoPanel.js";
-import { L, cityOfficial } from "../app/locale.js";
+import { L, cityOfficial, fyDash } from "../app/locale.js";
 import { hasEstimates } from "../app/estimates.js";
 
 /**
@@ -27,7 +27,7 @@ export function openCityPanel(city, ctx) {
   // AU: GDP is an estimate for most cities (≈, the record's `estimates`); the method is the Gold yield's description.
   const goldDesc = nation.yields?.find((y) => y.key === "gold")?.description || "";
   const foot = au
-    ? `Source: ABS ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.${
+    ? `Source: ABS ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(fyDash(nation.gdp_vintage))}` : ""}.${
       hasEstimates(city) ? ` <span title="${esc(goldDesc)}">≈ = estimate: the ABS publishes no GDP for cities.</span>` : ""}
       Green ×N = this industry's share of jobs is N× the ${esc(L().short)} share.`
     : `Source: ${esc(nation.vintage)} (tables C24030, B19025, B19013, B25064, B25077, B23025)${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}.

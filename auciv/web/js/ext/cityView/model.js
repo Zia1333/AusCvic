@@ -1,6 +1,8 @@
 // City View data model: everything the city screen and its map layer show, derived from cities.json,
 // nation.json, lenses.json, world.json and resources.json. Pure functions over app.data / app.w (no DOM).
 
+import { L } from "../../app/locale.js";
+
 // Industry → short label, district colour (the medallion behind its icon) and icon id (icons.js i-<key>).
 export const INDUSTRY = {
   agriculture: { short: "Agriculture", color: "#4f7a2a" },
@@ -97,7 +99,7 @@ export function gdpIndustries(city, nation) {
     const missing = Object.entries(g).filter(([, v]) => v == null).map(([k]) => k);
     rows.push({
       key: "undisclosed", value: und, share: und / total, natShare: 0, lq: null, undisclosed: true, missing,
-      label: "Undisclosed by BEA", short: "Undisclosed", color: "#4a5260", icon: "lock",
+      label: `Undisclosed by ${L().gdpPublisher}`, short: "Undisclosed", color: "#4a5260", icon: "lock",
     });
   }
   return rows;

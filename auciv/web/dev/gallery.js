@@ -22,6 +22,9 @@ import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS } from ".
 import { drawCitizen, citizenSVG, CITIZEN_KINDS, CITIZEN_ROWS } from "../js/render/art/people.js";
 import { createModel, SITE_RULES } from "../js/ext/layers/model.js";
 import { fixtureURL } from "../js/devFixture.js";
+// Namespace import, so a figures.js without the gallery API (auFigureList, figureCanvas's region option) still loads.
+import * as FIG from "../js/ext/cityView/figures.js";
+import { setLocale, L } from "../js/app/locale.js";
 import { makeLayers } from "../js/ext/layers/layers.js";
 
 const R = 25; // km, as in world.json
@@ -290,7 +293,7 @@ const RELIEF_ELEV = [250, 650, 1900, 3200];
 // --- 1. terrain specimens --------------------------------------------------------------------------------------
 
 function renderTerrain() {
-  const sec = section("terrain", "Terrain: cover × relief",
+  const sec = section("terrain", "Terrain: cover × relief <span class=\"ref\">US reference table</span>",
     "Each hex: the tile colour from world.js, then <code>drawTerrainGlyphs()</code> from <code>render/art/terrain.js</code>. " +
     "Columns are the land-cover ids of world.json (the last one is foreign land, painted as fog of war); rows are relief, " +
     "plus flat and hilly cells that are 35% forest. Hex shading is switched off so every specimen is lit the same.");
@@ -502,7 +505,7 @@ function sceneWorld() {
 }
 
 function renderScene() {
-  const sec = section("scene", "Landscape",
+  const sec = section("scene", "Landscape <span class=\"ref\">US reference</span>",
     "A synthetic map drawn by <code>render/map.js drawStatic()</code> exactly as the app draws the real one: ocean, coast, a lake, " +
     "rivers, two states with their border bands, foreign land in the north, urban fringe and four cities (one is the capital). " +
     "Edge fog is off.");
@@ -657,12 +660,15 @@ function renderSpecimensAU() {
 
 function renderCities() {
   const sec = section("cities", "City tiles",
-    "<code>render/art/city.js drawCityTile()</code> on a grassland hex, by population, plus the national capital. " +
+    "<code>render/art/city.js drawCityTile()</code> on a grassland hex, by population, plus the national capital: the US " +
+    "reference capitol, and the AU parliament (<code>region: \"au\"</code>; a colonnade with a grassed mound and a bare flagpole, a forecourt and a lake shore). " +
     "At small zoom a city is a dot (<code>cityIsDot</code>) or hidden (<code>cityTileVisible</code>).");
   // One population per size class (render/art/city.js cityClass), labelled with the class.
   const pops = [8e4, 2.5e5, 8e5, 3e6, 2e7];
   const specs = pops.map((p, k) => ({ id: `c${k}`, name: `${p}`, population: p, capital: false, label: `${cityClass(p).id} · ${fmtPop(p)}` }));
-  specs.push({ id: "cap", name: "Capital", population: 6.3e6, capital: true, label: "Capital (6.3M)" });
+  specs.push({ id: "cap", name: "Capital", population: 6.3e6, capital: true, label: "Capital, US (6.3M)" });
+  // AU national capital: the generic parliament (region "au"), at Canberra's size class.
+  specs.push({ id: "cap-au", name: "Capital", population: 4.85e5, capital: true, region: "au", label: "Capital, AU (485K)" });
   const grass = "rgb(150,170,92)";
   for (const Rpx of TIERS) {
     const s = Rpx / R;
@@ -691,7 +697,7 @@ function renderCities() {
           return;
         }
         worldAt(ctx, px, py, 0, 0, s);
-        drawCityTile(ctx, city, 0, 0, R, { Rpx, s, lod: lodFor(Rpx), stateColor: STATE_PALETTE[k % STATE_PALETTE.length], seed: 1000 + k * 37 });
+        drawCityTile(ctx, city, 0, 0, R, { Rpx, s, lod: lodFor(Rpx), stateColor: STATE_PALETTE[k % STATE_PALETTE.length], seed: 1000 + k * 37, region: city.region || "us" });
         if (opts.lodLabels) text(ctx, cityIsDot(city, Rpx) ? "dot" : "tile", px, py + rowH / 2 - 2, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
       });
     });
@@ -810,13 +816,17 @@ function renderIcons() {
 
 // --- 6. banners ----------------------------------------------------------------------------------------------------
 
+const SHRINK_SPECIMEN = -0.021; // gallery-only growth value for the "shrinking" banner (never written to data/)
+
 async function renderBanners() {
   const sec = section("banners", "City banners",
     "<code>render/banners.js drawBanners()</code> with real cities: short and long names, with and without a growth figure, " +
-    "the capital and a selected city; first as seen zoomed out (name plate), then zoomed in (with the yield strip).");
-  let cities, nation;
+    "the capital and a selected city; first as seen zoomed out (name plate), then zoomed in (with the yield strip). " +
+    "Each cap takes the colour of the city's state on the map (STYLE_AU §5.1), from the real world.json. The shrinking " +
+    "banner carries a <b>specimen</b> growth value set here in the gallery (no AU city of 100K+ shrank), never in data/.");
+  let cities, nation, world;
   try {
-    [cities, nation] = await Promise.all(["cities", "nation"].map((n) => fetch(fixtureURL(n) || `../data/${n}.json`).then((r) => {
+    [cities, nation, world] = await Promise.all(["cities", "nation", "world"].map((n) => fetch(fixtureURL(n) || `../data/${n}.json`).then((r) => {
       if (!r.ok) throw new Error(`data/${n}.json: HTTP ${r.status}`);
       return r.json();
     })));
@@ -831,15 +841,31 @@ async function renderBanners() {
     return;
   }
   const byLen = [...big].sort((a, b) => a.name.length - b.name.length);
+  const fast = big.find((c) => Number.isFinite(c.growth) && c.growth > 0.05) || big[3];
+  const capital = cities.find((c) => c.capital);
+  // The shrinking specimen borrows a city no other specimen shows, so the row has no duplicate plates.
+  const shown = new Set([byLen[0], byLen[byLen.length - 1], fast, big[0], big[1], capital].map((c) => c?.id));
+  const shrinkBase = big.find((c) => !shown.has(c.id)) || big[big.length - 1];
   const pick = [
     { c: byLen[0], note: "short name" },
     { c: byLen[byLen.length - 1], note: "long name" },
-    { c: big.find((c) => Number.isFinite(c.growth) && c.growth > 0.05) || big[3], note: "fast growth" },
-    { c: big.find((c) => Number.isFinite(c.growth) && c.growth < 0) || big[5], note: "shrinking" },
+    { c: fast, note: "fast growth" },
+    // Specimen only: a real city's record with a made-up negative growth, so the ▼ chevron and the red figure show.
+    { c: { ...shrinkBase, id: `${shrinkBase.id}-specimen-shrink`, growth: SHRINK_SPECIMEN },
+      note: `shrinking (specimen ${(SHRINK_SPECIMEN * 100).toFixed(1).replace("-", "−")}%)` },
     { c: { ...big[1], id: `${big[1].id}-nogrowth`, growth: null }, note: "no growth data" },
-    { c: cities.find((c) => c.capital), note: "capital" },
+    { c: capital, note: "capital" },
     { c: big[0], note: "selected", selected: true },
   ].filter((p) => p.c);
+  // The real state colours: world.js colours the states exactly as the app does, and a city's cap takes the colour of
+  // the state that owns its cell.
+  let real = null;
+  try {
+    real = prepareWorld(world, cities);
+  } catch (err) {
+    sec.insertAdjacentHTML("beforeend", `<p class="err">world.json could not be prepared, so the caps are grey (${err.message}).</p>`);
+  }
+  const ownerOf = (c) => (real && c.cell != null ? real.raw.owner[c.cell] : -1);
   for (const Rpx of [6, 16, 30]) {
     const colW = Rpx > 24 ? 300 : Rpx < 8 ? 200 : 250, rowH = Rpx > 24 ? 92 : 70;
     const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
@@ -851,8 +877,8 @@ async function renderBanners() {
       const list = pick.map((p, k) => ({ ...p.c, cell: k, population: Math.max(p.c.population, 1e5) }));
       const w = {
         grid: { R: Rpx, cx: (i) => pos[i][0], cy: (i) => pos[i][1] },
-        raw: { owner: pick.map((_, k) => k % STATE_PALETTE.length) },
-        stateColor: STATE_PALETTE, dim: null,
+        raw: { owner: pick.map((p) => ownerOf(p.c)) },
+        stateColor: real ? real.stateColor : [], dim: null,
       };
       const cam = { scale: 1, w: cssW, h: cssH, toScreen: (x, y) => [x, y] };
       const selected = list.find((c, k) => pick[k].selected) || null;
@@ -885,9 +911,9 @@ function sceneLayerData(w) {
     return a < b ? [a, b, cls, name] : [b, a, cls, name];
   });
   const roads = [
-    ...links(walk(at(11, 5), Array(18).fill(0)), 0, "I-1"),
-    ...links(walk(at(11, 8), [5, 5, 4, 5, 5, 4, 5]), 0, "I-2"),
-    ...links(walk(at(14, 6), [0, 0, 5, 0, 0, 0, 1, 0, 0, 0, 0, 5, 0, 0]), 1, "US 9"),
+    ...links(walk(at(11, 5), Array(18).fill(0)), 0, "R1"),
+    ...links(walk(at(11, 8), [5, 5, 4, 5, 5, 4, 5]), 0, "R2"),
+    ...links(walk(at(14, 6), [0, 0, 5, 0, 0, 0, 1, 0, 0, 0, 0, 5, 0, 0]), 1, "R9"),
   ];
   const rail = [
     ...links(walk(at(9, 5), [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 5, 5, 0, 0]), 0),
@@ -898,14 +924,14 @@ function sceneLayerData(w) {
   const infrastructure = {
     roads, rail,
     ports: [
-      site(at(11, 5), { id: "p1", name: "Harbor City Port", type: "coastal", rank: 1, tons: 1.6e8, year: 2023 }),
+      site(at(11, 5), { id: "p1", name: "Bay City Port", type: "coastal", rank: 1, tons: 1.6e8, year: 2023 }),
       site(at(8, 10), { id: "p2", name: "Lake Port", type: "great_lakes", rank: 30, tons: 9e6, year: 2023 }),
       site(at(6, 14), { id: "p3", name: "River Landing", type: "inland", rank: 12, tons: 3e7, year: 2023 }),
     ],
     airports: [
-      site(at(12, 9), { id: "AAA", name: "Harbor City International", hub: "L", enplanements: 3e7, year: 2025 }),
+      site(at(12, 9), { id: "AAA", name: "Bay City Airport", hub: "L", enplanements: 3e7, year: 2025 }),
       site(at(8, 15), { id: "BBB", name: "Midtown Regional", hub: "M", enplanements: 5e6, year: 2025 }),
-      site(at(4, 10), { id: "CCC", name: "Pinefield Field", hub: "N", enplanements: 4e4, year: 2025 }),
+      site(at(4, 10), { id: "CCC", name: "Pinefield", hub: "N", enplanements: 4e4, year: 2025 }),
       site(at(13, 22), { id: "DDD", name: "Cargo Field", hub: null, enplanements: null, cargo_lbs: 1e9, year: 2025 }),
     ],
   };
@@ -913,12 +939,12 @@ function sceneLayerData(w) {
   const military = {
     components: [],
     installations: [
-      inst(at(13, 12), "Fort Alpha", "army", "major"),
-      inst(at(10, 5), "Naval Station Bay", "navy", "major", { joint: true }),
-      inst(at(6, 18), "Beta Air Force Base", "air_force", "major"),
+      inst(at(13, 12), "Base Alpha", "army", "major"),
+      inst(at(10, 5), "Naval Base Bay", "navy", "major", { joint: true }),
+      inst(at(6, 18), "Air Base Beta", "air_force", "major"),
       inst(at(14, 9), "Camp Gamma", "marines", "base"),
-      inst(at(9, 20), "Guard Armory", "army_guard", "site"),
-      inst(at(13, 16), "Air Guard Station", "air_guard", "base"),
+      inst(at(9, 20), "Reserve Depot", "army_guard", "site"),
+      inst(at(13, 16), "Air Reserve Station", "air_guard", "base"),
       inst(at(3, 15), "Reserve Center", "army_reserve", "site"),
     ],
     ranges: [{ id: "r1", name: "Proving Ground", component: "army", area_km2: 4000, state: "BE",
@@ -928,7 +954,7 @@ function sceneLayerData(w) {
     rules: [], wonders: [
       site(at(3, 23), { id: "nps-X", name: "Snowcap National Park", short: "Snowcap", kind: "natural", rule: "national_park", rank: 1,
         metrics: {}, cells: [at(2, 23), at(3, 22), at(3, 23), at(4, 23), at(3, 24)] }),
-      site(at(12, 19), { id: "univ-1", name: "Capitol University", short: "Capitol U.", kind: "university", rule: "research_university", rank: 4, metrics: {} }),
+      site(at(12, 19), { id: "univ-1", name: "Central University", short: "Central U.", kind: "university", rule: "research_university", rank: 4, metrics: {} }),
       site(at(9, 12), { id: "nhl-1", name: "Old Memorial", short: "Old Memorial", kind: "landmark", rule: "landmark", rank: 2, metrics: {}, curated: true }),
     ],
   };
@@ -944,12 +970,13 @@ function sceneLayerData(w) {
 }
 
 function renderLayers() {
-  const sec = section("layers", "Map layers",
-    "The static map layers (<code>ext/layers/layers.js</code> over <code>render/art/improvements.js</code> and " +
-    "<code>render/art/sites.js</code>) on the synthetic landscape with made-up data: an Interstate (I-1, I-2), a major " +
-    "highway (dirt track, from R 18px), rail (main and secondary; beside the road where they share links), ports, " +
-    "airports, forts by component, a restricted range (red hatching), a park with protected land, the three wonder " +
-    "kinds with plaques (from R 30px) and four trade arcs (truck, pipeline, water, rail). Roads, rail and hubs start at R 10px.");
+  const sec = section("layers", "Map layers <span class=\"ref\">US reference · AU layers in M3/M4</span>",
+    "<b>US reference set.</b> usaciv's static map layers (<code>ext/layers/layers.js</code> over " +
+    "<code>render/art/improvements.js</code> and <code>render/art/sites.js</code>) on the synthetic landscape with made-up " +
+    "data; the AU road, rail, port, airport, defence and wonder layers arrive in M3/M4. Shown: two top-class roads (paved), " +
+    "a major road (dirt track, from R 18px), rail (main and secondary; beside the road where they share links), ports, " +
+    "airports, defence sites by US service branch, a restricted range (red hatching), a park with protected land, the three " +
+    "wonder kinds with plaques (from R 30px) and four trade arcs (truck, pipeline, water, rail). Roads, rail and hubs start at R 10px.");
   const w = sceneWorld();
   const model = createModel(w);
   for (const [name, data] of Object.entries(sceneLayerData(w))) model.setData(name, data);
@@ -970,14 +997,16 @@ function renderLayers() {
 }
 
 function renderSites() {
-  const sec = section("sites", "Sites",
-    "Every site glyph at the four zoom tiers, at the size the map uses (<code>ext/layers/model.js SITE_RULES</code>): " +
-    "forts by component and tier (<code>render/art/sites.js drawFort</code>; a gold ring = joint base, greyed = caretaker " +
-    "status), wonders by kind and motif (each wonder's motif is set by its id; gold star = top three of its rule), ports by tonnage tier, airports by FAA hub " +
-    "class, trade-route markers, and a plaque.");
+  const sec = section("sites", "Sites <span class=\"ref\">US reference · AU layers in M3/M4</span>",
+    "<b>US reference set.</b> These are usaciv's site layers, built on US data classes; Australia gets its own defence, " +
+    "wonder, port and airport layers in M3/M4, and they are not drawn on the AU map until then. Every site glyph at the four " +
+    "zoom tiers, at the size the map uses (<code>ext/layers/model.js SITE_RULES</code>): defence sites by the US service " +
+    "branch and tier (<code>render/art/sites.js drawFort</code>; a gold ring = joint base, greyed = caretaker status), wonders " +
+    "by kind and motif (each wonder's motif is set by its id; gold star = top three of its rule), ports by tonnage tier, " +
+    "airports by the US hub class, trade-route markers, and plaques.");
   const grass = "rgb(150,170,92)";
   const groups = [
-    { name: "Forts", items: [
+    { name: "Defence sites by US service branch (US reference; AU layer in M3)", items: [
       ...["army", "navy", "air", "marines"].flatMap((k) => ["major", "base"].map((t) => ({ label: `${k} ${t}`, kind: "fort", f: k, tier: t }))),
       { label: "navy inland", kind: "fort", f: "navy", tier: "base", coastal: false },
       { label: "naval air station", kind: "fort", f: "navy", tier: "major", airfield: true },
@@ -985,13 +1014,13 @@ function renderSites() {
       { label: "reserve site", kind: "fort", f: "reserve", tier: "site" }, { label: "joint", kind: "fort", f: "army", tier: "major", joint: true },
       { label: "caretaker", kind: "fort", f: "air", tier: "base", muted: true },
     ] },
-    { name: "Wonders", items: [
+    { name: "Wonders (US reference; AU layer in M3)", items: [
       // every motif once, under the kind that uses it on the map (ext/layers/model.js WONDER_MOTIF_BY_ID)
       ...Object.entries(WONDER_MOTIFS).flatMap(([k, motifs]) =>
         motifs.filter((mo) => k !== "natural" || !["obelisk"].includes(mo)).filter((mo) => k !== "landmark" || !["dam", "obelisk"].includes(mo))
           .map((mo, j) => ({ label: MOTIF_LABELS[mo] || mo, kind: "wonder", w: k, motif: mo, rank: j === 0 ? 1 : 9 }))),
     ] },
-    { name: "Ports & airports", items: [
+    { name: "Ports, airports by US hub class, trade markers (US reference; AU layer in M4)", items: [
       ...[0, 1, 2].map((t) => ({ label: `port tier ${t}`, kind: "port", tier: t, type: "coastal" })),
       { label: "Great Lakes", kind: "port", tier: 1, type: "great_lakes" }, { label: "river port", kind: "port", tier: 2, type: "inland" },
       ...["L", "M", "S", "N", "cargo"].map((h, t) => ({ label: `airport ${h}`, kind: "airport", tier: t })),
@@ -1001,6 +1030,7 @@ function renderSites() {
   for (const Rpx of TIERS) {
     const block = tierBlock(sec, tierName(Rpx));
     for (const grp of groups) {
+      block.insertAdjacentHTML("beforeend", `<div class="cap">${grp.name}</div>`);
       const colW = Math.max(Math.sqrt(3) * Rpx + 26, 84), rowH = Math.max(2.2 * Rpx + 30, 62);
       const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
       const rows = Math.ceil(grp.items.length / perRow);
@@ -1043,22 +1073,28 @@ function renderSites() {
     }
   }
   // plaques
-  makeCanvas(tierBlock(sec, "Plaques", "drawPlaque at scale 1 and 1.2"), 640, 60, (ctx) => {
+  makeCanvas(tierBlock(sec, "Plaques", "drawPlaque at scale 1 and 1.2, made-up names"), 640, 60, (ctx) => {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    drawPlaque(ctx, "Great Smoky Mountains", 110, 8, { kind: "natural" });
-    drawPlaque(ctx, "Johns Hopkins", 290, 8, { kind: "university", scale: 1.2 });
-    drawPlaque(ctx, "Statue of Liberty", 450, 8, { kind: "landmark" });
-    drawPlaque(ctx, "Fort Bragg", 580, 8, { kind: "fort" });
+    drawPlaque(ctx, "Snowcap Range National Park", 110, 8, { kind: "natural" });
+    drawPlaque(ctx, "Central University", 290, 8, { kind: "university", scale: 1.2 });
+    drawPlaque(ctx, "Old Memorial", 450, 8, { kind: "landmark" });
+    drawPlaque(ctx, "Base Alpha", 580, 8, { kind: "fort" });
   });
 }
 
-function renderCitizens() {
+async function renderCitizens() {
   const sec = section("citizens", "Citizens",
-    "<code>render/art/people.js</code>: every citizen kind of citizens.json, by row, drawn by <code>drawCitizen()</code> on canvas at " +
-    "16, 24, 40 and 64 px (one neutral skin tone for every figure), then five variants (hair colour and a slight clothing shade only), greyed (<code>dim</code>) and on a disk; the last line is the HTML " +
-    "version (<code>citizenSVG()</code>) at 28 px.");
+    "First the <b>AU set</b>: the City View's Citizens figures for the Census 2021 categories of citizens.json " +
+    "(<code>ext/cityView/figures.js figureCanvas()</code>), each with its AU label and swatch, by row. Then the " +
+    "<b>US reference set</b> from usaciv (<code>render/art/people.js</code>), which the AU map does not show.");
+  await renderCitizensAU(sec);
+  const us = tierBlock(sec, "US reference set <span class=\"ref\">usaciv · not shown in AU</span>",
+    "render/art/people.js: every US citizen kind, by row, drawn by drawCitizen() at 16, 24, 40 and 64 px (one neutral skin " +
+    "tone for every figure), then five variants (hair colour and a slight clothing shade only), greyed (dim) and on a disk; " +
+    "the last line is the HTML version (citizenSVG()) at 28 px. Labels are the US Census (ACS) categories.");
+  us.querySelector("h3").style.marginTop = "18px";
   for (const [row, kinds] of Object.entries(CITIZEN_ROWS)) {
-    const block = tierBlock(sec, row);
+    const block = tierBlock(sec, `${row} <span class="ref">US reference</span>`);
     const sizes = [16, 24, 40, 64];
     const colW = 210, rowH = 86;
     const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
@@ -1090,6 +1126,90 @@ function renderCitizens() {
     html.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px";
     html.innerHTML = kinds.map((kind, k) => citizenSVG(kind, { size: 28, title: CITIZEN_KINDS[kind].label })).join("");
     block.appendChild(html);
+  }
+}
+
+// The AU set. Against figures.js's gallery API (auFigureList, figureCanvas(..., {region})) when it has one; otherwise
+// from citizens.json's groups, with the app locale switched to AU around each synchronous figures.js call (figures.js
+// reads the region from the locale), then switched back.
+const AU_LOCALE_WORLD = { projection: { crs: "EPSG:3577" } }; // terrain.js worldRegion → "au"
+function inRegion(region, fn) {
+  const was = L().region;
+  if (was === region) return fn();
+  setLocale(region === "au" ? AU_LOCALE_WORLD : {});
+  try {
+    return fn();
+  } finally {
+    setLocale(was === "au" ? AU_LOCALE_WORLD : {});
+  }
+}
+const auColor = (row, key) => inRegion("au", () => FIG.categoryColor(row, key, "au"));
+const auFigure = (row, key, cssH, dpr) => inRegion("au", () => FIG.figureCanvas(row, key, cssH, dpr, { region: "au" }));
+
+async function auFigureRows() {
+  if (typeof FIG.auFigureList === "function") return { list: FIG.auFigureList(), api: true };
+  const cz = await fetch(fixtureURL("citizens") || "../data/citizens.json").then((r) => {
+    if (!r.ok) throw new Error(`data/citizens.json: HTTP ${r.status}`);
+    return r.json();
+  });
+  const list = Object.entries(cz.groups || {}).flatMap(([row, gs]) =>
+    (gs || []).map((g) => ({ row, key: g.key, label: g.label, color: auColor(row, g.key) })));
+  return { list, api: false };
+}
+
+async function renderCitizensAU(sec) {
+  if (typeof FIG.figureCanvas !== "function") {
+    sec.insertAdjacentHTML("beforeend", "<p class=\"err\">ext/cityView/figures.js has no figureCanvas(), so there is no AU set.</p>");
+    return;
+  }
+  let got;
+  try {
+    got = await auFigureRows();
+  } catch (err) {
+    sec.insertAdjacentHTML("beforeend", `<p class="err">Could not list the AU citizen figures (${err.message}).</p>`);
+    return;
+  }
+  const { list, api } = got;
+  const head = tierBlock(sec, "AU set <span class=\"ref au\">Census 2021 · shown in AU</span>",
+    api ? "figures.js auFigureList()" : "citizens.json groups (figures.js has no auFigureList() yet)");
+  head.querySelector("h3").style.marginTop = "6px";
+  if (!list.length) {
+    sec.insertAdjacentHTML("beforeend", "<p>citizens.json has no AU categories.</p>");
+    return;
+  }
+  const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const rows = [...new Set(list.map((f) => f.row))];
+  const sizes = [24, 40, 64];
+  for (const row of rows) {
+    const items = list.filter((f) => f.row === row);
+    const block = tierBlock(sec, `${row} <span class="ref au">AU</span>`, `${items.length} categories`);
+    const box = document.createElement("div");
+    box.className = "scroll figs";
+    for (const it of items) {
+      const color = it.color || auColor(row, it.key);
+      const cell = document.createElement("div");
+      cell.className = "fig";
+      const strip = document.createElement("div");
+      strip.className = "row";
+      for (const h of sizes) {
+        // Copy the cached figure: figures.js hands back one shared canvas per (row, key, size), so it must not be
+        // moved into the page.
+        const src = auFigure(row, it.key, h, DEVICE_DPR);
+        const cv = document.createElement("canvas");
+        cv.width = src.width;
+        cv.height = src.height;
+        cv.style.width = `${Math.round((h * 2) / 3)}px`;
+        cv.style.height = `${h}px`;
+        cv.getContext("2d").drawImage(src, 0, 0);
+        strip.appendChild(cv);
+      }
+      cell.appendChild(strip);
+      cell.insertAdjacentHTML("beforeend",
+        `<span><i class="swatch" style="background:${esc(color)}"></i>${esc(it.label)}</span><code style="font-size:10px">${esc(it.key)} · ${esc(color)}</code>`);
+      cell.title = `${row} / ${it.key}`;
+      box.appendChild(cell);
+    }
+    block.appendChild(box);
   }
 }
 

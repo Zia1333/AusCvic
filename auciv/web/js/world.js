@@ -82,9 +82,15 @@ export function prepareWorld(world, cities, extras = {}) {
   const bands = new Map(); // stateIdx -> [x0,y0,x1,y1, ix0,iy0,ix1,iy1, ...]
   const stateLines = [], nationLines = [], coastLines = [];
   const INSET = 0.16;
+  // AU: a one-hex state (the ACT) gets no colour bands, and its neighbours get none along it: inside one
+  // hex, its own band, the neighbour's band and the selection glow stack into a rainbow ring. Its border line stays.
+  const cellsOf = new Array(nStates).fill(0);
+  for (let i = 0; i < n; i++) if (owner[i] >= 0) cellsOf[owner[i]]++;
+  const tiny = (st) => region === REGION.AU && st >= 0 && cellsOf[st] <= 1; // the US keeps usaciv's bands
   for (let i = 0; i < n; i++) {
     const o = owner[i];
     if (o < 0) continue;
+    const noBand = tiny(o);
     const cx = grid.cx(i), cy = grid.cy(i);
     for (let d = 0; d < 6; d++) {
       const j = grid.neighbour(i, d);
@@ -93,8 +99,10 @@ export function prepareWorld(world, cities, extras = {}) {
       const [ax, ay] = grid.corners[d];
       const [bx, by] = grid.corners[(d + 1) % 6];
       const seg = [cx + ax, cy + ay, cx + bx, cy + by];
-      if (!bands.has(o)) bands.set(o, []);
-      bands.get(o).push(...seg, cx + ax * (1 - INSET), cy + ay * (1 - INSET), cx + bx * (1 - INSET), cy + by * (1 - INSET));
+      if (!noBand && !tiny(oj)) {
+        if (!bands.has(o)) bands.set(o, []);
+        bands.get(o).push(...seg, cx + ax * (1 - INSET), cy + ay * (1 - INSET), cx + bx * (1 - INSET), cy + by * (1 - INSET));
+      }
       if (oj >= 0) { if (j > i) stateLines.push(...seg); }
       else if (oj === FOREIGN) nationLines.push(...seg);
       else coastLines.push(...seg);

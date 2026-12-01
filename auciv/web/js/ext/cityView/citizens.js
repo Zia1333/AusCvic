@@ -9,7 +9,8 @@
 // U.S. bar for comparison. A row Census left out is said so, never drawn as zeros.
 import { esc, int, pct } from "../../format.js";
 import { compact } from "./fmt.js";
-import { categoryColor, figureCanvas, loadPainter } from "./figures.js";
+import { categoryColor, figureCanvas, loadPainter, resetFigureCache } from "./figures.js";
+import { watchCanvas, onCanvasLoss } from "../../render/canvasLoss.js";
 import { L } from "../../app/locale.js";
 
 // Region wording: the comparison tag ("US" / "AU"), the adjective ("the U.S. share" / "the Australian share").
@@ -292,30 +293,34 @@ export function mountCitizens(host, m, data) {
   const row0 = data.cities[m.city.id];
   const nat = data.national || {};
   const dpr = Math.min(3, Math.max(1, Math.round((devicePixelRatio || 1) * 2) / 2));
+  // Each figure on the page is its own (watched) canvas, a copy of the cached one.
+  const copy = (src) => {
+    const cv = watchCanvas(document.createElement("canvas"));
+    cv.width = src.width;
+    cv.height = src.height;
+    cv.getContext("2d").drawImage(src, 0, 0);
+    return cv;
+  };
   const paintAll = () => {
     host.querySelectorAll(".cv-cz-row[data-row]").forEach((rowEl) => {
       const rid = rowEl.dataset.row;
-      rowEl.querySelectorAll(".cv-fig").forEach((el) => {
-        const src = figureCanvas(rid, el.dataset.k, 36, dpr);
-        const cv = document.createElement("canvas");
-        cv.width = src.width;
-        cv.height = src.height;
-        cv.getContext("2d").drawImage(src, 0, 0);
-        el.replaceChildren(cv);
-      });
+      rowEl.querySelectorAll(".cv-fig").forEach((el) => el.replaceChildren(copy(figureCanvas(rid, el.dataset.k, 36, dpr))));
     });
     const g = host.querySelector("[data-great]");
     if (g) {
       const [rid, k] = g.dataset.great.split("|");
-      const src = figureCanvas(rid, k, 36, dpr);
-      const cv = document.createElement("canvas");
-      cv.width = src.width;
-      cv.height = src.height;
-      cv.getContext("2d").drawImage(src, 0, 0);
-      g.replaceChildren(cv);
+      g.replaceChildren(copy(figureCanvas(rid, k, 36, dpr)));
     }
   };
   paintAll();
+  // Canvas loss (GPU reset, sleep): the figures come back blank, so repaint them from a fresh cache while this City
+  // View is on the page; once it is gone the subscription ends itself.
+  host._czOff?.(); // a re-mount on the same host replaces its subscription
+  const off = (host._czOff = onCanvasLoss(() => {
+    if (!host.isConnected) { off(); return; }
+    resetFigureCache();
+    paintAll();
+  }));
   // Once the citizen painter (render/art/people.js) loads, repaint the figures.
   loadPainter().then(() => { if (host.isConnected) paintAll(); });
 
