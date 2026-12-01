@@ -30,6 +30,9 @@ const PROFILES = {
     citiesNoun: "metro and micro areas", // "#3 of 412 metro and micro areas"
     citiesShort: "Metros", // leaderboard tab
     smallAreas: "counties", // a city's member areas (cities.json `counties`)
+    adj: "U.S.", // "the U.S. share"
+    cityNoun: "metro", // "the metro's GDP"
+    gdpPublisher: "BEA",
     smallArea: "County",
     popSource: "Census population estimates (July 1, today's metro borders). They differ slightly from the ACS count above.",
     // Stat-row labels. scope: "city" | "state" | "nation"; o: the record (for its kind).
@@ -64,6 +67,9 @@ const PROFILES = {
     citiesNoun: "cities",
     citiesShort: "Cities",
     smallAreas: "SA2 areas", // cities.json `counties` holds ABS SA2 codes in AU
+    adj: "Australian",
+    cityNoun: "city",
+    gdpPublisher: "ABS",
     smallArea: "SA2",
     popSource: "ABS Estimated Resident Population (30 June, on the 2021 ASGS borders). Census counts (the citizen mix, jobs and incomes) are from Census night 2021, so they differ from these.",
     // home_value: the capitals' ABS median established-house price; states' ABS mean dwelling price; other cities
