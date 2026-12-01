@@ -68,7 +68,15 @@ CITY_RANK_BASE = ["population", "gdp", "gdp_per_capita", "growth"]
 PEERS = 5
 COUNTY_FORMATS = (LENS_FORMATS - {"category"}) | {"text", "km2"}  # categorical county columns are "text"
 COUNTY_TEXT = ["geoid", "name", "state", "cbsa"]
-NOT_ADDITIVE = {"oil", "gas"}  # resource types whose item values are play areas (summary value is null)
+NOT_ADDITIVE = {"oil", "gas"}
+# Australia M1 (docs/DATA_CONTRACTS.md "AU M1")
+AU_GCCSA = re.compile(r"^[1-8][A-Z]{4}$")
+AU_SUA = re.compile(r"^\d{4}$")
+AU_SA2 = re.compile(r"^\d{9}$")
+AU_ESTIMATE_PATHS = {"gdp", "gdp_by_state", "gdp_outside_cities"} | {f"yields.{k}" for k in YIELD_KEYS}
+AU_HOME_BASIS = {"median": "established house transfers", "mean": "residential dwellings"}
+AU_LATEST_BASIS = {"nation": "Seasonally Adjusted", "state": "Trend"}
+GSP_TOLERANCE = 1_000_000  # A$ per city part (each part is rounded to the nearest A$1 million)  # resource types whose item values are play areas (summary value is null)
 
 
 # ---------------------------------------------------------------- reporting
@@ -284,6 +292,92 @@ def _check_econ(r: Report, what: str, obj: dict, yield_keys) -> None:
         r.fail(f"{what}: growth without growth_years")
 
 
+def _au_home(r: Report, what: str, o: dict, want: str | None) -> None:
+    hv, b = o.get("home_value"), o.get("home_value_basis")
+    if want is None:
+        if hv is not None or b is not None:
+            r.fail(f"{what}: home_value must be null (no official figure) with a null home_value_basis")
+        return
+    if not (is_num(hv) and hv > 0 and isinstance(b, dict) and b.get("stat") == want
+            and b.get("what") == AU_HOME_BASIS[want] and re.fullmatch(r"\d{4}-Q[1-4]", str(b.get("period")))
+            and b.get("source") == "abs_dwelling_prices"):
+        r.fail(f"{what}: home_value needs a {want} price and a matching home_value_basis, got {hv!r} {b!r}"[:240])
+
+
+def _au_latest(r: Report, what: str, u, basis: str) -> None:
+    if u is None:
+        return
+    if not (isinstance(u, dict) and set(u) == {"rate", "period", "basis", "source"} and is_num(u["rate"])
+            and 0 <= u["rate"] <= 1 and re.fullmatch(r"\d{4}-\d{2}", str(u["period"])) and u["basis"] == basis
+            and u["source"] == "abs_labour_force"):
+        r.fail(f"{what}: unemployment_latest must be {{rate, period YYYY-MM, basis {basis!r}, source}}, got {u!r}"[:240])
+
+
+def check_au_m1(r: Report, docs: dict) -> None:
+    """AU M1 rules beyond the shared shape (docs/DATA_CONTRACTS.md "AU M1"): the frozen city list, kinds, estimates,
+    home values, Labour Force rates, population = ERP series, and the GSP reconciliation (cities' state parts + the
+    remainder outside cities = each state's published GSP)."""
+    from .sources.abs_m1_city_set import CAPITALS, CITY_IDS
+
+    cities = [c for c in docs.get("cities.json") or [] if isinstance(c, dict)]
+    states = [s for s in docs.get("states.json") or [] if isinstance(s, dict)]
+    nat = docs.get("nation.json") if isinstance(docs.get("nation.json"), dict) else {}
+    fails = r.count("FAIL")
+    ids = [c.get("id") for c in cities]
+    if sorted(ids) != sorted(CITY_IDS):
+        r.fail(f"cities.json: ids differ from the frozen M1 list (extra {sorted(set(ids) - set(CITY_IDS))}, "
+               f"missing {sorted(set(CITY_IDS) - set(ids))})")
+    if nat.get("currency") != "AUD":
+        r.fail("nation.json: currency must be 'AUD' in AU M1")
+    year = str(nat.get("year"))
+    for c in cities:
+        what = f"cities.json {c.get('id')}"
+        cap = c.get("id") in CAPITALS
+        if c.get("kind") != ("gccsa" if cap else "sua"):
+            r.fail(f"{what}: kind must be {'gccsa' if cap else 'sua'}")
+        if c.get("capital") is not (c.get("id") == "8ACTE"):
+            r.fail(f"{what}: capital is true only for 8ACTE (Canberra)")
+        ps = c.get("pop_series") or {}
+        if ps.get(year) is not None and ps.get(year) != c.get("population"):
+            r.fail(f"{what}: population {c.get('population')} != pop_series[{year}] {ps.get(year)}")
+        est = c.get("estimates")
+        want = [] if c.get("id") == "8ACTE" else ["gdp", "yields.gold", "gdp_by_state"]
+        if not isinstance(est, list) or not set(est) <= AU_ESTIMATE_PATHS or (c.get("gdp") is not None and est != want):
+            r.fail(f"{what}: estimates must be {want}, got {est!r}")
+        gbs = c.get("gdp_by_state")
+        if c.get("gdp") is not None and not (isinstance(gbs, dict) and set(gbs) == set(c.get("states") or [])
+                                             and abs(sum(gbs.values()) - c["gdp"]) <= GSP_TOLERANCE * len(gbs)):
+            r.fail(f"{what}: gdp_by_state must have one part per state that sum to gdp")
+        _au_home(r, what, c, "median" if cap else None)
+        if "unemployment_latest" in c:
+            r.fail(f"{what}: cities have no unemployment_latest (Census 2021 only)")
+    for s in states:
+        what = f"states.json {s.get('abbr')}"
+        if s.get("estimates") != ["gdp_outside_cities"]:
+            r.fail(f"{what}: estimates must be ['gdp_outside_cities']")
+        _au_home(r, what, s, "mean")
+        _au_latest(r, what, s.get("unemployment_latest"), AU_LATEST_BASIS["state"])
+    if nat.get("nation"):
+        _au_home(r, "nation.json nation", nat["nation"], "mean")
+        _au_latest(r, "nation.json nation", nat["nation"].get("unemployment_latest"), AU_LATEST_BASIS["nation"])
+    # GSP reconciliation
+    rec = []
+    for s in states:
+        a, g, rest = s.get("abbr"), s.get("gdp"), s.get("gdp_outside_cities")
+        if not (is_num(g) and is_num(rest)):
+            r.fail(f"states.json {a}: gdp and gdp_outside_cities must be numbers")
+            continue
+        parts = [c["gdp_by_state"][a] for c in cities if isinstance(c.get("gdp_by_state"), dict) and a in c["gdp_by_state"]]
+        diff = sum(parts) + rest - g
+        if rest < 0 or abs(diff) > GSP_TOLERANCE * max(1, len(parts)):
+            r.fail(f"GSP reconciliation {a}: cities {sum(parts):,.0f} + outside {rest:,.0f} != GSP {g:,.0f} (off {diff:,.0f})")
+        else:
+            rec.append(f"{a} {sum(parts) / g:.0%}")
+    if r.count("FAIL") == fails:
+        r.ok(f"AU M1: {len(cities)} cities = the frozen list; GSP reconciles for {len(rec)} states "
+             f"(share in cities: {', '.join(rec)})")
+
+
 def check_growth(r: Report, docs: dict) -> None:
     """Growth invariants across files: one growth window everywhere, ending at nation.json's year,
     and every state and the nation have a rate whenever the window is set (their borders are fixed)."""
@@ -329,9 +423,11 @@ def check_cities(r: Report, cities, ctx: dict | None, yield_keys=YIELD_KEYS) -> 
     dup = [i for i, k in ids.items() if k > 1]
     if dup:
         r.fail(f"cities.json: duplicate ids {_sample(dup)}")
-    bad_id = [c.get("id") for c in cities if not (isinstance(c.get("id"), str) and re.fullmatch(r"\d{5}", c["id"]))]
+    au = bool(ctx and ctx.get("region") == "au")
+    id_ok = (lambda i: AU_GCCSA.match(i) or AU_SUA.match(i)) if au else (lambda i: re.fullmatch(r"\d{5}", i))
+    bad_id = [c.get("id") for c in cities if not (isinstance(c.get("id"), str) and id_ok(c["id"]))]
     if bad_id:
-        r.fail(f"cities.json: ids must be 5-digit CBSA strings: {_sample(bad_id)}")
+        r.fail(f"cities.json: ids must be {'GCCSA or 4-digit SUA codes' if au else '5-digit CBSA strings'}: {_sample(bad_id)}")
     pops = [c.get("population") for c in cities]
     if any(not is_num(p) or p <= 0 for p in pops):
         r.fail("cities.json: every city needs a positive population")
@@ -339,7 +435,7 @@ def check_cities(r: Report, cities, ctx: dict | None, yield_keys=YIELD_KEYS) -> 
         r.fail("cities.json: not sorted by population, descending")
     capitals = [c.get("name") for c in cities if c.get("capital") is True]
     if len(capitals) != 1:
-        r.warn(f"cities.json: expected exactly one capital (Washington), found {capitals}")
+        r.warn(f"cities.json: expected exactly one capital ({'Canberra' if au else 'Washington'}), found {capitals}")
     n = ctx["n"] if ctx else None
     abbrs = {s.get("abbr") for s in ctx["states"] if isinstance(s, dict)} if ctx and ctx["states"] else None
     for c in cities:
@@ -375,10 +471,12 @@ def _check_city_view(r: Report, what: str, c: dict, ctx: dict | None, ids: set) 
             r.fail(f"{what}: footprint does not include the city's own cell {c.get('cell')}")
         owner = ctx["owner"] if ctx else None
         if owner and any(not 0 <= v < ctx["n"] or owner[v] < 0 for v in fp):
-            r.fail(f"{what}: footprint has cells that are not US land")
+            r.fail(f"{what}: footprint has cells that are not land on the map")
     cs = c.get("counties")
-    if not (isinstance(cs, list) and all(isinstance(g, str) and re.fullmatch(r"\d{5}", g) for g in cs)):
-        r.fail(f"{what}: counties must be a list of 5-digit GEOID strings")
+    au = bool(ctx and ctx.get("region") == "au")
+    member = AU_SA2 if au else re.compile(r"^\d{5}$")
+    if not (isinstance(cs, list) and all(isinstance(g, str) and member.match(g) for g in cs)):
+        r.fail(f"{what}: counties must be a list of {'9-digit SA2 codes' if au else '5-digit GEOID strings'}")
     ps = c.get("pop_series")
     if ps is not None and not (isinstance(ps, dict) and ps and all(re.fullmatch(r"\d{4}", str(y)) for y in ps)
                                and all(v is None or (is_num(v) and v > 0) for v in ps.values())):
@@ -493,8 +591,10 @@ def check_nation(r: Report, nat) -> list[str]:
                          ["key", "icon", "emoji", "label", "color", "unit", "description"]):
             continue
         keys.append(y["key"])
-        if y["unit"] not in ("workers", "usd") or not COLOR.match(str(y["color"])):
-            r.fail(f"nation.json yield {y['key']}: unit must be workers|usd and color #hex")
+        if y["unit"] not in ("workers", "usd", "aud") or not COLOR.match(str(y["color"])):
+            r.fail(f"nation.json yield {y['key']}: unit must be workers|usd|aud and color #hex")
+        elif nat.get("currency") == "AUD" and y["key"] == "gold" and y["unit"] != "aud":
+            r.fail("nation.json: currency AUD but the Gold unit is not 'aud'")
     if not isinstance(nat["industries"], dict) or not all(isinstance(v, str) for v in nat["industries"].values()):
         r.fail("nation.json: industries must be {key: label}")
     if need_keys(r, "nation.json nation", nat["nation"], ECON_KEYS):
@@ -1060,6 +1160,8 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     if docs["counties.json"] is not None:
         check_counties(r, docs["counties.json"], ctx, city_ids)
     check_growth(r, docs)
+    if ctx and ctx["region"] == "au" and docs.get("cities.json"):
+        check_au_m1(r, docs)
 
     r.section("data quality")
     if ctx is None:
