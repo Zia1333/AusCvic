@@ -3,7 +3,7 @@
 // published), the key freight routes (a 2022 policy map, no volumes) and the port and airport districts
 // (districts.json, ANZSIC 48 and 49).
 import { esc, fin, ratio, el as mk } from "../../core/util.js";
-import { int, pct, count3, signedPct, fmtShort } from "../../core/fmt.js";
+import { int, pct, count3, signedPct, fmtShort, nOf } from "../../core/fmt.js";
 import { barList, stackedBars, sizeLegend } from "../../core/charts.js";
 import { createTable } from "../../core/table.js";
 import { section, tiles, segmented, sourcesHtml } from "../../core/view.js";
@@ -91,7 +91,7 @@ export async function mount(ctx) {
     const list = airports.filter((a) => (a.hub ?? null) === t);
     if (!list.length) return null;
     const pax = list.reduce((s, a) => s + (a.passengers || 0), 0);
-    return { key: t || "none", label: t ? hubs[t] || t : "Freight only", value: pax, text: `${int(list.length)} airports`, sub: pax ? `${count3(pax)} movements` : "", color: TIER_COLOR[t] || "#9a9aa8", list };
+    return { key: t || "none", label: t ? hubs[t] || t : "Freight only", value: pax, text: nOf(list.length, "airport"), sub: pax ? `${count3(pax)} movements` : "", color: TIER_COLOR[t] || "#9a9aa8", list };
   }).filter(Boolean);
   barList(aBody, {
     ariaLabel: "Airports by size class", rows: tierRows,
@@ -153,7 +153,7 @@ export async function mount(ctx) {
   const pBody = section(el, { title: "Major seaports", kicker: `National Key Freight Routes Map ${ports[0]?.year || ""}`, note: `Every major seaport on the map, by ${esc(L().stateNoun)}. <b>Port tonnage is not openly published</b>, so the ports are listed, not ranked. Hover a port to find it on the map.` });
   const byState = new Map();
   for (const p of ports) { if (!byState.has(p.state)) byState.set(p.state, []); byState.get(p.state).push(p); }
-  const pStateRows = [...byState].sort((a, b) => b[1].length - a[1].length).map(([abbr, list]) => ({ key: abbr, label: states.rows[stIdx.get(abbr)]?.name || abbr, value: list.length, text: `${list.length} ports`, color: "#4f9ad6", list }));
+  const pStateRows = [...byState].sort((a, b) => b[1].length - a[1].length).map(([abbr, list]) => ({ key: abbr, label: states.rows[stIdx.get(abbr)]?.name || abbr, value: list.length, text: nOf(list.length, "port"), color: "#4f9ad6", list }));
   barList(pBody, {
     ariaLabel: "Major seaports by state", rows: pStateRows,
     onHover: (r) => link.hover(r ? ptHi(r.list, `${r.label}: major seaports`) : null),
@@ -191,10 +191,10 @@ export async function mount(ctx) {
     const stOf = (a, b) => (owner[a] >= 0 ? owner[a] : owner[b]);
     for (const r of roads) add(stOf(r[0], r[1]), r[2] === 1 ? "road1" : "road0", r);
     for (const r of rail) add(stOf(r[0], r[1]), "rail", r);
-    const fRows = [...per].map(([i, p]) => ({ key: states.rows[i]?.key, label: states.rows[i]?.name || String(i), idx: i, parts: { road0: p.road0.length, road1: p.road1.length, rail: p.rail.length }, links: p, text: `${int(p.road0.length + p.road1.length + p.rail.length)} links` }))
+    const fRows = [...per].map(([i, p]) => ({ key: states.rows[i]?.key, label: states.rows[i]?.name || String(i), idx: i, parts: { road0: p.road0.length, road1: p.road1.length, rail: p.rail.length }, links: p, text: nOf(p.road0.length + p.road1.length + p.rail.length, "link") }))
       .filter((r) => r.key).sort((a, b) => b.parts.road0 + b.parts.road1 + b.parts.rail - (a.parts.road0 + a.parts.road1 + a.parts.rail));
     stackedBars(fBody, {
-      rows: fRows, keys, fmt: (v) => `${int(v)} links`, ariaLabel: "Key freight route links by state",
+      rows: fRows, keys, fmt: (v) => nOf(v, "link"), ariaLabel: "Key freight route links by state",
       onHover: (x) => {
         if (!x) return link.hover(null);
         const ks = x.part ? [x.part] : ["road0", "road1", "rail"];

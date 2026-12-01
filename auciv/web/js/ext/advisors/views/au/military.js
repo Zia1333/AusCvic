@@ -2,7 +2,7 @@
 // (military.json: name, service and state only, ≈ locality points), and where veterans live (Census).
 // Deliberately nothing else: no personnel, spending, ranges, units or capabilities are published or shown.
 import { esc, fin, el as mk } from "../../core/util.js";
-import { int, pct } from "../../core/fmt.js";
+import { int, pct, nOf } from "../../core/fmt.js";
 import { barList, stackedBars, swatchLegend } from "../../core/charts.js";
 import { createTable } from "../../core/table.js";
 import { section, tiles, segmented, mapPicker, sourcesHtml, topBy } from "../../core/view.js";
@@ -11,7 +11,7 @@ import { focusPoint, frameBox } from "../../core/frame.js";
 import { L } from "../../../../app/locale.js";
 import { ax, sourceNote } from "./shared.js";
 
-const COMP_COLOR = { army: "#8a9a5b", navy: "#4f7cc0", air_force: "#8cc2ee", joint: "#c9a45c" };
+const COMP_COLOR = { army: "#8a9a5b", navy: "#4f7cc0", air_force: "#8a9bb0", joint: "#c9a45c" };
 
 export async function mount(ctx) {
   const { app, data, el, link } = ctx;
@@ -55,7 +55,7 @@ export async function mount(ctx) {
   const cBody = section(el, { title: "By service", note: `Each base under the one service the directory lists it under; Joint when it lists several services or only the Department of Defence. Hover a service to light up its bases.` });
   barList(cBody, {
     ariaLabel: "Bases by service",
-    rows: comps.map((c) => ({ key: c.id, label: c.name, value: count(c.id), text: `${count(c.id)} bases`, color: COMP_COLOR[c.id], list: bases.filter((b) => b.component === c.id) })),
+    rows: comps.map((c) => ({ key: c.id, label: c.name, value: count(c.id), text: nOf(count(c.id), "base"), color: COMP_COLOR[c.id], list: bases.filter((b) => b.component === c.id) })),
     onHover: (r) => { link.hover(r ? ptHi(r.list, `${r.label} bases`) : null); marks.setSelected(r ? new Set(r.list.map((b) => b.key)) : null); },
     onClick: (r) => { filter.comp = filter.comp === r.key ? null : r.key; applyFilter(); },
   });
@@ -65,10 +65,10 @@ export async function mount(ctx) {
   const sBody = section(el, { title: `By ${L().stateNoun}`, note: `Bases by the state or territory the directory files them under, split by service. Click one to list only its bases.` });
   const sRows = [...new Set(bases.map((b) => b.state))].map((abbr) => {
     const list = bases.filter((b) => b.state === abbr);
-    return { key: abbr, label: states.rows[stIdx.get(abbr)]?.name || abbr, idx: stIdx.get(abbr), list, parts: Object.fromEntries(comps.map((c) => [c.id, list.filter((b) => b.component === c.id).length])), text: `${list.length} bases` };
+    return { key: abbr, label: states.rows[stIdx.get(abbr)]?.name || abbr, idx: stIdx.get(abbr), list, parts: Object.fromEntries(comps.map((c) => [c.id, list.filter((b) => b.component === c.id).length])), text: nOf(list.length, "base") };
   }).sort((a, b) => b.list.length - a.list.length);
   const stacks = stackedBars(sBody, {
-    rows: sRows, keys: comps.map((c) => ({ key: c.id, label: c.name, color: COMP_COLOR[c.id] })), fmt: (v) => `${int(v)} bases`,
+    rows: sRows, keys: comps.map((c) => ({ key: c.id, label: c.name, color: COMP_COLOR[c.id] })), fmt: (v) => nOf(v, "base"),
     ariaLabel: "Bases by state and service",
     onHover: (x) => {
       if (!x) return link.hover(null);
@@ -103,7 +103,7 @@ export async function mount(ctx) {
     marks.setSelected(filter.state || filter.comp ? new Set(list.map((b) => b.key)) : null);
     link.base(filter.state || filter.comp ? ptHi(list, "") : null);
     const bits = [filter.state && (states.rows[stIdx.get(filter.state)]?.name || filter.state), filter.comp && compName(filter.comp)].filter(Boolean);
-    chip.innerHTML = bits.length ? `<span class="adv-fchip">${esc(bits.join(" · "))} · ${int(list.length)} bases<button type="button" data-clear aria-label="Clear the filter">✕</button></span>` : "";
+    chip.innerHTML = bits.length ? `<span class="adv-fchip">${esc(bits.join(" · "))} · ${nOf(list.length, "base")}<button type="button" data-clear aria-label="Clear the filter">✕</button></span>` : "";
     if (filter.state && !filter.comp) {
       const b = app.highlightBounds({ states: new Set([stIdx.get(filter.state)]) });
       if (b) frameBox(app, b, { pad: 30, maxScale: 2.6 });

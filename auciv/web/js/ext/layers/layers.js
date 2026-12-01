@@ -62,6 +62,48 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       drawRoads(ctx, m.net, vp, o);
     },
   };
+  // AU key freight routes: a hover on a road or rail hex link names it (the National Key Freight Routes Map carries
+  // no volumes). Links indexed by cell once per data version.
+  let linkIdx = null, linkVer = -1;
+  const linksNear = (kind, x, y, Rpx) => {
+    const infra = m.data.infrastructure;
+    if (m.w.region !== "au" || !infra) return null;
+    const v = ver();
+    if (!linkIdx || linkVer !== v) {
+      linkVer = v;
+      linkIdx = { roads: new Map(), rail: new Map() };
+      for (const k of ["roads", "rail"]) for (const l of infra[k] || []) for (const c of [l[0], l[1]]) {
+        if (!linkIdx[k].has(c)) linkIdx[k].set(c, []);
+        linkIdx[k].get(c).push(l);
+      }
+    }
+    const g = grid(), R = g.R;
+    const cell = g.cellAt(x, y);
+    if (cell < 0) return null;
+    const tol = Math.max(0.1 * R, (5 * R) / Math.max(1, Rpx));
+    let best = null, bd = Infinity;
+    const cand = new Set([cell]);
+    for (let d = 0; d < 6; d++) cand.add(g.neighbour(cell, d));
+    for (const c of cand) for (const l of linkIdx[kind].get(c) || []) {
+      const ax = g.cx(l[0]), ay = g.cy(l[0]), bx = g.cx(l[1]), by = g.cy(l[1]);
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2));
+      const d = Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+      if (d < tol && d < bd) { bd = d; best = l; }
+    }
+    return best ? { kind, data: best } : null;
+  };
+  const linkTip = (it) => {
+    const infra = m.data.infrastructure || {};
+    const [, , cls, name] = it.data;
+    const what = it.kind === "rail"
+      ? `${(infra.rail_tiers || [])[cls]?.name || "Key freight route"} (rail)`
+      : `${(infra.road_classes || [])[cls]?.name || "Key freight route"} (road)`;
+    const src = (infra.vintage?.[it.kind] || "National Key Freight Routes Map").replace(/\s*\(\d{4}\)$/, "");
+    return `${name ? `<b>${esc(name)}</b><br>` : ""}${esc(what)} <span class="muted">· ${esc(src)} · no volumes</span>`;
+  };
+  roads.hit = (x, y, Rpx) => linksNear("roads", x, y, Rpx);
+  roads.tooltip = linkTip;
   const rail = {
     id: "rail", z: 56, minRpx: ROAD_MIN_RPX,
     visible: () => !!on.rail && !!m.net,
@@ -70,6 +112,8 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       ctx.globalAlpha = lensAlpha(o);
       drawRail(ctx, m.net, vp, o);
     },
+    hit: (x, y, Rpx) => linksNear("rail", x, y, Rpx),
+    tooltip: linkTip,
   };
   const protectedLand = {
     id: "protected", z: 57, minRpx: 3,
@@ -96,6 +140,16 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     },
     tooltip: (it) => tips.range?.(it.data, m) ?? null,
   };
+  // Every site whose hex is `cell` (its data cell or the hex it is drawn in), as one short tooltip line each, so a hex
+  // whose resource icon covers a site (or a site not yet drawn at this zoom) still names it in the hex tooltip.
+  const SITE_WORD = { port: "Major seaport", airport: "Airport", fort: "Defence base", wonder: "World Heritage" };
+  const sitesAt = (items, cell, on) => (on ? items.filter((it) => it.cell === cell || it.drawCell === cell).map((it) => {
+    const d = it.data || {};
+    const comp = it.kind === "fort" ? m.data.military?.components?.find((c) => c.id === d.component)?.name : null;
+    const word = comp ? `${comp} base` : SITE_WORD[it.kind] || "";
+    const approx = Array.isArray(d.estimates) && d.estimates.includes("point") ? " ≈" : "";
+    return `${esc(d.name || "")}${approx} <span class="muted">· ${esc(word)}</span>`;
+  }) : []);
   const hubs = {
     id: "hubs", z: 65, minRpx: 10,
     visible: () => !!on.hubs && (m.ports.length > 0 || m.airports.length > 0),
@@ -110,6 +164,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     warm(ctx, vp, w, o) { hubs.draw(ctx, vp, w, o); },
     hit: (x, y, Rpx) => hitSites(hubs.list(Rpx), x, y, Rpx, grid()),
     tooltip: (it) => moved(it, (it.kind === "port" ? tips.port?.(it.data, m) : tips.airport?.(it.data, m)) ?? null),
+    sitesAt: (cell) => sitesAt([...m.airports, ...m.ports], cell, !!on.hubs),
   };
   const forts = {
     id: "forts", z: 66, minRpx: 8,
@@ -127,6 +182,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     hit: (x, y, Rpx) => hitSites(forts.list(Rpx), x, y, Rpx, grid()),
     // AU M4: a base's tip is its service, name, state and ≈ only (user decision), so no placement note is added.
     tooltip: (it) => (it.au ? tips.fort?.(it.data, m) ?? null : moved(it, tips.fort?.(it.data, m) ?? null)),
+    sitesAt: (cell) => sitesAt(m.installations, cell, !!on.military),
   };
   const wonders = {
     id: "wonders", z: 67, minRpx: 2.4,
@@ -141,6 +197,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     warm(ctx, vp, w, o) { wonders.draw(ctx, vp, w, o); },
     hit: (x, y, Rpx) => hitSites(wonders.list(Rpx), x, y, Rpx, grid()),
     tooltip: (it) => moved(it, tips.wonder?.(it.data, m) ?? null),
+    sitesAt: (cell) => sitesAt(m.wonders, cell, !!on.wonders),
   };
   const trade = {
     id: "trade", z: 85, minRpx: 2,

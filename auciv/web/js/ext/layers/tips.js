@@ -73,7 +73,8 @@ const fyText = (x) => {
 function auPort(p, m) {
   const infra = m.data.infrastructure || {};
   const lines = [
-    `<b>${esc(p.name)}</b> ${muted(`Port, ${esc(p.state || "")}`)}`,
+    // "Port Botany", "Mackay Port": the name already says port, so only the state follows it
+    `<b>${esc(p.name)}</b> ${muted(/\bport\b/i.test(p.name || "") ? esc(p.state || "") : `Port, ${esc(p.state || "")}`)}`,
   ];
   const tp = p.throughput ?? p.tons;
   const rank = p.rank != null ? `#${esc(p.rank)} by cargo throughput · ` : "";

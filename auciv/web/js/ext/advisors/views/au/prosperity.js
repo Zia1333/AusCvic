@@ -51,7 +51,7 @@ export function mount(ctx) {
       const sel = set ? metros.rows.filter((r) => set.has(r.key)) : [];
       link.base(sel.length ? rowsHighlight(metros, sel, { dim: true }) : null, { frame: sel.length > 1 });
       hTable.setSelected(set);
-      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> cities selected · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
+      selInfo.innerHTML = sel.length ? `<b>${int(sel.length)}</b> ${sel.length === 1 ? "city" : "cities"} selected · ${count3(sel.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
     },
   });
   aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.heat, domain: burdenDomain, fmt: (v) => pct(v, 0), label: "Renting households paying more than 30% of income" }));

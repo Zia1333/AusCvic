@@ -1,7 +1,7 @@
 // Knowledge advisor (Australia): degrees (Census), the Knowledge precinct (districts.json: universities and TAFE,
 // computer services, data and publishing jobs by place of work) and the science workforce (the Science yield).
 import { esc, fin, ratio } from "../../core/util.js";
-import { pct, int, count3, money } from "../../core/fmt.js";
+import { pct, int, count3, money, nOf } from "../../core/fmt.js";
 import { barList } from "../../core/charts.js";
 import { createTable } from "../../core/table.js";
 import { section, tiles, segmented, mapPicker, sourcesHtml, topBy } from "../../core/view.js";
@@ -25,7 +25,7 @@ export async function mount(ctx) {
   el.insertAdjacentHTML("beforeend", tiles([
     { label: "Degrees", value: pct(natDeg), sub: "of people 25+, bachelor or higher" },
     { label: `${sci?.label || "Science"} workers`, value: count3(n.yields?.science), sub: `${pct(ratio(n.yields?.science, n.employed))} of employed` },
-    ...(kCat ? [{ label: kCat.name, value: `${int(kCities.length)} cities`, sub: "pass the district rule" }] : []),
+    ...(kCat ? [{ label: kCat.name, value: nOf(kCities.length, "city", "cities"), sub: "pass the district rule" }] : []),
   ]));
 
   // --- map ------------------------------------------------------------------------------------------------------
