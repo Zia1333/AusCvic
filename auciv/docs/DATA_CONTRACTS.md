@@ -2,6 +2,20 @@
 
 ## AU changelog
 
+* 2026-12-01 **AU M4 contract** (advisors, commerce, defence bases), see "AU M4" under "Australian region (AU)".
+  infrastructure.json written in AU: ports + `throughput`, `unit`, `teu`, `period`, `point_basis`, `estimates`,
+  `source` (`tons` kept, metric tonnes); airports + `passengers`, `passengers_prev`, `movements`, `freight_t`,
+  `period`, `point_basis`, `estimates`, `source`, `hub` = AU passenger class (`enplanements`, `cargo_lbs` absent);
+  top level + `thresholds`, `units`, `rules.points`; roads and rail optional (`[]`). trade.json written only if a
+  freight source is vetted: volumes not dollars (+ `unit`, `units`, `directed`, `national`, zone `kind`, route
+  `volume`, `commodity`; modes road/rail/sea/air; `value_musd` and the FAF keys absent), else the file is absent.
+  military.json written in AU with closed key lists: bases named on Defence's public pages, `component`
+  army/navy/air_force/joint, `point_basis`, `estimates`, `source`, `ref`; no capability, unit, personnel, area,
+  ranges, states, national or cities. Advisors: all 10 read existing M1–M3 keys (table), no new fields; "Who
+  specialises in what" reads districts.json `divisions`/`subdivisions` LQs; city/state lens values are a ≈ hex
+  average. sources.json: proposed ids, `used_for` "Commerce:"/"Military:". Items marked [R] await `docs/m4-sources`.
+  Fixture: `tests/fixtures/m4_fixture/`.
+
 * 2026-12-01 **AU M3, fact-check and QA fixes** (additive unless marked). resources.json items + `data_note`,
   + `register` {source, refs, status}; WA (SWIS) station status and MW from **`wem_facilities`** (new source), NEM
   stations sum every current unit of the AEMO stations matching the GA name (Poatina in, 300 MW); stations outside
@@ -1351,6 +1365,293 @@ sources.json id.
 * cities/states/nation (once `gdp_by_industry` is non-null): the 20 keys; the sum equals `gdp`; `gdp_estimated` =
   the non-null keys; `estimates` as above.
 
+### AU M4: advisors, commerce (ports, airports, freight) and defence bases
+
+Milestone M4 writes infrastructure.json, military.json and (if a freight source is vetted) trade.json for Australia,
+and rebuilds **all 10 advisors** for Australia on top of the M1–M3 files. Every key keeps its US name and meaning
+unless a rule below says otherwise; **(new)** keys are optional for US readers. A hand-made fixture with fake values
+is in `auciv/tests/fixtures/m4_fixture/` (never copy it to `web/data/`). Until the M4 builders land the M0–M3 rules
+stay valid: none of the three files is written in AU (`au_placeholders.US_ONLY_FILES` removes them), and the advisors
+stay gated (`LATER_AU` in `web/js/ext/advisors/index.js`). Release polish (phone layout, wording) follows later and
+is not part of this contract.
+
+**[R] = depends on the source vetting** on branch `docs/m4-sources` (au-data-researcher). Each [R] item names what the
+researcher must settle: the publisher table or service, its licence, units and vintage. The shape around an [R]
+item is fixed here; only the marked values, ids and thresholds may change when the vetted sources land, through a
+changelog line. If a source is not vetted, the field it feeds is `null` (a value) or the item or file is **absent**
+(never invented, never 0).
+
+**Sources (proposed ids, all [R]).** Final ids, URLs and licences come from `docs/AU_SOURCES.md` "M4".
+
+| id (proposed) | what | used for |
+|---|---|---|
+| `bitre_ports` | BITRE (or Ports Australia) port throughput by port, mass tonnes, latest financial year | ports `throughput`, `imports`, `exports`, `domestic`, `foreign`, `teu` |
+| `bitre_airport_traffic` | BITRE Airport Traffic Data: revenue passengers (and aircraft movements) by airport, latest financial year | airports `passengers`, `passengers_prev`, `movements` |
+| `bitre_intl_airfreight` | BITRE international airline activity: inbound + outbound freight by airport | airports `freight_t` (else null) |
+| `bitre_freight` | a vetted BITRE freight flow table (interstate or coastal freight by origin–destination and mode) | trade.json; **if none is vetted, trade.json is not written** |
+| `au_site_points` | official coordinates of ports and airports (e.g. an aerodrome reference point list or a GA dataset) | `point_basis: "official"` points |
+| `ga_gazetteer` | Composite Gazetteer of Australia (ICSM / GA place names) | `point_basis: "gazetteer"` points (≈) |
+| `defence_bases` | the Department of Defence's public pages that name its major bases (per state / per service) | military.json installations, names, branch |
+| `natural_earth_roads` | Natural Earth 1:10m roads and railroads (global; already a US source) | infrastructure.json `roads`, `rail` (map art) |
+
+#### infrastructure.json (AU M4, eager)
+
+The US shape ("infrastructure.json" below) with AU values. `prepareNetwork`, the hubs layer, `portTier` and
+`airportTier` keep working: ports keep `tons`, airports keep `hub`.
+
+```jsonc
+{
+  "version": 1,
+  "vintage": {"ports": "BITRE port throughput 2024–25", "airports": "BITRE Airport Traffic Data 2024–25",
+              "roads": "Natural Earth v5.1.2 (1:10m)", "rail": "Natural Earth v5.1.2 (1:10m)"},   // [R] the vetted vintages
+  "sources": ["bitre_ports", "bitre_airport_traffic", "au_site_points", "ga_gazetteer", "natural_earth_roads"],
+  "rules": {"ports": "…", "airports": "…", "roads": "…", "rail": "…",
+            "points": "…"},                                  // (new key `points`): the placement rule, quotable
+  "thresholds": {                                            // (new) the inclusion rules as numbers [R: the numbers]
+    "ports":    {"min": 1000000, "unit": "t", "measure": "throughput", "text": "Ports handling at least 1 million tonnes in 2024–25."},
+    "airports": {"min": 100000, "unit": "passengers", "measure": "passengers", "text": "Airports with at least 100,000 revenue passengers in 2024–25."}
+  },
+  "units": {"throughput": "mass tonnes loaded and discharged", "teu": "twenty-foot equivalent units",   // (new)
+            "passengers": "revenue passengers, domestic and international, arriving and departing",
+            "movements": "aircraft movements (landings and take-offs)", "freight_t": "tonnes of international air freight, inbound and outbound"},
+  "road_classes": [{"id": "highway", "name": "Highway"}, {"id": "major", "name": "Major road"}],
+  "rail_tiers":   [{"id": "main", "name": "Main line"}, {"id": "secondary", "name": "Secondary line"}],
+  "hubs": {"L": "Major airport (10 million+ passengers)", "M": "Large airport (2–10 million)",
+           "S": "Medium airport (0.5–2 million)", "N": "Regional airport (under 0.5 million)"},   // AU labels
+  "roads": [[3721, 3722, 0, "Hume Highway"]],              // as the US: [a, b, class, name|null]; may be []
+  "rail":  [[3721, 3845, 0]],                               // as the US; may be []
+  "ports": [{
+    "id": "port-port-hedland",               // "port-" + slug of the name; unique; also the trade.json port zone id
+    "name": "Port Hedland", "type": "coastal",   // type: always "coastal" in AU (the art key)
+    "rank": 1,                               // 1..N by throughput, descending (ties: name)
+    "throughput": 5.6e8, "unit": "t",        // (new) as published, in `unit` (= thresholds.ports.unit)
+    "tons": 5.6e8,                           // = throughput when unit is "t" (metric tonnes, not US short tons), else null
+    "imports": 1.0e6 | null, "exports": 5.5e8 | null,   // overseas cargo, t [R]
+    "domestic": null, "foreign": null,       // coastal (domestic) and overseas (imports + exports) cargo, t; null if not published [R]
+    "teu": null,                             // (new) containers, TEU; null if not published or not a container port [R]
+    "year": 2025, "period": "2024-25",       // year = the year the financial year ends (number); period: machine text
+    "x": 0.0, "y": 0.0, "cell": 0,           // true point (may be on water); cell rule below
+    "point_basis": "official",               // (new) "official" | "gazetteer" (≈)
+    "estimates": [],                         // (new) ["point"] when point_basis is "gazetteer", else []
+    "county": "510011262" | null, "cbsa": "5GPER" | null, "state": "WA",
+    "source": "bitre_ports"                  // (new) the sources.json id of the row's figures
+  }],
+  "airports": [{
+    "id": "SYD",                             // IATA code (3 capital letters) [R: from the source or a curated table]
+    "name": "Sydney Airport", "city": "Sydney" | null,   // city: the name the source files it under
+    "hub": "L",                              // AU passenger class (below), never null in AU
+    "passengers": 41000000,                  // (new) revenue passengers, as published; ≥ thresholds.airports.min
+    "passengers_prev": 39000000 | null,      // (new) the previous year, same basis
+    "movements": 300000 | null,              // (new) aircraft movements [R]; null if not published for the airport
+    "freight_t": 450000 | null,              // (new) international air freight, t [R]; null if not published
+    "year": 2025, "period": "2024-25",
+    "x": 0.0, "y": 0.0, "cell": 0, "point_basis": "official", "estimates": [],
+    "county": "…" | null, "cbsa": "1GSYD" | null, "state": "NSW", "source": "bitre_airport_traffic"
+  }]
+}
+```
+
+* **Absent in AU** (US-only meanings): airport `enplanements`, `enplanements_prev` (FAA boardings) and `cargo_lbs`
+  (FAA landed weight). Readers use `passengers`, `passengers_prev`, `freight_t`. Ports keep `tons`, but in **metric
+  tonnes** (`units.throughput`); `portTier`'s 1e8 / 2.5e7 cut-offs stay as they are.
+* **Ports [R].** Every port in the vetted table with `throughput` ≥ `thresholds.ports.min` (proposed 1 Mt; about
+  30–40 ports). `throughput` = total cargo loaded + discharged, as the source publishes it. A port missing from the
+  table is not mapped (never 0). Ports sorted by `rank`.
+* **Airports [R].** Every airport in the vetted table with `passengers` ≥ `thresholds.airports.min` (proposed
+  100,000; about 40–50 airports). Sorted by `passengers`, descending. **`hub`** is a size class derived from
+  `passengers` (not an official designation; `rules.airports` says so): `L` ≥ 10,000,000, `M` ≥ 2,000,000,
+  `S` ≥ 500,000, else `N`. `movements` and `freight_t` are null wherever the source does not publish them for that
+  airport. Domestic air freight by airport is not published, so `freight_t` is international only and its unit says so.
+* **Placement (ports, airports, bases: one rule).** `x`, `y` = the true point, map km. `point_basis`:
+  `"official"` = coordinates from an official dataset (`au_site_points`, or the publisher's own) [R];
+  `"gazetteer"` = the Composite Gazetteer point for the site's name or its locality (`ga_gazetteer`), shown with ≈,
+  `estimates: ["point"]`. `cell` = the AU land cell (`owner >= 0`) at the point, else the nearest AU land cell within
+  2 rings (a port on the water takes its shore cell; `x`, `y` stay true). A site with no cell is left out (and
+  printed). `county` = world.json `counties[county[cell]].geoid` (the hex's main SA2) or null; `cbsa` = the AU M3
+  footprint rule (the city whose `footprint` holds `cell`, else the city whose own `cell` it is, else null); `state`
+  = the state the source files the site under, else the owner of `cell`.
+* **Roads and rail (map art, optional) [R].** Same link rules as the US (neighbouring cells, at least one end on AU
+  land, neither end foreign land `-2`, one pair once with its best class). Source: `natural_earth_roads` (NE 1:10m is
+  global) unless the researcher vets a better national dataset. Proposed classes: road 0 `highway` = NE
+  `type` "Major Highway" (or the national highway network if vetted), 1 `major` = other NE roads at scale rank ≤ 6;
+  rail 0 `main` = scale rank ≤ 5, 1 `secondary` = 6–7. Until decided, `roads` and `rail` are `[]` (with
+  `road_classes` and `rail_tiers` present). It is not statistics; `rules.roads` says so.
+* Size ≤ 300 kB (eager).
+
+#### trade.json (AU M4, eager) [R: the whole file]
+
+Written only if `docs/m4-sources` vets a freight flow source (`bitre_freight`). **If none is vetted, trade.json is
+not written**: the file is absent (404), `trade` stays in the AU `absentData` (`web/js/app/locale.js`), and the
+Commerce advisor shows ports and airports only. There are no model values in dollars; flows are volumes.
+
+```jsonc
+{
+  "version": 1, "vintage": "BITRE … 2024–25", "year": 2025, "period": "2024-25",   // year: the year the FY ends
+  "sources": ["bitre_freight"],
+  "rule": "The 30 largest freight flows between … by tonnes …",   // the selection rule, quotable in the UI
+  "path_note": "The source gives where freight starts and ends, not its route: …",   // as the US
+  "unit": "kt",                            // (new) the unit of every `volume` and `national` value [R]: "t" | "kt" | "Mt" | "tkm" | "btkm"
+  "units": {"volume": "thousand tonnes a year"},   // (new) plain words for `unit`
+  "directed": false,                       // (new) false: both directions summed and a < b; true: a = origin, b = destination
+  "modes": [{"id": "road", "name": "Road"}, {"id": "rail", "name": "Rail"},
+            {"id": "sea", "name": "Coastal shipping"}, {"id": "air", "name": "Air"}],   // fixed ids, this order; a mode the source lacks is absent
+  "national": {"volume": 1.0e6, "by_mode": {"road": 7.0e5, "rail": 2.0e5, "sea": 1.0e5}, "scope": "…"} | null,   // (new) replaces national_musd
+  "zones": [{
+    "id": "NSW",                           // state: postal abbr; city: cities.json id; port: infrastructure.json port id
+    "kind": "state",                       // (new) "state" | "city" | "port"
+    "name": "New South Wales", "short": "NSW",
+    "states": ["NSW"], "cities": ["1GSYD", "…"],   // cities in the zone, population order ([] for a port)
+    "anchor": {"cell": 9937, "x": 0.0, "y": 0.0, "city": "1GSYD" | null} | null
+  }],
+  "routes": [{
+    "a": "NSW", "b": "VIC", "rank": 1,
+    "volume": 1.2e4,                       // (new) in `unit`; > 0
+    "modes": {"road": 0.7, "rail": 0.3},   // shares of volume, sum 1; keys ⊆ modes ids
+    "top_mode": "road",
+    "commodity": null,                     // (new, optional) a commodity name when the source is commodity-specific
+    "dist_km": 713,                        // straight line between the anchors
+    "path": [9937, 9938, "…", 11123]       // drawing aid (rule below)
+  }]
+}
+```
+
+* **Absent in AU**: `national_musd`, `commodities`, route `value_musd`, `tons_k`, `tmiles_m`, `top_commodity`, zone
+  `faf`, `counties`, `partners`, `totals_musd`. Readers that sort or size routes by `value_musd` use `volume`.
+* **Zones**: only the zones the routes use. A state zone's anchor is its capital's banner cell (`anchor.city` = the
+  GCCSA id); a city zone's is the city's `cell`; a port zone's is the port's `cell` (`anchor.city` = its `cbsa`).
+* **Routes [R: the count and rule]**: the largest flows by `volume`, at most 40, `a ≠ b`, anchors at least 100 km
+  apart; with `directed: false` the pair is stored once with `a < b` (string order). `rank` 1..N by volume,
+  descending. `top_mode` = the largest share.
+* **`path`**: a chain of **neighbouring** cells from `a`'s anchor cell to `b`'s. Road and rail routes run over land
+  cells (`owner >= 0`), following infrastructure.json links where they exist; sea routes run over water cells
+  (`owner == -1`), plus land cells within 2 rings of either end (a port's cell can be inland at hex scale: Port
+  Phillip Bay is land at 50 km hexes); an air route is just `[a anchor cell, b anchor cell]` (drawn as
+  an arc). A drawing aid, not data; `path_note` says so.
+
+#### military.json (AU M4, eager)
+
+**Rule (user decision): only the major bases that the Department of Defence names on its public website, one
+generic site per base, with its service branch, and nothing more.** No capability, unit, squadron, ship, aircraft,
+personnel, headcount, spending or area figures anywhere in the file, and no ranges or training areas. Positions may be
+approximate.
+
+```jsonc
+{
+  "version": 1,
+  "vintage": "Department of Defence base pages, retrieved Dec 2026",   // [R]
+  "sources": ["defence_bases", "ga_gazetteer"],
+  "rule": "Major bases named on the Department of Defence's public website, one site per base, with the service it belongs to.",
+  "rules": {"installations": "…", "points": "…"},   // selection and placement rules, quotable
+  "caveats": "Shows only that a base exists and which service it belongs to: no units, capabilities or personnel. Positions are approximate (≈) where taken from the gazetteer.",
+  "components": [{"id": "army", "name": "Army"}, {"id": "navy", "name": "Navy"},
+                 {"id": "air_force", "name": "Air Force"}, {"id": "joint", "name": "Joint"}],   // fixed, this order
+  "installations": [{
+    "id": "lavarack-barracks",             // slug of the name, unique
+    "name": "Lavarack Barracks",           // as Defence names it
+    "component": "army",                   // the branch: "army" | "navy" | "air_force" | "joint"
+    "joint": false,                        // = (component == "joint")
+    "status": "act", "tier": "major",      // always these in AU (kept for the forts layer)
+    "x": 0.0, "y": 0.0, "cell": 0,
+    "point_basis": "gazetteer",            // "official" | "gazetteer" (≈)
+    "estimates": ["point"],                // ["point"] for gazetteer points, else []
+    "county": "…" | null, "cbsa": "3017" | null, "state": "QLD",
+    "source": "defence_bases",
+    "ref": "https://www.defence.gov.au/…" | null   // the public page that names the base [R]
+  }]
+}
+```
+
+* **The key lists are closed.** Top level: exactly `version, vintage, sources, rule, rules, caveats, components,
+  installations`. Installation: exactly the keys above. **Absent in AU**: `flagships`, `ranges`, `states`,
+  `national`, `cities` (no Encampment: AU M3 has no military district, and 76 Defence stays in no district),
+  installation `area_km2`, `cells`, `parts`, `components`, `name_mirta`, `state_filed`, `curated`. `pipeline check`
+  FAILs on any other key.
+* **Selection [R].** Every base on the vetted Defence pages that Defence calls a base, barracks, RAAF Base, HMAS
+  establishment or equivalent, in Australia on the map. Offices, depots, ranges, training areas, reserve depots and
+  leased sites are out. One item per base; a base Defence describes as shared by services is `joint`. Expected
+  roughly 30–60 items; `pipeline check` WARNs outside 10–100.
+* **Points.** The placement rule above. Defence's pages rarely give coordinates, so most points are gazetteer points
+  (`"gazetteer"`, ≈). Points are not refined further (no boundary, no gate, no runway).
+* The forts layer draws every item as `tier` "major" by its branch (`fortKind`: `army`, `navy`, `air_force` → air,
+  `joint` → a new AU joint glyph or the generic one); the AU tooltip says "Army base" / "Navy base" / "Air Force
+  base" / "Joint base", never US service names.
+
+#### Advisors (AU M4): what each one reads
+
+All 10 advisors are rebuilt for Australia from files that exist after M3, plus the three files above. **No other
+new fields.** Every city, state or SA2 value keeps the ≈ and caveat rules of its own contract section (`estimates`,
+lens `note`, `estimate`). Levels in the advisors' data model (`core/data.js`) are **States** (8, states.json),
+**Cities** (50, cities.json) and **Small areas (SA2)** (counties.json). The AU column set of `counties.json` is the 9
+AU M2 columns + `irsd`, `irsd_decile`, so the US county roll-ups (poverty, broadband, uninsured, amenities, veterans
+and armed-forces counts) do not exist in AU; where an advisor wants a lens measure for a city or state, it uses:
+
+* **Hex average (derived, ≈)**: the residents-weighted mean of the lens's hex values over the city's `footprint`
+  (state: its cells), weights `lenses.json residents.values`. Labelled "≈ hex average" with the lens's `note`; not an
+  ABS figure. Never used for the lenses whose own value exists at that level (income, unemployment, rent, degrees:
+  read cities.json / citizens.json).
+
+| advisor (id) | reads (existing files and keys) | new |
+|---|---|---|
+| **Economy** (`economy`) | nation `gdp`, `gdp_year`, `gdp_by_industry` (20 keys, ≈), `industries` (labels, incl. `dwellings`), `gdp_note`; states `gdp`, `gdp_by_industry`; cities `gdp`, `gdp_by_state`, `population`, `growth`, `estimates` (≈). Tiles: GDP, per person, top industry. **GDP circles** on the map: area = city `gdp`, colour = `gdp ÷ population` (both ≈ except 8ACTE). **Leading cities** table: largest GDP / GDP per person / fastest growing (`growth`); per-person ranks only cities of ≥ 100,000 people. Growth-vs-output scatter from the same keys. **"Who specialises in what"** (below) | none |
+| **Prosperity & Housing** (`prosperity`) | cities/states/nation `median_income`, `median_rent`, `median_mortgage`, `home_value` + `home_value_basis` (capitals: median house; states/nation: mean dwelling; SUAs null), `rent_burden` (RAID: share of renting households paying more than 30%), `unemployment`, nation/states `unemployment_latest`; lenses `income`, `rent`, `irsd`; counties.json `income`, `irsd`, `irsd_decile`. SEIFA IRSD replaces poverty; "home value ÷ income" only where `home_value_basis` is a median | none |
+| **Commerce** (`commerce`) | infrastructure.json `ports`, `airports`, `thresholds`, `units`, `hubs`, `rules`; trade.json `routes`, `zones`, `modes`, `unit`, `national` (absent file → no freight section); districts.json `cities[id].districts` / `subdivisions` 48 (shipping) and 49 (air transport) for "port and airport cities" | infrastructure.json, trade.json (above) |
+| **Energy & Resources** (`energy`) | resources.json `types`, `groups`, `items` (value, value_text, value_kind, score, estimates, data_note), `summary` (resource-class values are null: never summed), `coverage_note`; states.json `energy` | none |
+| **People** (`people`) | cities/states/nation `population`, `pop_series`, `growth`, `census_population`; lenses `density`, `age`, `foreign_born`, `veterans`, `residents`; citizens.json `age` (median, generations) and `nativity`; counties.json `population`, `density` | none |
+| **Knowledge** (`knowledge`) | lens `bachelors`; citizens.json `education` (`bachelors_plus`, categories); cities/states `yields.science`, `employed`; districts.json `knowledge` district and subdivisions 54, 59, 70, 81 (LQ). No broadband (no Census question since 2016) | none |
+| **Culture** (`culture`) | wonders.json (21 properties; `on_map`, `kind`, `inscribed`, `criteria`, `motif`, `first_nations`, `respect_note`, `components`, `metrics`); lenses `faith`, `faith_tradition` (categories), `health`, `disasters` (with their required `note`s). No disasters.json in AU: the disasters section uses the `disasters` lens (DRFA activations since Sept 2017) and its hex averages | none |
+| **Land** (`land`) | world.json `cover`, `pct` (AU keys, no `pasture`), `tables.cover`; states.json `land`; lenses `forest`, `farmland`, `developed`; cities/states `yields.food` | none |
+| **Military** (`military`) | military.json (AU above): bases by branch and state (counts derived), map sites, table; lens `veterans` as the map colour. No troops, spending, ranges or Encampment | military.json (above) |
+| **Explorer** (`explorer`) | every level and column above: states.json and cities.json keys, citizens.json shares, districts.json badge / districts / top LQ, counties.json columns, resources and bases counted per city (`cbsa`) and state | none |
+
+**"Who specialises in what" (Economy, AU).** Location quotients come from **districts.json** (Census 2021 jobs by
+place of work), not from cities.json `jobs` (place of residence):
+
+* Industry picker: the 19 ANZSIC divisions (keys and labels of nation.json `industries`, without `dwellings`), then
+  the subdivisions grouped under their division (districts.json `industries` entries with `level: "subdivision"`,
+  label `title`).
+* Per city: `districts.json cities[id].divisions[key]` or `.subdivisions[code]` = `[jobs, LQ]`. LQ `null` (fewer than
+  `rule.lq_min_jobs` jobs) prints "–" and sorts last. The table lists cities by LQ, descending, with jobs and share
+  (`jobs ÷ cities[id].emp`); the map colours each city's GDP circle (or banner cell) by LQ on a log scale centred on
+  1. Label: "jobs located in the city (place of work, Census 2021)". A city row that is `null` is left out.
+* No new fields: districts.json already holds every value.
+
+**Gating.** When a file's data exists the front end drops the advisor from `LATER_AU` and the file from the AU
+`absentData`. `HAS` (AU): `military` = `military.json installations` non-empty; `commerce` = infrastructure.json
+`ports` or `airports` non-empty (trade.json optional); the rest as their M1–M3 data. Military's council group label is
+"Defence" in AU.
+
+#### sources.json (AU M4)
+
+Shape unchanged. Adds every M4 source the build used (ids in the table above, final ids [R]). Each `used_for`
+**starts with its area and a colon**: "Commerce: …" (ports, airports, freight, roads and rail) or "Military: …"
+(bases). A source used by both (`ga_gazetteer`) says both ("Commerce: ≈ port and airport points. Military: ≈ base
+points."). Every `sources` id of infrastructure.json, trade.json and military.json, and every row `source`, is a
+sources.json id. A source whose licence wording could not be confirmed says "UNVERIFIED" in its `license`.
+
+#### Checks (pipeline/check.py, region `au`, active once the M4 data exists)
+
+`check_au_m4` runs on whichever of infrastructure.json, trade.json and military.json exists in an AU build and adds
+nothing when none does. The US builders' own `check()` (infrastructure.py, trade.py, military.py) step aside with a
+NOTE when world.json `region` is `au`.
+
+* infrastructure.json: top-level keys; `thresholds` and `units` shape; `hubs` keys L/M/S/N; road and rail links
+  (neighbours, `a < b`, an AU land end, no foreign end, class in range, unique pairs); ports: id pattern
+  `port-<slug>`, unique, `type` "coastal", `rank` 1..N by throughput, `throughput` ≥ the threshold, `unit` =
+  `thresholds.ports.unit`, `tons` = `throughput` when the unit is "t" (else null), optional figures null or ≥ 0;
+  airports: IATA id, unique, sorted by `passengers`, `passengers` ≥ the threshold, `hub` = its passenger class, no
+  `enplanements`/`cargo_lbs`; every site: `year` 1990–2026, `period`, a cell on AU land, `point_basis` in
+  official/gazetteer with `estimates` ["point"] exactly for gazetteer, `county` an SA2 of world.json or null, `cbsa`
+  by the footprint rule, `state` an AU abbr, `source` cited in `sources`.
+* trade.json: top-level keys; `unit`, `directed`; mode ids ⊆ road/rail/sea/air in order; zones (kind, ids that
+  exist: state abbr, city id, infrastructure port id; anchors on the grid); routes: known zones, `a ≠ b`, `a < b`
+  and unique when undirected, `rank` 1..N by volume, `volume` > 0, mode shares sum to 1, `top_mode` the largest,
+  ≤ 40 routes, `path` from anchor to anchor, neighbouring cells (air: 2 cells), road/rail paths on land, sea paths on water
+  except within 2 rings of an end, no US keys.
+* military.json: the closed key lists; `components` exactly the four; `component` known, `joint` consistent, `tier`
+  "major", `status` "act"; no key anywhere that names personnel, capability, units, squadrons, ships, aircraft,
+  headcount or spending; placement as above; `ref` null or an https URL; a WARN outside 10–100 bases.
+* sources.json: every cited id exists and its `used_for` names "Commerce:" or "Military:".
+
 ## cities.json
 
 A list sorted by population, descending:
@@ -2107,7 +2408,7 @@ hash), e.g. an advisor's "show roads, rail and forts" button; false if no toggle
   `{kind: "fort"|"range"|"port"|"airport"|"wonder"|"route", data}` (route items: `data.route` with `a`/`b`); the
   advisors rely on that shape for map-to-dashboard links, so keep it.
 
-**Who reads which fields.** The advisors read every counties.json column after `cell`, military.json `states`, districts.json
+**Who reads which fields.** (AU: see "AU M4" › Advisors.) The advisors read every counties.json column after `cell`, military.json `states`, districts.json
 `cities` and `counties`, and citizens.json `cities`; the City View reads citizens.json, districts.json, military.json
 `cities`, trade.json zones and infrastructure.json `cbsa`. Update `web/js/ext/advisors` and `web/js/ext/cityView`
 when renaming a field in those files.
