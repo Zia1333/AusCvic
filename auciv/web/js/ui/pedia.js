@@ -146,7 +146,7 @@ function auPages(data, { h2, srcName }) {
 
 // AU Resources page (DATA_CONTRACTS.md "AU M3" resources.json): every type by legend group, with its threshold, the
 // unit of its value and its sources, and the per-hex ranking rule. All wording about thresholds comes from the file.
-const PER = { site: "per site", hex: "summed per hex", operating: "every site in operation" };
+const PER = { site: "per site", hex: "summed per hex", operating: "every site in operation", class: "by resource size class" };
 function auResources(data, { h2, srcName }) {
   const r = data.resources;
   const count = new Map();
@@ -168,10 +168,8 @@ function auResources(data, { h2, srcName }) {
       output. Values are as the source publishes them, in the unit shown, for the year given with each site. Press
       <b>R</b> to show or hide them.</p>
       ${r.ranking?.text ? `<h4>Ranking</h4><p>${esc(regionText(r.ranking.text))}</p>` : ""}
-      ${["wind", "solar", "battery"].some((id) => r.types.some((t) => t.id === id))
-        ? `<p class="muted">Wind farms, solar farms and battery storage cover what Geoscience Australia's dataset lists. It misses
-          about half of recent wind and solar capacity, so these icons understate both.</p>` : ""}
-      ${r.types.some((t) => t.category === "mineral")
+      ${r.coverage_note ? `<p class="muted">${esc(regionText(r.coverage_note))}</p>` : ""}
+      ${r.types.some((t) => t.value_kind === "resource_class" || t.threshold?.per === "class")
         ? `<p class="muted">A mine's value is what its source publishes for it, in the unit shown for its type. Where that is a
           resource size class rather than a yearly output, it is never added up.</p>` : ""}
       ${groups.map((g) => {
@@ -192,9 +190,22 @@ function auResources(data, { h2, srcName }) {
 // AU Wonders page (DATA_CONTRACTS.md "AU M3" wonders.json): Australia's UNESCO World Heritage properties, the rule,
 // and each property's year, kind, criteria and respect note. Properties off the map are listed too.
 const KIND = { natural: "Natural", cultural: "Cultural", mixed: "Mixed" };
+// The page's emblem: a pointy-top hex medallion holding a plain laurel wreath (original, generic: no landmark, so it
+// stands for every property, natural or cultural). Drawn in currentColor like the other headings' icons.
+const LEAVES = (side) => [0, 1, 2, 3].map((k) => {
+  const a = (200 + k * 34) * Math.PI / 180, x = 12 + 5.6 * Math.cos(a) * side, y = 12.6 - 5.6 * Math.sin(a);
+  const r = (side > 0 ? -1 : 1) * (k * 34 + 20);
+  return `<ellipse cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" rx="1.7" ry="0.8" transform="rotate(${r} ${x.toFixed(2)} ${y.toFixed(2)})"/>`;
+}).join("");
+const WONDER_MEDALLION = `<svg class="icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <path d="M12 1.6l9 5.2v10.4l-9 5.2-9-5.2V6.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M8.4 17.2a5.6 5.6 0 0 1-1.6-6.6M15.6 17.2a5.6 5.6 0 0 0 1.6-6.6" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+  <g fill="currentColor">${LEAVES(1)}${LEAVES(-1)}</g>
+  <path d="M10.6 17.6h2.8" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+</svg>`;
 function auWonders(data, { h2, srcName }) {
   const wd = data.loaded?.("wonders");
-  const head = h2("w-landmark", "🏛", "Wonders");
+  const head = `<h2>${WONDER_MEDALLION}<span>Wonders</span></h2>`;
   if (wd === undefined) return `${head}<p class="muted">Loading the World Heritage list…</p>`;
   if (!wd || !Array.isArray(wd.wonders) || !wd.wonders.length) {
     return `${head}<p>Wonders are Australia's properties on the UNESCO World Heritage List.</p>
