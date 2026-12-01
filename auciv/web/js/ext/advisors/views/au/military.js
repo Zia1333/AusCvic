@@ -45,7 +45,7 @@ export async function mount(ctx) {
   });
   const marks = ctx.bubbles("bases", {
     rMax: 6, minR: 6, alpha: 0.85,
-    tip: (b) => `<b>${esc(b.it.name)}</b> ≈<br>${esc(compName(b.it.component))} · ${esc(b.it.state || "")}<br><span class="sub">Position ≈ (locality point)</span>`,
+    tip: (b) => `<b>${esc(b.it.name)}</b> ≈<br>${esc(compName(b.it.component))} · ${esc(b.it.state || "")}<br><span class="sub">${b.it.locality ? `≈ Placed at the centre of ${esc(b.it.locality)}, not the base itself` : "Position ≈ (locality point)"}</span>`,
     onHover: (b) => table.setHot(b ? b.key : null),
     onClick: (b) => flyTo(b.it),
   });
@@ -85,12 +85,12 @@ export async function mount(ctx) {
   chip.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) { filter.state = null; filter.comp = null; applyFilter(); } });
   const table = createTable(tBody, {
     caption: "Defence bases", rank: false, maxHeight: 320, rows: bases, sort: { key: "name", dir: "asc" },
-    search: "Search bases", searchText: (b) => `${b.name} ${b.state} ${compName(b.component)} ${metros.byKey.get(b.cbsa)?.name || ""}`,
+    search: "Search bases", searchText: (b) => `${b.name} ${b.state} ${compName(b.component)} ${b.locality || ""} ${metros.byKey.get(b.cbsa)?.name || ""}`,
     columns: [
       { key: "name", label: "Base", align: "l", width: "minmax(0,1.8fr)", value: (b) => b.name, html: (b) => `<span class="dot" style="background:${COMP_COLOR[b.component]}"></span>${esc(b.name)}` },
       { key: "comp", label: "Service", align: "l", width: "minmax(0,.8fr)", value: (b) => compName(b.component), text: (b) => compName(b.component) },
       { key: "state", label: "State", align: "l", width: "54px", value: (b) => b.state, text: (b) => b.state || "–" },
-      { key: "city", label: "City", align: "l", width: "minmax(0,1fr)", hideBelow: 380, value: (b) => metros.byKey.get(b.cbsa)?.name || "", text: (b) => metros.byKey.get(b.cbsa)?.name || "–" },
+      { key: "loc", label: "Placed at ≈", align: "l", width: "minmax(0,1fr)", hideBelow: 380, value: (b) => b.locality || "", text: (b) => b.locality || "–", title: "The locality whose centre the base is placed at (≈), not the base itself" },
     ],
     onHover: (b) => { link.hover(b ? ptHi([b], b.name) : null); marks.setHot(b ? b.key : null); },
     onClick: (b) => flyTo(b),
