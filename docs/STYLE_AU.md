@@ -259,8 +259,9 @@ partly for First Nations cultural values are Uluṟu-Kata Tjuṯa, Kakadu, Willa
 Budj Bim Cultural Landscape and Murujuga Cultural Landscape. They always use the same plain, non-depictive `country`
 emblem, whatever the zoom, and no painted map art. This follows Parks Australia's restrictions on filming,
 photographing and painting sensitive sites and the Indigenous Cultural and Intellectual Property (ICIP) principles.
-- The `country` emblem is abstract: a plain medallion with simple concentric land-and-horizon bands in neutral earth
-  tones. It doesn't depict the place, its landforms or any sacred feature.
+- The `country` emblem is abstract: a plain landscape-shaped panel with one flat, neutral horizon band, in neutral
+  earth tones. It doesn't depict the place, its landforms or any sacred feature. No concentric circles, dot fields,
+  U-shapes, lines of dots or other forms associated with Aboriginal visual languages.
 - Never draw rock art, petroglyphs, hand stencils, dot-painting or other Aboriginal or Torres Strait Islander art
   styles, ceremonial objects, totems, sacred landforms or features (no Uluṟu silhouette, no Kata Tjuṯa domes, no
   Kakadu escarpment, no Budj Bim eel traps, no Murujuga engravings), people or climbing routes.
@@ -422,3 +423,5 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
 - 2026-12-01: §4 domain rule exempts true zero minima from the 10% end-colour limit (M2 re-review).
 - 2026-12-01: §5.3 rewritten for M3: wonders are the World Heritage properties; First Nations properties use a
   plain `country` emblem (Parks Australia and ICIP); generic Opera House vault; generic district names. §0.4 updated.
+- 2026-12-01: §5.3 `country` emblem is a plain panel with one horizon band; forms from Aboriginal visual languages
+  are ruled out explicitly.
