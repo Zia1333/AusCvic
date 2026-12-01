@@ -99,7 +99,9 @@ export function createModel(w) {
       });
     } else if (name === "military") {
       m.installations = (data?.installations || []).filter(okCell(w)).map((f, k) => ({
-        kind: "fort", data: f, cell: f.cell, tier: f.tier, fort: fortKind(f.component), au: w.region === "au", prio: 200 + k,
+        // AU: bases are placed after ports and airports (prio 6000+), so a city's airport keeps its slot when many bases
+        // share the city's locality point (Sydney has 8)
+        kind: "fort", data: f, cell: f.cell, tier: f.tier, fort: fortKind(f.component), au: w.region === "au", prio: (w.region === "au" ? 6000 : 200) + k,
         minRpx: SITE_RULES.fort.minRpx(f), pref: 150, muted: f.status && f.status !== "act", coastal: nearWater(w, f.cell), airfield: isAirfieldName(f.name),
         approx: isApprox(f),
       }));

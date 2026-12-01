@@ -599,7 +599,11 @@ export function prepareRoutes(w, trade) {
       seen.set(ca, ia + 1);
       seen.set(cb, ib + 1);
       const idx = Math.max(ia, ib);
-      bow = (idx % 2 ? -1 : 1) * Math.min(0.42, 0.12 + 0.08 * Math.ceil(idx / 2));
+      // AU air passenger routes: up to ~15 share a hub (Sydney, Melbourne), so they fan out with a gentler bow than the
+      // US arcs, else the long ones swing far out over the sea
+      bow = Number.isFinite(r.volume)
+        ? (idx % 2 ? -1 : 1) * Math.min(0.2, 0.06 + 0.03 * Math.ceil(idx / 2))
+        : (idx % 2 ? -1 : 1) * Math.min(0.42, 0.12 + 0.08 * Math.ceil(idx / 2));
       geo = routeArc(grid, ca, cb, bow);
     }
     routes.push({

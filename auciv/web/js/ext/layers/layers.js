@@ -169,11 +169,15 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   const plates = {
     id: "plates", z: 68, minRpx: 30,
     visible: () => (!!on.wonders && m.wonders.length > 0) || (!!on.military && m.installations.length > 0),
-    sig: () => `v${m.version}|${on.wonders ? 1 : 0}${on.military ? 1 : 0}|${cvKey()}`,
+    sig: () => `v${m.version}|${on.wonders ? 1 : 0}${on.military ? 1 : 0}${on.hubs ? 1 : 0}|${cvKey()}`,
     draw(ctx, vp, w, o) {
       const list = [];
       if (on.wonders) list.push(...wonders.list(o.Rpx));
-      if (on.military && o.Rpx >= 60) list.push(...forts.list(o.Rpx).filter((it) => it.tier === "major"));
+      if (on.military && o.Rpx >= 60) {
+        // AU: no base plate on a hex that also holds a drawn port or airport, so the plates never hide it
+        const hubCells = on.hubs ? new Set(hubs.list(o.Rpx).map((h) => h.drawCell)) : new Set();
+        list.push(...forts.list(o.Rpx).filter((it) => it.tier === "major" && !(it.au && hubCells.has(it.drawCell))));
+      }
       if (list.length) plaques(ctx, vp, o, list);
     },
   };

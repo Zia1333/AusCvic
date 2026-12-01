@@ -26,7 +26,7 @@ const TOGGLES = [
   { id: "hubs", file: "infrastructure", label: "Ports & airports", icon: "d-harbor", def: true, title: "USACE principal ports by tonnage, FAA primary and cargo airports", auTitle: "Ports by cargo throughput (tonnes) and airports by passengers, sized by class", layers: ["hubs"], has: (m) => m.ports.length + m.airports.length > 0 },
   { id: "military", file: "military", label: "Military", auLabel: "Defence bases", icon: "m-army", auIcon: "m-base", def: true, title: "DoD installations as forts, the largest ranges as restricted ground", auTitle: "Major bases named by the Department of Defence, by service only", layers: ["forts", "restricted", "plates"], has: (m) => m.installations.length + m.ranges.length > 0 },
   { id: "wonders", file: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Most-visited parks, top research universities and curated landmarks", auTitle: "UNESCO World Heritage properties", layers: ["wonders", "protected", "plates"] },
-  { id: "trade", file: "trade", label: "Trade routes", auLabel: (m) => m.data.trade?.title || (airPassengers(m) ? "Major air passenger routes" : "Freight routes"), icon: "t-trade", def: false, title: "The 40 largest freight flows between states (FAF5 estimates)",
+  { id: "trade", file: "trade", label: "Trade routes", auLabel: (m) => m.data.trade?.title || (airPassengers(m) ? "Major air passenger routes" : "Freight routes"), icon: "t-trade", auIcon: (m) => (airPassengers(m) ? "t-airport" : "t-trade"), def: false, title: "The 40 largest freight flows between states (FAF5 estimates)",
     auTitle: (m) => (airPassengers(m) ? "City pairs with the most air passengers a year (arcs between airports)" : "The largest freight flows by volume (lines are a drawing aid)"), layers: ["trade"], has: (m) => m.routes.length > 0 },
 ];
 
@@ -39,7 +39,7 @@ export function install(app) {
   const au = () => L().region === "au";
   const val = (v) => (typeof v === "function" ? v(model) : v);
   const addToggle = (t) => app.ui.addMapToggle({
-    id: t.id, label: (au() && val(t.auLabel)) || t.label, icon: (au() && t.auIcon) || t.icon,
+    id: t.id, label: (au() && val(t.auLabel)) || t.label, icon: (au() && val(t.auIcon)) || t.icon,
     title: (au() && val(t.auTitle)) || t.title, default: t.def,
     get: () => on[t.id],
     set: (v) => {
