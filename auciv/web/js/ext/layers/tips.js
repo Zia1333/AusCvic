@@ -47,7 +47,7 @@ function heritageTip(x) {
 
 const isAU = (m) => m?.w?.region === "au";
 const APPROX = (x) => Array.isArray(x?.estimates) && x.estimates.includes("point");
-const approxLine = (x) => (APPROX(x) ? muted("≈ Approximate position (a gazetteer or locality point)") : null);
+const approxLine = (x) => (APPROX(x) ? muted("≈ Approximate position: the centre of the locality it is in or near, not the site itself") : null);
 
 /** "2024-25" (machine text) → "2024–25" (en dash); else the year the financial year ends, as "2024–25". */
 function fy(period, year) {
@@ -104,19 +104,27 @@ function auAirport(a, m) {
   const hub = infra.hubs?.[a.hub];
   const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b> ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
   if (hub) lines.push(esc(hub));
+  else if (a.hub == null) {
+    const min = infra.thresholds?.airports?.min;
+    lines.push(muted(`No passenger size class${Number.isFinite(min) ? ` (under ${int(min)} passenger movements)` : ""}`));
+  }
+  // AU `passengers` are passenger movements (a domestic trip counts at both ends: infrastructure.json units.passengers)
+  const paxWord = /movement/i.test(infra.units?.passengers || "") ? "passenger movements" : "passengers";
   if (a.passengers != null) {
     let ch = "";
     if (a.passengers_prev > 0) {
       const r = a.passengers / a.passengers_prev - 1;
       ch = ` (${sign(r)}${Math.abs(r * 100).toFixed(1)}% on ${esc(fyPrev(a.period, a.year))})`;
     }
-    lines.push(`<b>${num(a.passengers)}</b> passengers in ${esc(fy(a.period, a.year))}${ch}`);
+    lines.push(`<b>${num(a.passengers)}</b> ${paxWord} in ${esc(fy(a.period, a.year))}${ch}`);
   }
+  if (a.passengers_intl != null) lines.push(`International ${num(a.passengers_intl)}`);
   if (a.movements != null) lines.push(`${num(a.movements)} aircraft movements`);
   if (a.freight_t != null) lines.push(`International air freight ${tonnes(a.freight_t)}`);
   const ap = approxLine(a);
   if (ap) lines.push(ap);
-  lines.push(muted(esc(infra.thresholds?.airports?.text || "Revenue passengers, domestic and international, arriving and departing.")));
+  const rule = [infra.thresholds?.airports?.text, infra.thresholds?.airports_freight?.text].filter(Boolean).join(" ").replace(/ … …/g, "");
+  lines.push(muted(esc(rule || "Revenue passengers, domestic and international, arriving and departing.")));
   return lines.join("<br>");
 }
 
@@ -142,7 +150,7 @@ function auRoute(rt, m) {
   const lines = [
     `<b>${esc(a)} ${t.directed ? "→" : "⇄"} ${esc(b)}</b> ${muted(`${pax ? "air passenger" : "freight"} route #${esc(r.rank)}`)}`,
     pax && (!t.unit || t.unit === "passengers")
-      ? `<b>${num(r.volume)} passengers</b> a year${t.period || t.year ? ` · ${esc(fy(t.period, t.year))}` : ""}`
+      ? `<b>${num(r.volume)}</b> ${esc(t.units?.volume || "passengers a year")}${t.period || t.year ? ` · ${esc(fy(t.period, t.year))}` : ""}`
       : `<b>${int(r.volume)}${unit}</b>${t.units?.volume ? ` ${muted(`(${esc(t.units.volume)})`)}` : ""}${t.period || t.year ? ` · ${esc(fy(t.period, t.year))}` : ""}`,
   ];
   if (modes && !pax) lines.push(modes);
