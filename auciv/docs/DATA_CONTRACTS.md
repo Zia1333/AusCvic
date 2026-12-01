@@ -2,12 +2,16 @@
 
 ## AU changelog
 
+* 2026-12-01 world.json (AU) `county`: the hex's main SA2 is chosen within the state giving the hex the most
+  residents (owner state only breaks ties or names empty hexes), fixing NSW names on Canberra's hexes and on the
+  Gold Coast–Tweed, Albury–Wodonga and Murray border hexes; check added. Shape unchanged.
 * 2026-12-01 **AU M2, art and fact-check fixes**: lens **domain** = union of area and residents-weighted 2nd–98th
   percentiles, widened to the national value (cities no longer saturate; `method` and descriptions say so); check:
   national inside the domain, ≤ 10% of residents clipped per end, residents total = mapped SA2 ERP exactly; units
   `"A$ per year"` / `"A$ per week"`, no bare `$` or "US" wording; `bachelors` leaves out level not stated (= citizens,
   32.0%); `faith_tradition` colours `hinduism` #d0452a, `other_christian` #6b4423 (min CIEDE2000 between categories
-  20.6). world.json `county` = the hex's main SA2 (most residents, own state first), not the SA2 at the centre;
+  20.6). world.json `county` = the hex's main SA2 (the state with most of its residents, then that state's
+  biggest SA2 there; owner state only as a tie-break), not the SA2 at the centre;
   lens notes and descriptions name no other lens or country (no "Wellbeing", "US" or "usaciv"). Shapes unchanged.
 * 2026-12-01 **AU M2, vetted sources** (revises the AU M2 entry below; front-end readers branched from `df3924e`):
   lens `home` → **`rent`** (prosperity, "Median weekly rent", usd, log, G02 median weekly rent, required note: a
@@ -596,10 +600,11 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
   point is off the grid or more than 8 hex rings from AU land (Lord Howe Island). Jervis Bay (901031003) is mapped and reported under `"NSW"`, as for ownership. The build prints
   the excluded codes; they are in no file.
 * **world.json (AU, from M2)**: `counties` = the mapped SA2s in ascending code order, `{"geoid": "801011001", "name":
-  "Aranda"}` (ABS name verbatim); `county[cell]` = the hex's **main SA2**: on a land cell, the SA2 giving it the most
-  residents (the weights below), preferring SA2s of the cell's own state when it has any (so the ACT's hex is not
-  named by a bigger NSW neighbour); a cell with no residents takes the SA2 with the most of its 7 sample points; −1 on
-  water, foreign land, or a cell no SA2 reaches. `_world.county_samples[cell]` = the 7 SA2 indices of an AU land cell's sample points
+  "Aranda"}` (ABS name verbatim); `county[cell]` = the hex's **main SA2**: on a land cell, first the state whose SA2s
+  give it the most residents (the weights below; a tie goes to the owner state), then that state's SA2 giving it the
+  most residents. So a border hex owned by NSW but full of Canberrans is named by an ACT SA2. A cell with no residents
+  takes the SA2 with the most of its 7 sample points, the owner state's first; −1 on water, foreign land, or a cell no
+  SA2 reaches. `pipeline check` FAILs when a populated hex's SA2 is not of the state holding most of its residents. `_world.county_samples[cell]` = the 7 SA2 indices of an AU land cell's sample points
   (centre + 6, as in the US; −1 for a point in no SA2), `[]` for other cells. Expected world.json growth ≤ 150 kB.
 * **Weights**: each SA2's people `P` = ERP at nation.json `year` (`abs_erp_regional`, SA2 level). An SA2 hit by `h`
   of its `H` sample points (over all cells) gives `P × h / H` people to each cell it hits (area-share: a sample point
