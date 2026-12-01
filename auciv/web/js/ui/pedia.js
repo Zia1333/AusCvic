@@ -71,6 +71,14 @@ function auPages(data, { h2, srcName }) {
       <p>This build has the map itself: terrain, land cover, rivers, lakes and the state and territory borders, from
       ${cite(ste)} and ${cite(dea)}, among others. ${hasStats ? "" : `Population, yields and the other statistics are not in it yet: they come with ${pending}.`}
       ${hasCities ? "" : "Cities (Greater Capital City areas and Significant Urban Areas) arrive in milestone M1, lenses in M2 and resources in M3."}</p>
+      ${hasCities ? `<h4>Cities</h4>
+      <p>The ${data.cities.length} cities are the 8 <b>Greater Capital City Statistical Areas</b> (each capital with its
+      surrounding commuter belt) and the other <b>Significant Urban Areas</b> of 30,000 people or more, from the ABS
+      Australian Statistical Geography Standard 2021. An urban area that lies mostly inside a capital's area is part of that
+      capital. Each city is a whole set of ABS SA2 areas, so its numbers cover all of it, not just the centre. Population is
+      the ABS Estimated Resident Population (${esc(String(nation.year ?? ""))}); the citizen mix, jobs, incomes and rents are from the Census ${esc(String(nation.census_year ?? 2021))}.
+      A value marked <b>≈</b> is an estimate (see <i>Yields</i>). Lenses come in milestone M2 and resources, districts and the
+      Economy and Workforce tabs in M3.</p>` : ""}
       <h4>Controls</h4>
       <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click ${hasCities ? "a city or " : ""}a state or
       territory to open it · / or ⌘K to search${hasLenses ? " · L to cycle lenses" : ""}${data.hasResources ? " · R to show or hide resources" : ""}
@@ -81,11 +89,7 @@ function auPages(data, { h2, srcName }) {
       <p>auciv is an Australian fork of <a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a> by
       Andrej Karpathy, used under the MIT licence; its code, art direction and controls are carried over. The data and its
       licences are listed under <i>Sources</i>.</p>`,
-    Yields: () => `
-      ${h2("y-production", "⚙️", "Yields")}
-      <p>Strategy-game yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}</p>
-      <table>${nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
-      <p class="muted">Each yield's definition, its Australian source and its caveats are added here when the figures arrive.</p>`,
+    Yields: () => auYields(data, { h2, cite, hasStats, pending }),
     States: () => `
       ${h2("terrain", "🗺️", "States & territories")}
       <p>The map has Australia's ${nStates} states and territories, from ${cite(ste)}. Click any land hex${hasCities ? " without a city" : ""}
@@ -134,6 +138,65 @@ function auPages(data, { h2, srcName }) {
       <p>${esc(data.resources?.summary?.note || "No resources in this build yet.")}</p>
       <p class="muted">Mines, power stations and gas fields come in a later milestone, each type with its published threshold.</p>`,
   };
+}
+
+// AU Yields page (DATA_CONTRACTS.md "AU M1"): the yields' own descriptions (nation.json), the ANZSIC division behind
+// each worker yield (nation.json `industries`), the method of the ≈ city GDP estimate, and the amenities. Sources are
+// looked up in sources.json (by what they cover), never named here.
+const YIELD_INDUSTRIES = { food: ["agriculture"], production: ["manufacturing", "construction", "mining"], science: ["professional", "information"], culture: ["arts"] };
+function auYields(data, { h2, cite, hasStats, pending }) {
+  const { nation } = data;
+  const srcs = data.sources || [];
+  const find = (re) => srcs.filter((s) => re.test(`${s.title || ""} ${s.used_for || ""} ${s.description || ""}`));
+  const cites = (list) => (list.length ? list.map(cite).join(", ") : `<span class="muted">listed under <i>Sources</i> once built</span>`);
+  const accounts = find(/state accounts|gross state product/i);
+  const census = find(/census of population and housing/i).filter((s) => !/place of work/i.test(`${s.title} ${s.used_for || ""}`));
+  const pow = find(/place of work/i);
+  const erp = find(/estimated resident population/i);
+  const lf = find(/labour force/i);
+  const cy = esc(String(nation.census_year ?? 2021));
+  const gy = nation.nation?.gdp_year;
+  const yieldOf = {};
+  for (const [y, ks] of Object.entries(YIELD_INDUSTRIES)) for (const k of ks) yieldOf[k] = nation.yields.find((x) => x.key === y);
+  const inds = Object.entries(nation.industries || {});
+  const nCities = (data.cities || []).length;
+  const est = (data.cities || []).filter((c) => Array.isArray(c.estimates) && c.estimates.includes("gdp")).length;
+  return `
+      ${h2("y-production", "⚙️", "Yields")}
+      <p>Strategy-game yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}
+      The four worker yields count Census ${cy} <i>residents</i> employed in an industry (where workers live, not where
+      they work). <b>Gold is GDP</b>: output per year at current prices, in Australian dollars.</p>
+      <table>${nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
+      ${inds.length ? `<h4>Industries (ANZSIC 2006 divisions)</h4>
+      <p>Jobs are grouped by the ${inds.length} divisions of the Australian and New Zealand Standard Industrial Classification.
+      People whose industry was not stated or inadequately described are in no division.</p>
+      <table>${inds.map(([k, name]) => {
+        const y = yieldOf[k];
+        return `<tr><td>${icon(`i-${k}`, "•", { size: 15 })} ${esc(name)}</td><td>${y ? `<b style="color:${esc(y.color)}">${esc(y.label)}</b>` : `<span class="muted">in employed and Gold only</span>`}</td></tr>`;
+      }).join("")}</table>` : ""}
+      <h4>≈ City GDP is an estimate</h4>
+      <p>The ABS publishes gross state product (GSP) for the states and territories, not GDP for cities. So a city's Gold is
+      <b>estimated</b> and marked ≈, as is everything worked out from it (GDP per person, the GDP ranks, shares of
+      Australia's GDP). For each industry division, the state's gross value added is shared out by the city's share of the
+      state's Census ${cy} jobs in that industry, <b>counted where people work</b> (not where they live); ownership of
+      dwellings is shared by population, and taxes less subsidies by all jobs. Summed over the industries, that is the
+      city's estimate${gy ? ` for the financial year ending ${esc(String(gy))}` : ""}.</p>
+      <p class="muted">Assumes output per worker in an industry is the same across a state, and mixes ${cy} jobs with the
+      GSP year. A city that is a whole state or territory (Canberra, the ACT) gets that territory's published GSP, with no ≈.
+      ${nCities ? `In this build ${est} of the ${nCities} cities carry the estimate.` : ""}</p>
+      <p>Sources: GSP and gross value added: ${cites(accounts)}. Jobs by place of work: ${cites(pow)}.
+      Census ${cy}: ${cites(census)}. Population: ${cites(erp)}.</p>
+      <h4>Amenities &amp; housing</h4>
+      <p><b>Unemployment</b> (panels and rankings) = Census ${cy} unemployed ÷ labour force, people 15+, where they live: the
+      one rate both cities and states have. The top bar and the state panels also show the latest monthly ABS Labour Force
+      rate, labelled with its month and basis (${cites(lf)}).
+      <b>Income</b> = Census median total household income, weekly × 52 (a year). <b>Rent</b> = Census median weekly rent
+      × 52 ÷ 12 (a month). <b>Renters paying more than 30% of income</b>: the ABS rent-burden measure from the Census.
+      <b>House prices</b>: for the 8 capitals the ABS median price of established houses; for states and territories the
+      ABS mean price of residential dwellings (a different measure, so the two are not compared); other cities have no
+      official figure and show –. Census money is nominal ${cy} dollars.</p>
+      <p class="muted">The ABS randomly adjusts small Census cells to protect privacy, so categories may not add up exactly
+      to published totals; shares use the sum of the categories shown.</p>`;
 }
 
 // --- United States (usaciv) -----------------------------------------------------------------------------------------
