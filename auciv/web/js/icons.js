@@ -425,6 +425,34 @@ const RAW = {
     ],
   },
 
+  // AU M3: gas and LNG (DATA_CONTRACTS "AU M3" resources.json; STYLE_AU 5.2). Original drawings.
+  // LNG export plant: a spherical storage tank on legs, with a flare stack and its flame.
+  'r-lng': {
+    bg: '#2f7f86',
+    paths: [
+      T('M1.6 21h18.4v1.6H1.6Z'),
+      F('M4.6 16.6h1.8V21H4.6Z' + 'M14.4 16.6h1.8V21h-1.8Z'),
+      F(circle(10.4, 11.6, 6.6)),
+      F('M19 7.2h1.5V21H19Z'),
+      F('M19.8 1.2c.3 1.4 2 2.2 2 3.8a2 2 0 0 1-4 0c0-1 .6-1.7 1.1-2.1 0 .7.3 1.1.6 1.2-.2-1 .1-2 .3-2.9Z'),
+      D('M3.9 12.2h13M6 8.2a5.2 5.2 0 0 1 3-2.2', 1),
+    ],
+  },
+  // Offshore gas field: a production platform on legs over the sea, with a flare boom.
+  'r-offshore_gas': {
+    bg: '#24607a',
+    paths: [
+      T(poly([[12.4, 9.2], [14.2, 1.8], [15.4, 1.8], [17.2, 9.2]])),
+      F('M4.4 5.4h6.4v3.8H4.4Z'),
+      F(rrect(2.4, 9.2, 15.6, 2.6, 0.5)),
+      F('M4.2 11.8h1.7v7.4H4.2Z' + 'M14.6 11.8h1.7v7.4h-1.7Z'),
+      S('M17.6 10.2L20.8 6.6', 1.6),
+      F('M21.4 2.2c.3 1.2 1.6 1.9 1.6 3.2a1.7 1.7 0 0 1-3.4 0c0-.8.5-1.4.9-1.8 0 .6.3.9.5 1-.2-.8.1-1.6.4-2.4Z'),
+      S('M1.2 20.6q2.4-1.6 4.8 0t4.8 0 4.8 0 4.8 0', 1.6),
+      D('M6.4 7.3h2.4M13.4 6.4h2.8', 0.9),
+    ],
+  },
+
   // ---- resources (extraction)
   'r-coal_mine': {
     bg: '#3a332c',
@@ -488,6 +516,38 @@ const RAW = {
       F(rrect(8.8, 5.2, 6.4, 2.8, 1)),
       F('M6 9H18c0 4.4-2.6 8.6-6 13.4C8.6 17.6 6 13.4 6 9Z'),
       D('M8.2 11.4h7.6', 1),
+    ],
+  },
+  // AU M3 minerals (STYLE_AU 5.2). Bauxite: rounded pisolite pebbles, kept apart from iron ore by the round shapes.
+  'r-bauxite': {
+    bg: '#b46a5a',
+    paths: [
+      T(circle(5.6, 5.2, 2.4)),
+      F(circle(8, 15, 5)),
+      F(circle(17.1, 16.4, 3.9)),
+      F(circle(14.6, 6.8, 3.5)),
+      D('M5.2 12.6a3.8 3.8 0 0 1 2.6-1.8M15 15a2.8 2.8 0 0 1 1.8-1.3M12.6 5.4a2.4 2.4 0 0 1 1.6-1.2', 1),
+    ],
+  },
+  // Nickel: a refined cathode sheet hanging from its bar (not a coin: coins mean the Gold yield).
+  'r-nickel': {
+    bg: '#4f6a5e',
+    paths: [
+      T('M7 3.4h1.6v4.4H7Z' + 'M15.4 3.4H17v4.4h-1.6Z'),
+      F(rrect(1.8, 1.6, 20.4, 2.6, 1)),
+      F(rrect(4.4, 7.4, 15.2, 14.8, 1.2)),
+      D(circle(8.4, 12, 0.9) + circle(12.6, 10.8, 0.9) + circle(15.8, 14.2, 0.9) + circle(9.6, 17.4, 0.9) + circle(14, 18.6, 0.9), 0.9),
+    ],
+  },
+  // Lithium: a battery outline holding three hexagonal crystals (spodumene); not the battery-storage glyph.
+  'r-lithium': {
+    bg: '#7a6aa8',
+    paths: [
+      T(rrect(20.4, 9.2, 2.4, 5.6, 0.6)),
+      F(rrect(1.4, 5.2, 19.2, 13.6, 2) + rrect(3.2, 7, 15.6, 10, 1)),
+      ...[[6.9, 12.6, 2.3], [11, 11.6, 2.9], [15.1, 12.8, 2.1]].map(([cx, cy, r]) =>
+        F(poly([0, 1, 2, 3, 4, 5].map((k) => [cx + r * Math.cos(((60 * k - 90) * Math.PI) / 180), cy + r * Math.sin(((60 * k - 90) * Math.PI) / 180)])))),
+      D('M11 9.4v4.4M9.4 10.6l3.2 2', 0.8),
     ],
   },
   'r-rare_earths': {
@@ -749,6 +809,29 @@ const RAW = {
     ],
   },
 
+  // AU M3 districts (DATA_CONTRACTS "AU M3": icon = "d-" + id). Mine works: a shaft headframe with its sheave wheel
+  // on a spoil mound. Farmlands: a windpump over a fenced paddock. Original, generic drawings.
+  'd-mine': {
+    bg: '#7a5c3a',
+    paths: [
+      T('M1.2 22.6c2-3.6 5.6-5 10.8-5s8.8 1.4 10.8 5Z'),
+      F(poly([[5.6, 19.4], [10.4, 6], [13.6, 6], [18.4, 19.4], [16.2, 19.4], [12.6, 9], [11.4, 9], [7.8, 19.4]])),
+      S(circle(12, 4.2, 2.6), 1.6),
+      D('M9.2 14.6h5.6M10.4 11.2h3.2', 1),
+    ],
+  },
+  'd-farm': {
+    bg: '#5a7a2a',
+    paths: [
+      T('M1.2 20.4h21.6v2.2H1.2Z'),
+      F(poly([[10.8, 9.6], [13.2, 9.6], [17, 21], [15, 21], [12, 12], [9, 21], [7, 21]])),
+      F(circle(12, 6, 4.6) + circle(12, 6, 1.4)),
+      F(poly([[15.4, 5.2], [22.4, 3.4], [22.4, 8.6], [15.4, 6.8]])),
+      S('M1.6 17.4h4.4M1.6 14.6h4.4M2.4 13.4v6.6M18.4 17.4h4M19.6 14.6v5.4', 1.1),
+      D('M12 2.2V9.8M8.2 6h7.6M9.3 3.3l5.4 5.4M14.7 3.3L9.3 8.7', 0.8),
+    ],
+  },
+
   // ---- military (forts by component, restricted ground)
   'm-army': {
     bg: '#4e5a2e',
@@ -995,6 +1078,17 @@ export const ALIASES = {
   'd-theater_square': 'd-theater-square',
   'd-entertainment_complex': 'd-entertainment-complex',
   'd-government_plaza': 'd-government-plaza',
+  // AU M3 district ids (DATA_CONTRACTS "AU M3" catalog: icon = "d-" + id) reuse the US district glyphs where one fits.
+  'd-knowledge': 'd-campus',
+  'd-business': 'd-commercial-hub',
+  'd-industrial': 'd-industrial-zone',
+  'd-port': 'd-harbor',
+  'd-arts': 'd-theater-square',
+  'd-leisure': 'd-entertainment-complex',
+  'd-airport': 'd-aerodrome',
+  'd-government': 'd-government-plaza',
+  'd-utilities': 'd-aqueduct',
+  'r-offshore-gas': 'r-offshore_gas',
 };
 
 export const ICONS = { ...RAW };
