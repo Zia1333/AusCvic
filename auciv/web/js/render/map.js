@@ -448,15 +448,16 @@ export function resourceIconSize(Rpx, norm = 0) {
 // AU (resources.json ranking rule "score", DATA_CONTRACTS "AU M3"): each state's top RESOURCE_OVERVIEW_PER_STATE items
 // of distinct types by `score` (ties: the earlier type, then the larger value), with no discount. Sites of an
 // "operating" type with no published value (score 0) still count. Offshore items count in their `state`, not in the
-// owner of their (water) cell. Cached on the prepared resources as Map<cell, item>.
+// owner of their (water) cell; every item counts in its `state` when that is a known abbreviation. Cached on the prepared resources as Map<cell, item>.
 function overviewItems(w, filter = null, sig = "") {
   const res = w.resources;
   if (res.overview && res.overviewSig === sig) return res.overview;
   const owner = w.raw.owner;
   const stateByAbbr = new Map((w.raw.states || []).map((s, k) => [s.abbr, k]));
+  // An item counts in the state the source files it under (`state`), which for offshore items is never the owner of
+  // their water cell; without a known `state` (US files), the owner of its cell.
   const stateOf = (it, i) => {
     const o = owner[i];
-    if (!it.offshore && o != null && o >= 0) return o;
     return stateByAbbr.get(it.state) ?? (o != null && o >= 0 ? o : -1);
   };
   const better = res.byScore ? (a, b) => res.cmp(a, b) < 0 : (a, b) => (res.norm.get(a) ?? 0) > (res.norm.get(b) ?? 0);
