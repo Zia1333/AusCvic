@@ -1539,7 +1539,7 @@ AU_M4_US_TRADE_KEYS = {"national_musd", "commodities", "value_musd", "tons_k", "
 AU_M4_MAX_ROUTES = 50
 AU_M4_MIL_KEYS = ["version", "vintage", "sources", "rule", "rules", "caveats", "components", "installations"]
 AU_M4_MIL_ITEM_KEYS = ["id", "name", "component", "joint", "status", "tier", "x", "y", "cell", "point_basis",
-                       "estimates", "county", "cbsa", "state", "source", "ref"]
+                       "estimates", "locality", "county", "cbsa", "state", "source", "ref"]
 AU_M4_COMPONENTS = [("army", "Army"), ("navy", "Navy"), ("air_force", "Air Force"), ("joint", "Joint")]
 AU_M4_MIL_FORBIDDEN = re.compile(r"personnel|capabilit|unit|squadron|regiment|battalion|brigade|fleet|ship|aircraft|"
                                  r"headcount|troop|staff|spending|budget|area_km2|range", re.I)
@@ -1885,6 +1885,8 @@ def check_au_m4_military(r: Report, doc: dict, ctx: dict | None, cities: list, s
             r.fail(f"{what}: joint must be true exactly for component 'joint'")
         if (it["tier"], it["status"]) != ("major", "act"):
             r.fail(f"{what}: tier must be 'major' and status 'act' in AU")
+        if not (isinstance(it["locality"], str) and it["locality"].strip() and not it["locality"].endswith(")")):
+            r.fail(f"{what}: locality must be the locality name, without its state suffix")
         if it["ref"] is not None and not str(it["ref"]).startswith("https://"):
             r.fail(f"{what}: ref must be null or an https URL")
         _check_au_m4_site(r, what, it, ctx, foot, own, srcs)

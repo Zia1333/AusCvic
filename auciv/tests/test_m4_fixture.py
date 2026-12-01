@@ -156,6 +156,8 @@ class M4FixtureTest(unittest.TestCase):
         self.assertTrue(b(lambda d: d["components"].pop()))
         self.assertTrue(b(lambda d: base(d, 1).update(point_basis="survey")))
         self.assertTrue(b(lambda d: d["installations"].reverse()))                     # component, name order
+        self.assertTrue(b(lambda d: base(d).update(locality="Derby (WA)")))           # state suffix dropped
+        self.assertTrue(b(lambda d: base(d).pop("locality")))
         self.assertTrue(fails(K.check_au_m4, self.docs(**{"military.json": self.mil_marked}), self.ctx,
                               complete=False))  # the closed key list rejects even the fixture marker
 
