@@ -535,6 +535,20 @@ async function main() {
     requestDraw();
   }
 
+  // Phones: a bottom sheet closed (and no dock keeps one open). What was framed above the sheet goes to the middle
+  // of the whole map area, or the home view when zoomed out to it, so the map is not left framed for the sheet.
+  function reframeAfterSheet() {
+    const before = visibleArea(true), after = visibleArea(false);
+    if (before.y1 === after.y1 || !(cam.w > 160 && cam.h > 160)) return;
+    const f = cam.flight;
+    const x = f ? f.x1 : cam.x, y = f ? f.y1 : cam.y, s = f ? f.s1 : cam.scale;
+    const h = homeView();
+    if (s <= h.s * 1.05) cam.flyTo(h.x, h.y, h.s, 450);
+    else cam.flyTo(x, y + ((before.y0 + before.y1) - (after.y0 + after.y1)) / 2 / s, s, 450);
+    dockFramed = false;
+    requestDraw();
+  }
+
   function focusCity(city) {
     const s = Math.min(cam.maxScale, Math.max(cam.scale, 0.8));
     flyToVisible(w.grid.cx(city.cell), w.grid.cy(city.cell), s);
@@ -666,9 +680,11 @@ async function main() {
 
   function clearSelection() {
     const had = state.selectedCity || state.selectedState != null;
+    const sheet = isMobile() && panelShown();
     state.selectedCity = null;
     state.selectedState = null;
     app.panels.close();
+    if (sheet) reframeAfterSheet();
     if (had) announce("Selection closed.");
     afterSelect();
   }
