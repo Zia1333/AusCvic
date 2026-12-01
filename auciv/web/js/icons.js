@@ -647,15 +647,16 @@ const RAW = {
       S('M10.8 10.8L19.8 19.8', 4),
     ],
   },
+  // A generic government office: a low, flat-roofed colonnade with a raised central attic and a bare flagpole (no
+  // dome, no flag, no pediment, so it stays apart from i-finance's temple front). Not any real building.
   'i-public_admin': {
     bg: '#3a4a6e',
     paths: [
-      F('M5.4 12.2a6.6 6.6 0 0 1 13.2 0Z'),
-      F('M11.3 6.2V2.8h1.4v3.4Z'), F(circle(12, 2.2, 1.1)),
-      F('M3 12.9h18v1.6H3Z'),
-      T('M5 15.4h2v4H5Z' + 'M9 15.4h2v4H9Z' + 'M13 15.4h2v4h-2Z' + 'M17 15.4h2v4h-2Z'),
-      D('M7.6 10.4a4.6 4.6 0 0 1 3-3', 1),
-      F('M2 20.2h20v2.4H2Z'),
+      F('M11.35 8V3.2h1.3V8Z'), F(circle(12, 2.5, 1.1)),
+      F(poly([[1.8, 12.6], [1.8, 9.8], [8.2, 9.8], [8.2, 7.8], [15.8, 7.8], [15.8, 9.8], [22.2, 9.8], [22.2, 12.6]])),
+      F([3, 6.95, 10.9, 14.85, 18.8].map((x) => `M${x} 13.4h2.2v6h-2.2Z`).join('')),
+      F(poly([[2.4, 20.1], [21.6, 20.1], [21.6, 21.2], [22.8, 21.2], [22.8, 22.8], [1.2, 22.8], [1.2, 21.2], [2.4, 21.2]])),
+      D('M2.8 11.3h18.4', 0.8),
     ],
   },
 
