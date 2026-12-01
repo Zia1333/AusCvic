@@ -1166,7 +1166,7 @@ const AU_RESOURCE_GROUPS = [
   ["Base and precious metals", [["gold", "Gold"], ["copper", "Copper"], ["nickel", "Nickel"], ["lead_zinc", "Zinc-lead"]]],
   ["Critical and energy minerals", [["lithium", "Lithium"], ["rare_earths", "Rare earths"], ["uranium", "Uranium"]]],
 ];
-const AU_NEW_ICONS = new Set(["r-lng", "r-offshore_gas", "r-bauxite", "r-nickel", "r-lithium"]);
+const AU_NEW_ICONS = new Set(["r-lng", "r-offshore_gas", "r-bauxite", "r-nickel", "r-lithium", "r-iron", "r-rare_earths"]); // new or redrawn in M3
 
 function renderResourcesAU() {
   const sec = section("resources-au", "Resources AU <span class=\"ref au\">M3</span>",
