@@ -78,8 +78,10 @@ function auPages(data, { h2, srcName }) {
       Australian Statistical Geography Standard 2021. An urban area that lies mostly inside a capital's area is part of that
       capital. Each city is a whole set of ABS SA2 areas, so its numbers cover all of it, not just the centre. Population is
       the ABS Estimated Resident Population (${esc(String(nation.year ?? ""))}); the citizen mix, jobs, incomes and rents are from the Census ${esc(String(nation.census_year ?? 2021))}.
-      A value marked <b>≈</b> is an estimate (see <i>Yields</i>). ${hasLenses ? "Lenses recolour the map by ABS SA2 small-area data (see <i>Lenses</i>);" : "Lenses come in milestone M2 and"}
-      resources, districts and the Economy and Workforce tabs in M3.</p>` : ""}
+      A value marked <b>≈</b> is an estimate (see <i>Yields</i>). ${hasLenses ? "Lenses recolour the map by ABS SA2 small-area data (see <i>Lenses</i>)." : "Lenses come in milestone M2."}
+      ${data.resources?.types?.length
+        ? "The largest power stations, gas plants and mines are mapped as resources (see <i>Resources</i>), the World Heritage properties as wonders (see <i>Wonders</i>), and each city's City View shows its districts, economy and workforce."
+        : "Resources, wonders, districts and the Economy and Workforce tabs come in milestone M3."}</p>` : ""}
       <h4>Controls</h4>
       <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click ${hasCities ? "a city or " : ""}a state or
       territory to open it · / or ⌘K to search${hasLenses ? " · L to cycle lenses" : ""}${data.hasResources ? " · R to show or hide resources" : ""}
@@ -134,11 +136,90 @@ function auPages(data, { h2, srcName }) {
       ${h2("layers", "▤", "Lenses")}
       <p>Lenses recolour the map by one measure for small areas (ABS SA2s). ${esc(data.lenses?.vintage || "None in this build yet")}.</p>
       <p class="muted">They come in a later milestone, each with its source, scale and caveats listed here.</p>`,
-    Resources: () => data.hasResources ? usPages(data, { h2, srcName }).Resources() : `
+    Resources: () => data.resources?.types?.length ? auResources(data, { h2, srcName }) : `
       ${h2("resources", "⛏️", "Resources")}
       <p>${esc(data.resources?.summary?.note || "No resources in this build yet.")}</p>
       <p class="muted">Mines, power stations and gas fields come in a later milestone, each type with its published threshold.</p>`,
+    Wonders: () => auWonders(data, { h2, srcName }),
   };
+}
+
+// AU Resources page (DATA_CONTRACTS.md "AU M3" resources.json): every type by legend group, with its threshold, the
+// unit of its value and its sources, and the per-hex ranking rule. All wording about thresholds comes from the file.
+const PER = { site: "per site", hex: "summed per hex", operating: "every site in operation" };
+function auResources(data, { h2, srcName }) {
+  const r = data.resources;
+  const count = new Map();
+  for (const it of r.items || []) count.set(it.type, (count.get(it.type) || 0) + 1);
+  const groups = Array.isArray(r.groups) && r.groups.length ? r.groups
+    : [...new Set(r.types.map((t) => t.category || "other"))].map((c) => ({ id: null, category: c, name: CATEGORY[c] || c }));
+  const inGroup = (g) => r.types.filter((t) => (g.id ? t.group === g.id : (t.category || "other") === g.category));
+  const srcList = (t) => [...new Set([...(t.sources || []), t.source].filter(Boolean))].map((id) => esc(regionText(srcName(id)))).join("; ");
+  const thr = (t) => {
+    const th = t.threshold || {};
+    const min = th.min != null && Number.isFinite(th.min) ? `≥ ${th.min.toLocaleString("en-AU")} ${esc(th.unit || t.unit || "")}` : "";
+    return `${min ? `<b>${min}</b> ${esc(PER[th.per] || "")}` : `<b>${esc(PER[th.per] || "")}</b>`}${th.text ? `<br>${esc(regionText(th.text))}` : ""}`;
+  };
+  const vint = typeof r.vintage === "string" ? r.vintage : "";
+  return `
+      ${h2("resources", "⛏️", "Resources")}
+      <p>Resources mark Australia's largest power stations, storage, gas and LNG plants and mines on the hexes where they
+      are. Only sites above each type's threshold are mapped, so the totals are not a state's or city's whole capacity or
+      output. Values are as the source publishes them, in the unit shown, for the year given with each site. Press
+      <b>R</b> to show or hide them.</p>
+      ${r.ranking?.text ? `<h4>Ranking</h4><p>${esc(regionText(r.ranking.text))}</p>` : ""}
+      ${groups.map((g) => {
+        const ts = inGroup(g);
+        if (!ts.length) return "";
+        return `<h4>${esc(g.name || g.id || "")}</h4><table class="res-table">
+        <tr><th></th><th>Type</th><th>Threshold</th><th>Sites</th></tr>
+        ${ts.map((t) => `<tr>
+          <td class="ic"><span class="res-ic" style="background:${esc(t.color || "#24384f")};color:${inkOn(t.color)}">${glyph(t, 20)}</span></td>
+          <td class="nm"><b>${esc(t.name)}</b>${t.unit ? `<br><span class="muted">value in ${esc(t.unit)}</span>` : ""}</td>
+          <td>${thr(t)}${srcList(t) ? `<br><span class="muted">Source: ${srcList(t)}</span>` : ""}</td>
+          <td class="num">${count.get(t.id) || 0}</td></tr>`).join("")}</table>`;
+      }).join("")}
+      ${r.summary?.note ? `<p class="muted">${esc(regionText(r.summary.note))}</p>` : ""}
+      ${vint ? `<p class="muted">Vintage: ${esc(fyDash(vint))}.</p>` : ""}`;
+}
+
+// AU Wonders page (DATA_CONTRACTS.md "AU M3" wonders.json): Australia's UNESCO World Heritage properties, the rule,
+// and each property's year, kind, criteria and respect note. Properties off the map are listed too.
+const KIND = { natural: "Natural", cultural: "Cultural", mixed: "Mixed" };
+function auWonders(data, { h2, srcName }) {
+  const wd = data.loaded?.("wonders");
+  const head = h2("w-landmark", "🏛", "Wonders");
+  if (wd === undefined) return `${head}<p class="muted">Loading the World Heritage list…</p>`;
+  if (!wd || !Array.isArray(wd.wonders) || !wd.wonders.length) {
+    return `${head}<p>Wonders are Australia's properties on the UNESCO World Heritage List.</p>
+      <p class="muted">They are not in this data build yet.</p>`;
+  }
+  const rule = (wd.rules || []).find((x) => x.id === "world_heritage") || wd.rules?.[0];
+  const nat = wd.national || {};
+  const list = [...wd.wonders].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  const counts = ["natural", "cultural", "mixed"].filter((k) => nat[k] != null).map((k) => `${nat[k]} ${KIND[k].toLowerCase()}`).join(", ");
+  const srcs = (wd.sources || []).map((id) => esc(regionText(srcName(id)))).join("; ");
+  const vint = wd.vintage && typeof wd.vintage === "object" ? Object.values(wd.vintage).filter(Boolean).join(" · ") : wd.vintage || "";
+  return `${head}
+      <p>${rule?.text ? esc(regionText(rule.text)) : "Every Australian property on the UNESCO World Heritage List."}</p>
+      <p>${nat.properties != null ? `<b>${nat.properties}</b> properties${counts ? ` (${esc(counts)})` : ""}` : ""}${
+        nat.on_map != null && nat.properties != null && nat.on_map < nat.properties
+          ? `; ${nat.on_map} are on the map, the other ${nat.properties - nat.on_map} lie on islands the map does not show and are listed here only` : ""}.</p>
+      <p class="muted">Places inscribed for Aboriginal and Torres Strait Islander cultural values are shown on the map as a
+      plain emblem: the place itself, its rock art and its objects are not drawn, out of respect for the Traditional Owners.
+      Follow each park's own visitor guidance.</p>
+      <table class="wonder-table">
+        <tr><th>Year</th><th>Property</th><th>Kind</th></tr>
+        ${list.map((x) => `<tr>
+          <td class="num">${esc(x.inscribed ?? "")}</td>
+          <td><b>${esc(x.name)}</b> <span class="muted">${esc((x.states || [x.state]).filter(Boolean).join(", "))}${x.on_map === false ? " · not on the map" : ""}</span>
+            ${x.description ? `<br>${esc(x.description)}` : ""}
+            ${Array.isArray(x.criteria) && x.criteria.length ? `<br><span class="muted">Criteria ${x.criteria.map((c) => `(${esc(c)})`).join("")}${
+              x.metrics?.area_km2 != null ? ` · ${Math.round(x.metrics.area_km2).toLocaleString("en-AU")} km²` : ""}</span>` : ""}
+            ${x.respect_note ? `<br><i class="muted">${esc(x.respect_note)}</i>` : ""}</td>
+          <td>${esc(KIND[x.kind] || x.kind || "")}</td></tr>`).join("")}
+      </table>
+      ${srcs ? `<p class="muted">Sources: ${srcs}${vint ? ` (${esc(fyDash(vint))})` : ""}.</p>` : ""}`;
 }
 
 // AU Yields page (DATA_CONTRACTS.md "AU M1"): the yields' own descriptions (nation.json), the ANZSIC division behind
