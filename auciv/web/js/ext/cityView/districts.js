@@ -57,11 +57,16 @@ function payDesc(ddata, rec, level) {
   if (rec?.pay && typeof rec.pay === "object") d = { ...(d || {}), ...rec.pay };
   else if (typeof rec?.pay_text === "string" && rec.pay_text) d = { ...(d || {}), text: rec.pay_text };
   if (!d) return null;
-  // national.median_pay is JiA's published median (no ≈) unless the data says otherwise.
+  // A national figure is ≈ only when its own level descriptor (pay.national) says so.
   const estimate = level === "national" ? !!(base?.[level]?.estimate ?? rec?.pay?.estimate) : d.estimate !== false;
   return { text: payBasisText(d), estimate: au() && estimate };
 }
 const payFig = (v, desc) => `${desc?.estimate ? "≈" : ""}${money(v)}`;
+// Two levels' pay figures may stand side by side only when districts.json `pay.comparable` lists both (one measure).
+// US files have no `pay`: their averages always compare.
+const comparable = (ddata, a, b) => !au() || (Array.isArray(ddata?.pay?.comparable) && ddata.pay.comparable.includes(a) && ddata.pay.comparable.includes(b));
+// A text that already starts with ≈ is not marked again.
+const bare = (t) => String(t || "").replace(/^≈\s*/, "");
 const chgAp = (ddata) => (au() && ddata?.change && ddata.change.estimate !== false ? "≈" : "");
 const fyText = (y) => (y == null ? "" : typeof y === "number" ? gdpYearLabel(y) : fyDash(String(y)));
 /** "median income per job, where workers live, 2023–24": districts.json `pay` (its own `text` when it has one). */
@@ -171,9 +176,9 @@ function districtCard(d, row, ddata, mil) {
     const dd = payDesc(ddata, d, "district"), cd = payDesc(ddata, row, "city");
     // The city's figure is a comparator only when the data says it is the same measure (AU: never assumed from one
     // shared `pay`, since city medians cover all jobs; the city figure stands in the lead with its own text).
-    const same = payOf(row) != null && (!au() || (!!dd?.text && dd.text === cd?.text && !!ddata.pay?.district));
+    const same = payOf(row) != null && comparable(ddata, "district", "city");
     facts.push(`<div${dd?.text ? ` title="${esc(dd.text)}${dd.estimate ? " (an estimate)" : ""}"` : ""}><span>${payLabel(ddata)}</span><b>${payFig(payOf(d), dd)}</b>${
-      same ? `<small>${L().cityNoun} ${payFig(payOf(row), cd)}</small>` : ""}${dd?.text ? `<small class="cv-pay-basis">${esc(dd.text)}</small>` : ""}</div>`);
+      same ? `<small>${L().cityNoun} ${payFig(payOf(row), cd)}</small>` : ""}${dd?.text ? `<small class="cv-pay-basis">${esc(bare(dd.text))}</small>` : ""}</div>`);
   }
   if (d.strength != null) {
     facts.push(`<div title="Jobs above the ${esc(L().adj)} norm: jobs − jobs ÷ LQ (how districts are ranked)"><span>Above norm</span><b>${ge(lb)}${compact(Math.max(0, d.strength))}</b><small>jobs</small></div>`);
@@ -234,7 +239,7 @@ function topTable(row, ddata) {
         hasPay ? `<span role="cell">${payOf(t) != null ? payFig(payOf(t), payDesc(ddata, t, "district")) : "–"}</span>` : ""}${
         hasOty ? `<span role="cell" class="${t.oty_pct == null ? "" : t.oty_pct >= 0 ? "good" : "bad"}">${t.oty_pct != null ? chgAp(ddata) : ""}${signed(t.oty_pct)}</span>` : ""}</div>`;
     }).join("")}
-  </div>${topPay?.text || chgText ? `<p class="cv-note cv-pay-basis">${topPay?.text ? `${esc(payLabel(ddata))}: ${topPay.estimate ? "≈ " : ""}${esc(topPay.text)}.` : ""}${
+  </div>${topPay?.text || chgText ? `<p class="cv-note cv-pay-basis">${topPay?.text ? `${esc(payLabel(ddata))}: ${topPay.estimate ? "≈ " : ""}${esc(bare(topPay.text))}.` : ""}${
     chgText ? ` 1 yr: ${chgAp(ddata) ? "≈ " : ""}${esc(chgText)}.` : ""}</p>` : ""}`;
 }
 
@@ -296,8 +301,8 @@ function auDistrictsHtml(m, ddata) {
     const rp = payOf(row), np = payOf(nat);
     const cd = payDesc(ddata, row, "city"), nd = payDesc(ddata, nat, "national");
     lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ${esc(b.text || "")}. ` : ""}${
-      int(row.emp)} jobs are counted at a workplace${esc(cnt)}${rp != null ? `; ${payLabel(ddata).toLowerCase()} ${payFig(rp, cd)}${cd?.text ? ` <small class="cv-pay-basis">(${esc(cd.text)})</small>` : ""}${
-        np != null ? `; ${esc(L().short)} ${payFig(np, nd)}${nd?.text && nd.text !== cd?.text ? ` <small class="cv-pay-basis">(${esc(nd.text)})</small>` : ""}` : ""}` : ""}.</p>`;
+      int(row.emp)} jobs are counted at a workplace${esc(cnt)}${rp != null ? `; ${payLabel(ddata).toLowerCase()} ${payFig(rp, cd)}${cd?.text ? ` <small class="cv-pay-basis">(${esc(bare(cd.text))})</small>` : ""}${
+        np != null && comparable(ddata, "city", "national") ? `; ${esc(L().short)} ${payFig(np, nd)}` : ""}` : ""}.</p>`;
   }
   const cards = list.length
     ? `<div class="cv-dcs">${list.map((d) => districtCard(d, row, ddata, null)).join("")}</div>`

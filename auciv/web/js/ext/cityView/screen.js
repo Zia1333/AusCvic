@@ -363,7 +363,9 @@ function workforce(m) {
 
 // --- resources -----------------------------------------------------------------------------------------------------
 // AU M3: an item whose `estimates` list is non-empty (LNG plants placed by hand) is marked ≈.
-const siteEstimated = (it) => Array.isArray(it?.estimates) && it.estimates.length > 0;
+// `estimates` names the estimated parts: "point" (placed by hand) marks the name, "value" the value.
+const siteEst = (it, part) => Array.isArray(it?.estimates) && it.estimates.includes(part);
+const siteEstimated = (it) => siteEst(it, "point");
 function resources(m) {
   const list = m.sites.map((s, k) => {
     const t = s.type;
@@ -372,8 +374,9 @@ function resources(m) {
     return `<button type="button" class="cv-site" data-site="${k}" title="Fly to ${esc(s.item.name)}${est ? " (≈ position placed by hand)" : ""}">
       <span class="cv-med" style="--bg:${esc(t?.color || "#3a4a5e")}">${glyph(t, 16)}</span>
       <span class="cv-site-t"><b>${est ? "≈ " : ""}${esc(s.item.name)}</b><small>${esc(t?.name || s.item.type)}${s.item.state ? ` · ${esc(s.item.state)}` : ""}${s.item.operator ? ` · ${esc(s.item.operator)}` : ""}</small>
-        ${s.item.detail ? `<small class="cv-site-d">${esc(s.item.detail)}</small>` : ""}</span>
-      <span class="cv-site-v">${esc(val || (t?.threshold?.per === "operating" ? "operating" : ""))}${
+        ${s.item.detail ? `<small class="cv-site-d">${esc(s.item.detail)}</small>` : ""}
+        ${s.item.data_note ? `<small class="cv-site-d cv-site-note">≈ ${esc(s.item.data_note)}</small>` : ""}</span>
+      <span class="cv-site-v">${val && siteEst(s.item, "value") ? "≈" : ""}${esc(val || (t?.threshold?.per === "operating" || s.item.curated ? "operating" : ""))}${
         val && s.item.value_year != null ? `<small>${esc(String(s.item.value_year))}</small>` : ""}<i aria-hidden="true">›</i></span>
     </button>`;
   }).join("");
