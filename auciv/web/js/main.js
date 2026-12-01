@@ -1,5 +1,5 @@
 import { Camera } from "./camera.js";
-import { prepareWorld, applyLens, stateIndex } from "./world.js";
+import { prepareWorld, applyLens, stateIndex, attachLensData } from "./world.js";
 import * as mapRender from "./render/map.js";
 import { drawBanners } from "./render/banners.js";
 import { renderTopbar } from "./ui/topbar.js";
@@ -72,6 +72,7 @@ async function main() {
   setCurrency(nation.currency || (L().region === "au" ? "AUD" : "USD"));
   const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
   const w = prepareWorld(world, cities, { resources });
+  attachLensData(w, lensFile); // AU M2: w.residents, w.lensById (world.js cellResidents / cellLensValue, for the tooltip)
   // Resources exist only when resources.json maps at least one site (AU has none until M3).
   const hasResources = !!w.resources?.count;
   const state = {

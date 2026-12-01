@@ -253,13 +253,61 @@ function terrainColorsAU(w) {
 const NO_DATA = parseHex("#55534d");
 const DIM_RGB = [36, 42, 52];
 
+/** Position (0..1 inside the domain, beyond it outside) of a lens value along its ramp. Works for every lens format
+ *  (int, usd, pct, float, minutes, years, AU "index", category: index k of n sits at k / (n − 1)). A degenerate
+ *  domain (d0 = d1, or a non-positive end on a log scale) maps to the middle instead of NaN. */
 export function lensScale(lens) {
   const [d0, d1] = lens.domain;
   if (lens.scale === "log") {
+    if (!(d0 > 0 && d1 > d0)) return () => 0.5;
     const l0 = Math.log(d0), l1 = Math.log(d1);
-    return (v) => (Math.log(Math.max(v, 1e-9)) - l0) / (l1 - l0);
+    return (v) => (Math.log(Math.max(v, 1e-9)) - l0) / (l1 - l0); // 0 (a real zero) draws at the low end colour
   }
+  if (!(d1 !== d0 && Number.isFinite(d1 - d0))) return () => 0.5;
   return (v) => (v - d0) / (d1 - d0);
+}
+
+/** Colour of one lens value: null (or not a number) → the "no data" grey, never the low end of the ramp. A category
+ *  lens takes its category's own colour (exact blocks, no blending between neighbouring categories); a value that is
+ *  not a valid category index is no data. Other lenses: the ramp at lensScale(v), clamped to the end colours.
+ *  Returns v → {c: [r, g, b], tv: ramp position or null}. (Also used by the art gallery's lens strips.) */
+export function lensColorFn(lens) {
+  const t = lensScale(lens);
+  if (lens.format === "category") {
+    const cats = Array.isArray(lens.categories) && lens.categories.length ? lens.categories.map((c) => c.color) : lens.ramp;
+    const cols = cats.map((c) => (c ? parseHex(c) : NO_DATA));
+    return (v) => {
+      const k = typeof v === "number" ? Math.round(v) : NaN;
+      return k >= 0 && k < cols.length ? { c: cols[k], tv: t(k) } : { c: NO_DATA, tv: null };
+    };
+  }
+  const stops = lens.ramp.map(parseHex);
+  return (v) => {
+    if (typeof v !== "number" || !Number.isFinite(v)) return { c: NO_DATA, tv: null };
+    const tv = t(v);
+    return { c: rampColor(stops, tv), tv };
+  };
+}
+
+/** AU M2: keep lenses.json's per-hex data on the prepared world, so hover code that only has `w` can read it:
+ *  w.residents = lenses.json `residents` ({values, year, source, estimate, rule}) or null, w.lensById = Map id → lens. */
+export function attachLensData(w, lensFile) {
+  const res = lensFile?.residents;
+  w.residents = res && Array.isArray(res.values) ? res : null;
+  w.lensById = new Map((lensFile?.lenses || []).map((l) => [l.id, l]));
+}
+
+/** Estimated residents of a cell (lenses.json `residents`, always ≈): an int ≥ 0, or null (no data / off AU land). */
+export function cellResidents(w, cell) {
+  const v = w.residents?.values?.[cell];
+  return typeof v === "number" ? v : null;
+}
+
+/** A lens's value at a cell (lens object or id): a number (a category index for category lenses) or null = no data. */
+export function cellLensValue(w, lens, cell) {
+  const l = typeof lens === "string" ? w.lensById?.get(lens) : lens;
+  const v = l?.values?.[cell];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
 // Sets w.rgb / w.colors for the terrain view (lens = null) or a lens. `band` = [t0, t1] in normalised lens
@@ -271,18 +319,16 @@ export function applyLens(w, lens, band = null) {
   if (!lens) {
     for (let i = 0; i < n; i++) rgb[i] = w.terrainColors[i];
   } else {
-    const stops = lens.ramp.map(parseHex);
-    const t = lensScale(lens);
+    const color = lensColorFn(lens);
     const { owner } = w.raw;
+    const values = Array.isArray(lens.values) ? lens.values : [];
     for (let i = 0; i < n; i++) {
       const base = w.terrainColors[i];
       if (owner[i] < 0) {
         rgb[i] = w.water[i] ? base : shade(desaturate(base, 0.7), -0.2);
         continue;
       }
-      const v = lens.values[i];
-      const tv = v == null ? null : t(v);
-      let c = tv == null ? NO_DATA : rampColor(stops, tv);
+      let { c, tv } = color(values[i]);
       if (band && (tv == null || tv < band[0] || tv > band[1])) {
         // Out of band: mostly grey, pushed toward a cool slate so it recedes like fog rather than turning muddy.
         c = mix(desaturate(c, 0.92), DIM_RGB, 0.66);
