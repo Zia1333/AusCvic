@@ -88,6 +88,11 @@ let current = PROFILES[REGION.US];
 /** Pick the profile for a world.json (call once, before any panel renders). */
 export function setLocale(world) {
   current = PROFILES[worldRegion(world)] || PROFILES[REGION.US];
+  // AU M2: counties.json (the SA2 table) is written together with world.json `counties` (the mapped SA2s), so a
+  // world with SA2s has the file and the app may request it; before M2 it stays absent (no 404).
+  if (current.region === REGION.AU && Array.isArray(world?.counties) && world.counties.length > 0 && current.absentData.includes("counties")) {
+    current = { ...current, absentData: current.absentData.filter((n) => n !== "counties") };
+  }
   return current;
 }
 
@@ -158,6 +163,14 @@ export function cityOfficial(c) {
   const base = full.replace(/\s*\((Greater Capital City Statistical Area|Significant Urban Area)\)\s*$/i, "").trim();
   const tag = c?.kind === "gccsa" ? "GCCSA" : c?.kind === "sua" ? "SUA" : "";
   return base ? `${base}${tag ? ` · ${tag}` : ""}` : full;
+}
+
+/** Data text shown in the AU DOM (source licences, descriptions): "U.S." becomes "US", since no "U.S." may appear in the
+ * AU DOM (STYLE_AU §5.4) even inside a quoted licence such as "Public domain (U.S. Government work)". US text is
+ * unchanged. Financial years get their en dash too. */
+export function regionText(text) {
+  const t = fyDash(text);
+  return current.region === REGION.AU ? t.replace(/\bU\.S\.(?:A\.)?/g, "US") : t;
 }
 
 /** Financial years in display text take an en dash: "2025-26" → "2025–26" (only a year followed by the next year's
