@@ -71,6 +71,64 @@ export async function mount(ctx) {
   });
   ctx.cleanup(() => stTable.destroy());
 
+  // --- real growth by state (gdp_volume: chain volume measures) -------------------------------------------------
+  const vol = (o) => o?.gdp_volume?.series || null;
+  const natVol = vol(n);
+  if (natVol && states.rows.some((r) => vol(app.data.states[r.ref]))) {
+    const years = Object.keys(natVol).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+    const last = years[years.length - 1];
+    const fyOf = (y) => `${y - 1}–${String(y % 100).padStart(2, "0")}`;
+    const gBody = section(el, {
+      title: "Real growth by state and territory",
+      note: `Growth of gross state product in chain volume measures (prices held constant), to ${esc(fyOf(last))}, ABS State Accounts. Hover a bar to outline the state; the map takes the colours of the chosen period. Chain volumes are not additive across states.`,
+    });
+    let span = 5;
+    const growthOf = (o, k) => {
+      const s = vol(o);
+      return s && fin(s[last]) && fin(s[last - k]) && s[last - k] > 0 ? s[last] / s[last - k] - 1 : null;
+    };
+    const gHost = document.createElement("div");
+    segmented(gBody, {
+      label: "Period", value: span,
+      options: [1, 5, 10, 20].filter((k) => years.includes(last - k)).map((k) => ({ value: k, label: k === 1 ? "1 year" : `${k} years` })),
+      onChange: (v) => { span = +v; drawGrowth(); },
+    });
+    gBody.appendChild(gHost);
+    const gLegend = document.createElement("div");
+    gBody.appendChild(gLegend);
+    function drawGrowth() {
+      gHost.innerHTML = "";
+      for (const r of states.rows) r.v.gsp_real = growthOf(app.data.states[r.ref], span);
+      const nat = growthOf(n, span);
+      const list = states.rows.filter((r) => fin(r.v.gsp_real)).sort((a, b) => b.v.gsp_real - a.v.gsp_real);
+      barList(gHost, {
+        ariaLabel: "Real GSP growth by state",
+        rows: list.map((r) => ({ key: r.key, label: r.name, value: r.v.gsp_real, text: signedPct(r.v.gsp_real), tone: fin(nat) ? (r.v.gsp_real >= nat ? "good" : "bad") : null, row: r })),
+        onHover: (x) => link.hover(x ? rowsHighlight(states, [x.row]) : null),
+        onClick: (x) => states.focus(x.row),
+      });
+      gLegend.innerHTML = `<p class="adv-note">Australia (GDP): <b>${signedPct(nat)}</b> from ${esc(fyOf(last - span))} to ${esc(fyOf(last))}.</p>`;
+      const vals = list.map((r) => r.v.gsp_real);
+      const lens = {
+        id: `adv-au-gsp-real-${span}`, group: "prosperity", name: `Real GSP growth, ${span} yr`, icon: "layers", emoji: "📈",
+        unit: `chain volume change, ${fyOf(last - span)} to ${fyOf(last)}`, format: "pct", scale: "linear",
+        domain: [Math.min(0, ...vals), Math.max(0.01, ...vals)], ramp: RAMPS.gold, higher_is: "good", source: "abs_state_accounts",
+        description: "Growth of gross state product in chain volume measures (ABS State Accounts), by state and territory.",
+        values: Array.from({ length: app.w.grid.size }, (_, i) => { const o = app.w.raw.owner[i]; return o >= 0 ? states.rows[o]?.v.gsp_real ?? null : null; }),
+      };
+      if (showGrowth) ctx.setLens(lens);
+      gBody._lens = lens;
+    }
+    let showGrowth = false;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "adv-mini";
+    btn.textContent = "Colour the map by real growth";
+    btn.addEventListener("click", () => { showGrowth = !showGrowth; btn.setAttribute("aria-pressed", String(showGrowth)); ctx.setLens(showGrowth ? gBody._lens : null); });
+    gBody.insertBefore(btn, gHost);
+    drawGrowth();
+  }
+
   // --- map: city GDP circles ------------------------------------------------------------------------------------
   const mapBody = section(el, { title: "City economies on the map", note: "Each circle is a city: its area is the city's ≈ GDP, its colour ≈ GDP per person. Hover a circle for the numbers; click it to open the city." });
   const ppDomain = robustDomain(rows.filter((r) => r.v.population >= PER_PERSON_MIN).map((r) => r.v.gdp_pc), 0.03, true) || [50000, 150000];

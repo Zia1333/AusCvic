@@ -174,7 +174,7 @@ export function mount(ctx) {
   drawU();
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["abs_census_gcp_2021", "rdh_rent_affordability", "abs_dwelling_prices", "abs_seifa_2021_sa2", "abs_labour_force"], [
-    `Incomes, rents, mortgages and the Census unemployment rate are from Census night ${data.census}, in ${data.census} dollars; house prices are ${esc(hvb?.period ? quarterLabel(hvb.period) : "the latest quarter")}. Price ÷ income divides figures years apart.`,
+    `Incomes, rents, mortgages and the Census unemployment rate are from Census night ${data.census}, at ${data.census} prices; house prices are ${esc(hvb?.period ? quarterLabel(hvb.period) : "the latest quarter")}. Price ÷ income divides figures years apart.`,
     "House prices: medians of established house transfers for the capitals; states and Australia show the mean price of all residential dwellings, a different measure.",
     "Rent burden is the share of renting households paying more than 30% of household income on rent (Census RAID).",
     "SEIFA scores rank areas, not people: a mid-ranked SA2 can hold disadvantaged households. Hexes on the map average SA2 scores.",

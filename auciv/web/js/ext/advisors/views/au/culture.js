@@ -9,7 +9,7 @@ import { section, tiles, segmented, mapPicker, sourcesHtml } from "../../core/vi
 import { rowsHighlight } from "../../core/data.js";
 import { focusPoint } from "../../core/frame.js";
 import { L } from "../../../../app/locale.js";
-import { nameHtml, ax } from "./shared.js";
+import { nameHtml, ax, sourceNote } from "./shared.js";
 
 const KIND = {
   natural: { label: "Natural", color: "#6aa84f" },
@@ -124,7 +124,7 @@ export async function mount(ctx) {
       },
     });
     if (lFaith) {
-      fBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Religious affiliation by ${esc(L().statesNoun)} ≈</h4>`);
+      fBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Religious affiliation by ${esc(L().statesNoun)}</h4><p class="adv-note">${esc(sourceNote(data, "faith"))} The largest religion is ≈, from the hexes.</p>`);
       const sTable = createTable(fBody, {
         caption: "Faith by state and territory", rank: true, maxHeight: 260, rows: states.rows,
         columns: [
@@ -142,7 +142,7 @@ export async function mount(ctx) {
 
   // --- health ---------------------------------------------------------------------------------------------------
   if (lHealth) {
-    const hBody = section(el, { title: "Health", note: `${esc(lHealth.unit.replace(/^./, (c) => c.toUpperCase()))} (Census ${data.census}; Australia ${pct(lHealth.national?.value)}). ${esc(lHealth.note || "")} ≈ States and cities are means of their hexes weighted by residents.` });
+    const hBody = section(el, { title: "Health", note: `${esc(lHealth.unit.replace(/^./, (c) => c.toUpperCase()))} (Census ${data.census}; Australia ${pct(lHealth.national?.value)}). ${esc(lHealth.note || "")} ${esc(sourceNote(data, "health"))}` });
     let hLevel = "metros";
     const hHost = mk("div");
     segmented(hBody, { label: "Areas", value: hLevel, options: [{ value: "metros", label: "Cities" }, { value: "states", label: L().statesLabel }], onChange: (v) => { hLevel = v; drawH(); } });
@@ -184,14 +184,36 @@ export async function mount(ctx) {
       });
     }
     drawD();
-    dBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">By ${esc(L().statesNoun)}: activations for the average resident's area ≈</h4>`);
-    const list = [...states.rows].filter((r) => fin(r.v.disasters)).sort((a, b) => b.v.disasters - a.v.disasters);
-    barList(dBody, {
-      ariaLabel: "Disaster activations by state",
-      rows: list.map((r) => ({ key: r.key, label: r.name, value: r.v.disasters, text: ax(r, "disasters", r.v.disasters.toFixed(1)), color: "#cf6a4a", row: r })),
-      onHover: (x) => link.hover(x ? rowsHighlight(states, [x.row]) : null),
-      onClick: (x) => states.focus(x.row),
-    });
+    // Official counts (states.json / nation.json `disasters`): distinct DRFA activations, by year and hazard.
+    const sd = app.data.states || [];
+    const nd = app.data.nation?.nation?.disasters;
+    const statesWith = (f) => new Set(sd.map((x, i) => (f(x.disasters) > 0 ? i : -1)).filter((i) => i >= 0));
+    if (nd) {
+      dBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Activations by year, Australia (${int(nd.total)} since ${esc(String(nd.since || "").slice(0, 4))})</h4>`);
+      const years = Object.entries(nd.by_year || {}).sort((p, q) => p[0].localeCompare(q[0]));
+      barList(dBody, {
+        ariaLabel: "Disaster activations by year",
+        rows: years.map(([y, v]) => ({ key: `y${y}`, label: y, value: v, text: int(v), color: "#cf6a4a", y })),
+        onHover: (x) => link.hover(x ? { states: statesWith((d) => d?.by_year?.[x.y]), dimOthers: true, label: `Activations in ${x.y}` } : null),
+      });
+      dBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">By hazard</h4>`);
+      barList(dBody, {
+        ariaLabel: "Disaster activations by hazard",
+        rows: Object.entries(nd.by_hazard || {}).sort((p, q) => q[1] - p[1]).map(([h, v]) => ({ key: `h${h}`, label: h, value: v, text: int(v), color: "#93405f", h })),
+        onHover: (x) => link.hover(x ? { states: statesWith((d) => d?.by_hazard?.[x.h]), dimOthers: true, label: x.h } : null),
+      });
+      dBody.insertAdjacentHTML("beforeend", `<p class="adv-note">The year is when the disaster began (${esc(String(nd.since || ""))} onwards; the latest year is partial). An activation that names several states counts once in each, so the states add up to more than Australia.</p>`);
+    }
+    const sRows = states.rows.filter((r) => sd[r.ref]?.disasters).map((r) => ({ r, d: sd[r.ref].disasters })).sort((p, q) => q.d.total - p.d.total);
+    if (sRows.length) {
+      dBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">By ${esc(L().stateNoun)}</h4>`);
+      barList(dBody, {
+        ariaLabel: "Disaster activations by state",
+        rows: sRows.map(({ r, d }) => ({ key: r.key, label: r.name, value: d.total, text: int(d.total), sub: Object.entries(d.by_hazard || {}).sort((p, q) => q[1] - p[1]).slice(0, 2).map(([h, v]) => `${h} ${v}`).join(" · "), color: "#cf6a4a", row: r })),
+        onHover: (x) => link.hover(x ? rowsHighlight(states, [x.row]) : null),
+        onClick: (x) => states.focus(x.row),
+      });
+    }
   }
 
   function flyTo(w) {
@@ -207,7 +229,7 @@ export async function mount(ctx) {
     "Religion is self-reported affiliation on an optional Census question, not attendance.",
     "Long-term conditions are self-reported, doctor-diagnosed conditions, age-standardised; they also reflect access to doctors.",
     "A disaster activation unlocks joint Commonwealth–state funding; it is not a measure of damage, and state practice differs.",
-    "≈ State and city figures for faith, health and disasters are residents-weighted means of the hexes, not published figures.",
+    `Faith: ${sourceNote(data, "faith")} Health: ${sourceNote(data, "health")} The largest religion is ≈ (a hex plurality).`,
   ]));
 
   return {
