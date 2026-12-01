@@ -159,3 +159,9 @@ export function cityOfficial(c) {
   const tag = c?.kind === "gccsa" ? "GCCSA" : c?.kind === "sua" ? "SUA" : "";
   return base ? `${base}${tag ? ` · ${tag}` : ""}` : full;
 }
+
+/** Financial years in display text take an en dash: "2025-26" → "2025–26" (only a year followed by the next year's
+ * two digits, so months such as "2026-10" and dates are left alone). Data strings keep their hyphen. */
+export function fyDash(text) {
+  return String(text ?? "").replace(/\b((?:19|20)\d\d)-(\d\d)\b/g, (m, y, n) => ((+y + 1) % 100 === +n ? `${y}–${n}` : m));
+}

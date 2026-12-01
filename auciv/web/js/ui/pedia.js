@@ -3,7 +3,7 @@ import { resolveTables } from "../terrain.js";
 import { esc } from "../format.js";
 import { parseHex, luminance } from "../color.js";
 import { icon, glyph } from "./icon.js";
-import { L, gdpYearLabel } from "../app/locale.js";
+import { L, gdpYearLabel, fyDash } from "../app/locale.js";
 
 // Land-cover key (world.json tables.cover[].key, US or AU) → a small icon beside its row.
 const COVER_ICON = {
@@ -43,7 +43,7 @@ function auPages(data, { h2, srcName }) {
   const g = world.grid, p = world.projection || {};
   const src = (id) => data.sources?.find((s) => s.id === id) || null;
   const ste = src("abs_ste_2021"), dea = src("dea_land_cover"), etopo = src("etopo_au"), ne = src("natural_earth_au");
-  const cite = (s) => (s ? `<i>${esc(s.title)}</i>${s.vintage ? ` <span class="muted">(${esc(s.vintage)})</span>` : ""}` : "");
+  const cite = (s) => (s ? `<i>${esc(fyDash(s.title))}</i>${s.vintage ? ` <span class="muted">(${esc(fyDash(s.vintage))})</span>` : ""}` : "");
   const t = data.w?.tables || resolveTables(world.tables, "au");
   const notes = world.tables?.notes || {};
   const nStates = world.states.length;
@@ -166,7 +166,7 @@ function auYields(data, { h2, cite, hasStats, pending }) {
       <p>Strategy-game yields mapped onto real measures. ${hasStats ? "" : `<b>Not in this build yet</b>: they come with ${pending}.`}
       The four worker yields count Census ${cy} <i>residents</i> employed in an industry (where workers live, not where
       they work). <b>Gold is GDP</b>: output per year at current prices, in Australian dollars.</p>
-      <table>${nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}</b><br>${esc(y.description)}</td></tr>`).join("")}</table>
+      <table>${nation.yields.map((y) => `<tr><td class="ic" style="color:${esc(y.color)}">${glyph(y, 26)}</td><td><b style="color:${esc(y.color)}">${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}</b><br>${esc(fyDash(y.description))}</td></tr>`).join("")}</table>
       ${inds.length ? `<h4>Industries (ANZSIC 2006 divisions)</h4>
       <p>Jobs are grouped by the ${inds.length} divisions of the Australian and New Zealand Standard Industrial Classification.
       People whose industry was not stated or inadequately described are in no division.</p>
@@ -328,9 +328,9 @@ function sourcesPage(data, h2) {
   return `
       ${h2("pedia", "📖", "Sources")}
       ${data.sources.map((s) => `
-        <h4>${esc(s.title)}</h4>
-        <p>${esc(s.description)}<br>
-        <span class="muted">${esc(s.publisher)} · ${esc(s.license)}${s.vintage ? " · " + esc(s.vintage) : ""} ·
+        <h4>${esc(fyDash(s.title))}</h4>
+        <p>${esc(fyDash(s.description))}<br>
+        <span class="muted">${esc(s.publisher)} · ${esc(s.license)}${s.vintage ? " · " + esc(fyDash(s.vintage)) : ""} ·
         <a href="${esc(s.homepage)}" target="_blank" rel="noopener">homepage</a></span></p>
         ${filesHtml(s.files || [])}`).join("")}`;
 }

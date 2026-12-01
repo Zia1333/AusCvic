@@ -11,7 +11,7 @@ import { sparkline, meter, bar } from "./charts.js";
 import { popSeries, rankCount, resourceValue, LAND } from "./model.js";
 import { citizensHtml, mountCitizens } from "./citizens.js";
 import { badgeHtml, cityDistricts, districtsHtml } from "./districts.js";
-import { L, gdpYearLabel, cityOfficial } from "../../app/locale.js";
+import { L, gdpYearLabel, cityOfficial, fyDash } from "../../app/locale.js";
 import { approx, hasEstimates } from "../../app/estimates.js";
 
 const TABS = [
@@ -258,7 +258,7 @@ function economy(m) {
       ? `${esc(nat.gdp_vintage || "BEA GDP by county")}, current dollars, counted where the work is done; shares are of the metro's total GDP. ×N = the industry's share of GDP compared with its share of U.S. GDP.${
         gi.some((d) => d.estimated) ? " ≈ includes an estimate where BEA withholds a small county's figure (its sector total, split in U.S. proportions)." : ""}${
         gi.some((d) => d.undisclosed) ? " Undisclosed = GDP that BEA withholds for confidentiality." : ""}`
-      : `${esc(nat.gdp_vintage || "")}, current prices, counted where the work is done; shares are of the ${L().cityNoun}'s total GDP. ×N = the industry's share of GDP compared with its share of ${esc(L().country)}'s GDP.${
+      : `${esc(fyDash(nat.gdp_vintage || ""))}, current prices, counted where the work is done; shares are of the ${L().cityNoun}'s total GDP. ×N = the industry's share of GDP compared with its share of ${esc(L().country)}'s GDP.${
         gi.some((d) => d.estimated) ? " ≈ marks an estimate." : ""}${gi.some((d) => d.undisclosed) ? ` Undisclosed = GDP the ${esc(L().gdpPublisher)} withholds for confidentiality.` : ""}`}</p>
   </section>`;
 }
@@ -365,7 +365,7 @@ function footer(m) {
   const nat = m.nation;
   if (L().region === "au") {
     const gold = nat.yields?.find((y) => y.key === "gold");
-    return `<div class="cv-foot">Sources: ABS ${esc(nat.vintage)}${nat.gdp_vintage ? `; GDP: ${esc(nat.gdp_vintage)}` : ""}.${
+    return `<div class="cv-foot">Sources: ABS ${esc(nat.vintage)}${nat.gdp_vintage ? `; GDP: ${esc(fyDash(nat.gdp_vintage))}` : ""}.${
       hasEstimates(m.city) ? ` <span title="${esc(gold?.description || "")}">≈ = estimate: the ABS publishes no GDP for cities; the method is in the Almanac (Yields).</span>` : ""}
       Ranks are among all ${m.cityList.length} cities on the map. <a href="#" data-pedia>Almanac ›</a></div>`;
   }
