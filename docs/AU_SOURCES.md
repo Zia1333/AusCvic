@@ -3,7 +3,9 @@
 Owned by au-data-researcher. One entry per source; each lists the usaciv source id(s) in
 `auciv/pipeline/sources/` that it replaces. Anything not opened and checked is marked **UNVERIFIED**.
 
-Milestone coverage so far: **M0 base map** (boundaries, elevation, land cover, Natural Earth, place points).
+Milestone coverage so far: **M0 base map** (boundaries, elevation, land cover, Natural Earth, place points);
+**M1 cities** (city set, ERP, Census GCP/WPP, State Accounts and the ≈ city GDP method, rent affordability, Labour
+Force, dwelling prices).
 
 ## Common notes
 
@@ -306,6 +308,368 @@ SA1, SA2, SA3, SA4, SAL, SED, SOS, SOSR, STE, SUA, TR, UCL (each MapServer + Fea
 
 ---
 
+## M1: cities, Census yields, City View Citizens tab, state panel, top bar (checked 2026-12-01)
+
+### M1 notes that apply to every entry below
+- **Census vintage.** Census 2021 (Census night 10 August 2021) is the only full Census available. 2026 Census results are
+  due from mid-2027; every Census-derived field must carry its vintage ("Census 2021") so the switch is a config change.
+- **Lockdown caveat (put it in the Almanac).** Greater Sydney and Greater Melbourne were in COVID-19 lockdown on Census
+  night. Method of travel to work is badly distorted: in the GCCSA pack, Greater Sydney has `Worked_home_P` = 944,501 and
+  `Did_not_go_to_work_P` = 331,200 out of `Tot_P` = 2,430,704 employed. Show "worked from home" as its own row and say why.
+  Whether place-of-work coding for people working at home during lockdown used the home or the usual workplace address
+  is **UNVERIFIED**; it matters for the GDP apportionment below.
+- **Perturbation.** All DataPack, WPP and TableBuilder-derived cells are randomly adjusted; sums differ slightly from
+  totals (see `au-geography`).
+- **DataPack attribution.** Each DataPack zip contains `Readme/CreativeCommons_Licensing_readme.txt`: licence CC BY 4.0;
+  for derived material use "Based on Australian Bureau of Statistics data" (or "Based on ABS data") and include the
+  acknowledgment "ABS data used with permission from the Australian Bureau of Statistics". Proposed Almanac line:
+  `Based on ABS data: Census of Population and Housing 2021, General Community Profile and Working Population Profile DataPacks (released 2022), CC BY 4.0. ABS data used with permission from the Australian Bureau of Statistics.`
+- **File naming inside zips is inconsistent** (`2021Census_W09A_POW_AUSTGCCSA.csv` in the GCCSA pack but
+  `2021Census_W09A_AUST_POW_SA2.csv` in the SA2 pack). Match on the table id (`_W09A_`, `_G02_`), never on the full name.
+- **Spreadsheet series:** ABS time-series workbooks (5220.0, 6202.0, 6432.0) put metadata in rows 1–10 (row 10 =
+  `Series ID`), dates as Excel serials in column A, and the column letter of a series differs between state workbooks.
+  Select series by `Series ID` or by the row-1 description, never by column letter.
+
+### abs_m1_city_set  (replaces: cbsa_delineation, census_gazetteer [cbsa] for which places are cities)
+- Publisher / dataset / vintage: ABS, ASGS Edition 3 (2021) allocation files, plus ABS *Regional population 2024–25*
+  (ERP at 30 June 2025, released 31 March 2026) for the size threshold.
+- Direct download URL(s):
+  - SA2 → SUA: `https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-3-july-2021-june-2026/access-and-downloads/allocation-files/SUA_2021_AUST.xlsx`
+  - SA2 → SA3/SA4/GCCSA/STE: `https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-3-july-2021-june-2026/access-and-downloads/allocation-files/SA2_2021_AUST.xlsx`
+  - Threshold population: see `abs_erp_regional` below.
+- Format & approx size: XLSX, 185 KB and 250 KB. One sheet each (`SA2_SUA_2021_AUST`: SA2_CODE_2021, SA2_NAME_2021,
+  SUA_CODE_2021, SUA_NAME_2021, AUS_*, AREA_ALBERS_SQKM, ASGS_LOCI_URI_2021; `SA2_2021_AUST`: SA2/SA3/SA4/GCCSA/STATE
+  code and name, AREA_ALBERS_SQKM, ...). 2,473 SA2 rows each. Readable with stdlib `zipfile` + `xml.etree`.
+- Licence: CC BY 4.0 (ABS, see common notes).
+- Geography: SA2 → SUA, SA2 → GCCSA, STE; ASGS 2021.
+- **Rule (user decision):** the 8 capital-city GCCSAs (1GSYD, 2GMEL, 3GBRI, 4GADE, 5GPER, 6GHOB, 7GDAR, 8ACTE) plus every
+  SUA that is not a capital-city SUA (1031 Sydney, 2011 Melbourne, 3002 Brisbane, 4001 Adelaide, 5009 Perth, 6003 Hobart,
+  7002 Darwin, 8001 Canberra - Queanbeyan) and not a "Not in any Significant Urban Area" pseudo-SUA (x000, 9000), with
+  **ERP at 30 June 2025 ≥ 30,000** (`32180DS0004_2001-25.xlsx`, Table 2, column `AA` = 2025).
+  - Recommended threshold figure: ERP 30 June 2025, the latest year (preliminary). Freeze the resulting list in the
+    pipeline config with its vintage so the March 2027 revision cannot silently add or drop a city.
+  - Result: **8 GCCSAs + 43 SUAs = 51 cities**, or **50** if Central Coast is dropped (see caveat, needs a human decision).
+
+| code | name | state(s) | ERP 2021 | ERP 2025 (prelim.) |
+|---|---|---|---|---|
+| 1GSYD | Greater Sydney | NSW | 5,261,801 | 5,638,830 |
+| 2GMEL | Greater Melbourne | Vic. | 4,975,319 | 5,435,590 |
+| 3GBRI | Greater Brisbane | Qld | 2,567,714 | 2,833,524 |
+| 4GADE | Greater Adelaide | SA | 1,401,872 | 1,491,015 |
+| 5GPER | Greater Perth | WA | 2,191,838 | 2,452,765 |
+| 6GHOB | Greater Hobart | Tas. | 250,717 | 255,250 |
+| 7GDAR | Greater Darwin | NT | 147,971 | 159,284 |
+| 8ACTE | Australian Capital Territory | ACT | 452,508 | 484,630 |
+| 1001 | Albury - Wodonga | NSW + Vic. | 97,730 | 102,435 |
+| 1003 | Ballina | NSW | 46,097 | 48,465 |
+| 1005 | Bathurst | NSW | 37,509 | 39,013 |
+| 1006 | Bowral - Mittagong | NSW | 41,446 | 42,529 |
+| 1010 | Central Coast (**inside Greater Sydney**) | NSW | 345,066 | 354,189 |
+| 1011 | Coffs Harbour | NSW | 74,219 | 77,244 |
+| 1012 | Dubbo | NSW | 41,026 | 42,452 |
+| 1021 | Morisset - Cooranbong | NSW | 27,787 | 31,333 |
+| 1025 | Newcastle - Maitland | NSW | 510,175 | 541,634 |
+| 1026 | Nowra - Bomaderry | NSW | 38,955 | 40,264 |
+| 1027 | Orange | NSW | 42,165 | 43,213 |
+| 1028 | Port Macquarie | NSW | 50,140 | 53,369 |
+| 1032 | Tamworth | NSW | 44,368 | 46,024 |
+| 1035 | Wagga Wagga | NSW | 57,260 | 58,117 |
+| 1036 | Wollongong | NSW | 305,976 | 322,343 |
+| 2003 | Ballarat | Vic. | 111,724 | 120,939 |
+| 2004 | Bendigo | Vic. | 102,940 | 106,493 |
+| 2008 | Geelong | Vic. | 289,566 | 314,381 |
+| 2012 | Mildura - Buronga | Vic. + NSW | 53,675 | 54,379 |
+| 2016 | Shepparton - Mooroopna | Vic. | 53,986 | 55,332 |
+| 2018 | Traralgon - Morwell | Vic. | 43,144 | 44,085 |
+| 2020 | Warragul - Drouin | Vic. | 42,898 | 47,510 |
+| 2021 | Warrnambool | Vic. | 35,768 | 36,689 |
+| 3003 | Bundaberg | Qld | 74,413 | 79,283 |
+| 3004 | Cairns | Qld | 155,574 | 164,149 |
+| 3006 | Gladstone | Qld | 45,754 | 48,505 |
+| 3007 | Gold Coast - Tweed Heads | Qld + NSW | 701,928 | 761,634 |
+| 3009 | Hervey Bay | Qld | 58,228 | 63,312 |
+| 3011 | Mackay | Qld | 85,408 | 89,761 |
+| 3014 | Rockhampton | Qld | 80,216 | 83,508 |
+| 3015 | Sunshine Coast | Qld | 387,472 | 424,741 |
+| 3016 | Toowoomba | Qld | 143,942 | 153,781 |
+| 3017 | Townsville | Qld | 181,609 | 190,551 |
+| 4002 | Mount Gambier | SA | 30,270 | 30,875 |
+| 4007 | Victor Harbor - Goolwa | SA | 28,856 | 30,900 |
+| 5001 | Albany | WA | 36,290 | 38,287 |
+| 5003 | Bunbury | WA | 79,233 | 84,332 |
+| 5004 | Busselton | WA | 41,909 | 46,023 |
+| 5006 | Geraldton | WA | 40,264 | 42,104 |
+| 5007 | Kalgoorlie - Boulder | WA | 30,421 | 31,016 |
+| 6002 | Devonport | Tas. | 32,581 | 32,938 |
+| 6004 | Launceston | Tas. | 93,192 | 92,993 |
+| 7001 | Alice Springs | NT | 28,483 | 30,875 |
+
+- Caveats:
+  - **Central Coast (1010) lies wholly inside Greater Sydney** (all 29 of its SA2s have GCCSA 1GSYD). Keeping it double
+    counts 354k people, its Census profile and its GDP inside Sydney's whole-metro figures; usaciv metros never overlap.
+    **Recommendation: drop it (50 cities)** or show it as a non-ranked sub-area of Sydney. Needs a human decision. No other
+    qualifying SUA overlaps a capital GCCSA (checked: Bacchus Marsh and Gisborne SUAs are inside Greater Melbourne but
+    are under 30k).
+  - **Cross-border SUAs:** 1001 Albury - Wodonga (4 SA2s NSW, 3 Vic.), 2012 Mildura - Buronga (4 Vic., 1 NSW), 3007 Gold
+    Coast - Tweed Heads (51 Qld, 6 NSW). The first digit of the SUA code is the "home" state; the city's `states` list
+    must include both. (Echuca - Moama is also cross-border but under 30k.)
+  - Canberra = GCCSA 8ACTE (all of the ACT). Queanbeyan (NSW SA2s in SUA 8001) belongs to no city under this rule.
+  - Threshold sensitivity: with ERP 2021 instead of 2025, Morisset - Cooranbong, Victor Harbor - Goolwa and Alice Springs
+    fall below 30k (48 cities incl. Central Coast). Mount Gambier (30,875), Victor Harbor - Goolwa (30,900), Alice Springs
+    (30,875) and Kalgoorlie - Boulder (31,016) are within 3.5% of the line.
+  - Marker placement: use `abs_place_points` (largest UCL point), not the SUA/GCCSA centroid.
+- Verified on 2026-12-01: downloaded both allocation files (HTTP 200, sizes above), read headers and cross-tabulated
+  SUA × GCCSA × state for all 2,473 SA2s; ERP values above read from the 2024–25 cubes (see next entry).
+
+### abs_erp_regional  (replaces: pep_population)
+- Publisher / dataset / vintage: ABS, *Regional population, 2024–25* (cat. 3218.0), released 31 March 2026. ERP at
+  30 June, 2001–2025; 2022–2024 revised, **2025 preliminary**. Next release scheduled 25 March 2027.
+- Direct download URL(s):
+  - SUA (and LGA, RA, CED, SED): `https://www.abs.gov.au/statistics/people/population/regional-population/2024-25/32180DS0004_2001-25.xlsx`
+  - SA2, SA3, SA4, GCCSA, STE: `https://www.abs.gov.au/statistics/people/population/regional-population/2024-25/32180DS0003_2001-25.xlsx`
+  - All cubes: `https://www.abs.gov.au/statistics/people/population/regional-population/2024-25/Data-cubes-all.zip` (2.29 MB, not opened)
+  - The vintage is in the path (`2024-25`), so the source must be pointed at the next release explicitly (or discovered
+    from `.../regional-population/latest-release`).
+- Format & approx size: XLSX, 300 KB (DS0004) and 688 KB (DS0003).
+  - DS0004 sheet `Table 2` (SUA): row 5 = years 2001..2025 in columns C..AA, row 6 = `SUA code`, `SUA name`; data from
+    row 7; includes "Not in any Significant Urban Area (<state>)" rows (codes x000). No area/density columns.
+  - DS0003 sheet `Table 4` (GCCSA): `S/T code`, `S/T name`, `GCCSA code`, `GCCSA name`, years 2001..2025 in E..AC, then
+    2024–25 change (no., %), area (km²), density. Sheet `Table 5` (STE) with a `Total Australia` row. Sheet `Table 1`
+    (SA2) carries S/T, GCCSA, SA4, SA3, SA2 codes and names (2,465 rows incl. headers/footnotes).
+- Licence: CC BY 4.0 (ABS).
+- Geography: SUA, GCCSA, STE, SA2; ASGS 2021. (SUA and GCCSA ERP are SA2 aggregates.)
+- Fields → usaciv concept: `pop` = 2025 ERP; `pop_series` = 2021..2025 (five June values, the Census-year rebase to the
+  latest); `growth` = (2025 / 2021)^(1/4) − 1 annualised, or 2024→2025 one-year change, whichever usaciv's PEP growth
+  used (pipeline to match `pep.py`). Top-bar population = Table 5 `Total Australia` 2025 (27,613,654; includes Other
+  Territories).
+- Caveats: ERP ≠ Census usual-resident count (ERP adds net undercount and residents temporarily overseas), so a city's
+  ERP and its Census denominators differ by a few per cent. Preliminary 2025 values will be revised in March 2027.
+- Verified on 2026-12-01: release page (reference period, release date, file list); downloaded both cubes (HTTP 200) and
+  parsed every sheet header and the SUA, GCCSA and STE rows quoted in `abs_m1_city_set`.
+
+### abs_census_gcp_2021  (replaces: acs_1yr [nation, state, cbsa])
+- Publisher / dataset / vintage: ABS, 2021 Census of Population and Housing, **General Community Profile (GCP) DataPacks**,
+  short-header CSV (place of usual residence), release R1+R2 (metadata `Metadata_2021_GCP_DataPack_R1_R2.xlsx`).
+- Direct download URL(s) (all HTTP 200, no login):
+  - GCCSA: `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_GCCSA_for_AUS_short-header.zip` (5.1 MB)
+  - SUA: `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_SUA_for_AUS_short-header.zip` (6.9 MB)
+  - STE: `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_STE_for_AUS_short-header.zip` (4.7 MB)
+  - Australia: `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_AUS_for_AUS_short-header.zip` (4.5 MB)
+  - SA2 (M2 lenses; not needed for M1): `.../2021_GCP_SA2_for_AUS_short-header.zip` (42.3 MB)
+  - Pattern: `/census/find-census-data/datapacks/download/2021_<GCP|WPP|IP|TSP|PEP>_<GEO>_for_<AUS|NSW|...>_short-header.zip`.
+    No long-header zips exist at this path (404).
+- Format & approx size: ZIP of CSVs, one file per table part (`2021Census_G43_AUST_GCCSA.csv`, `G04A`, `G04B` …),
+  first column is the geography key (`GCCSA_CODE_2021`, `SUA_CODE_2021`, presumably `STE_CODE_2021` / `AUS_CODE_2021`
+  for the other packs: **UNVERIFIED**, only the zip listing was checked for STE). GCCSA pack: 34 rows (incl. Rest of
+  state, No usual address x9499, Migratory x9799, Other Territories). SUA pack: 111 rows (incl. x000 pseudo-SUAs).
+  `Metadata/` has the table list and cell descriptors; `Readme/` has the licence text.
+- Licence: CC BY 4.0, attribution as in the M1 notes above.
+- Geography: GCCSA, SUA, STE, AUS; ASGS 2021. Cities map 1:1 to a GCCSA or SUA row, so medians are taken directly
+  (never averaged).
+- Fields → usaciv concept (all column names checked in the GCCSA pack; `_P` = persons):
+
+| usaciv field (ACS table) | Census 2021 table and columns |
+|---|---|
+| median age (B01002) | G02 `Median_age_persons` |
+| median household income (B19013) | G02 `Median_tot_hhd_inc_weekly` ($/week; usaciv is $/year: label the unit, do not ×52 silently) |
+| median rent (B25064) | G02 `Median_rent_weekly` ($/week) |
+| mortgage (no ACS twin; housing-cost context) | G02 `Median_mortgage_repay_monthly` ($/month) |
+| employed (B23025) | G43 `lfs_Emplyed_wrked_full_time_P` + `lfs_Emplyed_wrked_part_time_P` + `lfs_Employed_away_from_work_P` (= `lfs_Tot_LF_P` − `lfs_Unmplyed_lookng_for_wrk_P`; equals G54 `P_Tot_Tot` ±1) |
+| unemployment rate (B23025) | G43 `Percent_Unem_loyment_P` (sic), or `lfs_Unmplyed_lookng_for_wrk_P` / `lfs_Tot_LF_P` |
+| % born abroad (B05002_013) | G01 `Birthplace_Elsewhere_P` / (`Birthplace_Australia_P` + `Birthplace_Elsewhere_P`) (excludes not stated) |
+| origins (B05002 detail) | G09 country of birth, persons columns `P_<Country>_Tot` across G09E–G09H (e.g. `P_England_Tot`, `P_India_Tot`, `P_China_Tot`, `P_New_Zealand_Tot`, `P_Elsewhere_Tot`, `P_COB_NS_Tot`, `P_Tot_Tot`). Ancestry (multi-response, optional): G08 `<Ancestry>_Tot_resp` |
+| % bachelor's or higher, 25+ (C15003) | G49B `P_BachDeg_<band>` + `P_GradDip_and_GradCert_<band>` + `P_PGrad_Deg_<band>` for bands `25_34 … 85ov`, ÷ persons 25+ from G01 `Age_25_34_yr_P` … `Age_85ov_P`. (15+ variant: `_Total` columns ÷ G43 `P_15_yrs_over_P`.) `P_BachDeg_*` bands verified; the same band suffixes for the other two levels are inferred from `P_PGrad_Deg_35_44 …` (seen) |
+| education pictogram (C15003) | G49B level totals `P_PGrad_Deg_Total`, `P_GradDip_and_GradCert_Total`, `P_BachDeg_Total`, `P_AdvDip_and_Dip_Total`, `P_Cert_III_IV_Total`, `P_Cert_I_II_Total`, `P_Cert_Levl_nfd_Total`, `P_Lev_Edu_IDes_Total`, `P_Lev_Edu_NS_Total`; "no non-school qualification" = persons 15+ − `P_Tot_Total`; school level from G16 if wanted |
+| occupation (C24010) | G60B `P_Tot_Managers`, `P_Tot_Professionals`, `P_Tot_TechnicTrades_W`, `P_Tot_CommunPersnlSvc_W`, `P_Tot_ClericalAdminis_W`, `P_Tot_Sales_W`, `P_Tot_Mach_oper_drivers`, `P_Tot_Labourers`, `P_Tot_Occu_ID_NS`, `P_Tot_Tot` (ANZSCO major groups, employed 15+) |
+| generations (B01001) | G04A/G04B single years `Age_yr_0_P` … `Age_yr_79_P`, then `Age_yr_80_84_P` … `Age_yr_100_yr_over_P`. At Census date (Aug 2021): Gen Alpha 0–8, Gen Z 9–24, Millennials 25–40, Gen X 41–56, Boomers 57–75, Silent+ 76+ (birth years 2013+, 1997–2012, 1981–96, 1965–80, 1946–64, ≤1945; ±1 year at each edge because birthdays are not known) |
+| commute (C08301) | G62: `One_method_Car_as_driver_P`, `One_method_Car_as_passenger_P`, `One_method_Train_P`, `One_method_Bus_P`, `One_method_Ferry_P`, `One_met_Tram_or_lt_rail_P`, `One_method_Bicycle_P`, `One_method_Walked_only_P`, `One_method_Other_P` …, `Two_methods_Tot_two_methods_P`, `Three_meth_Tot_three_meth_P`, `Worked_home_P`, `Did_not_go_to_work_P`, `Method_travel_to_work_ns_P`, `Tot_P` (employed 15+) |
+| industry by residence (C24030) → Food, Production, Science, Culture yields | G54C/G54D (persons totals): `P_Ag_For_Fshg_Tot` (Food); `P_Mining_Tot` + `P_Manufact_Tot` + `P_Constru_Tot` (Production); `P_Pro_scien_tec_Tot` + `P_Info_media_teleco_Tot` (Science); `P_Art_recn_Tot` (Culture). Other divisions: `P_El_Gas_Wt_Waste_Tot`, `P_WhlesaleTde_Tot`, `P_RetTde_Tot`, `P_Accom_food_Tot`, `P_Trans_post_wrehsg_Tot`, `P_Fin_Insur_Tot`, `P_RtnHir_REst_Tot`, `P_Admin_supp_Tot`, `P_Public_admin_sfty_Tot`, `P_Educ_trng_Tot`, `P_HlthCare_SocAs_Tot`, `P_Oth_scs_Tot`, `P_ID_NS_Tot`, `P_Tot_Tot` |
+| tenure (B25003, if used) | G37 `O_OR_Total` (owned outright), `O_MTG_Total` (mortgage), `R_Tot_Total` (rented), `Total_Total` |
+
+- Caveats:
+  - Industry is ANZSIC 2006 divisions, not NAICS. "Information media and telecommunications" ≈ NAICS 51 Information;
+    "Arts and recreation services" includes gambling and sport, like NAICS 71. ANZSIC has no "management of companies"
+    division. The ACS sex-by-industry split (C24030 male/female blocks) is not needed: G54 already has `P_` totals.
+  - Rent and income are weekly; mortgage is monthly. Medians are as published (perturbation-safe); do not recompute.
+  - Census employment/unemployment is from self-report on one night and is not comparable with Labour Force Survey rates.
+  - Lockdown distortion of G62 (see M1 notes).
+- Verified on 2026-12-01: HEAD on all five URLs (HTTP 200, `application/zip`, sizes above); downloaded GCCSA and SUA
+  packs to a scratch folder; read the table list from `Metadata_2021_GCP_DataPack_R1_R2.xlsx` (G01–G62) and every column
+  name quoted above from the CSV headers, with the Greater Sydney row as a spot check (e.g. G02 median age 37,
+  `Median_rent_weekly` 470, `Median_mortgage_repay_monthly` 2427: matching the Greater Sydney QuickStats page).
+  STE zip listing (G01, G02 present) checked via an HTTP range request only.
+
+### abs_census_wpp_2021  (replaces: bls_qcew [jobs by place of work, as input to Gold]; Workforce/Economy tabs are M3)
+- Publisher / dataset / vintage: ABS, 2021 Census, **Working Population Profile (WPP) DataPacks** (place of work).
+- Direct download URL(s):
+  - SA2 (recommended; the basis for SUAs and cross-border splits): `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_WPP_SA2_for_AUS_short-header.zip` (26.0 MB)
+  - GCCSA (cross-check for capitals): `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_WPP_GCCSA_for_AUS_short-header.zip` (4.9 MB)
+  - STE: `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_WPP_STE_for_AUS_short-header.zip` (4.5 MB)
+  - **There is no WPP SUA pack** (`2021_WPP_SUA_for_AUS_short-header.zip` returns 404), so SUA place-of-work counts must be
+    built from SA2 via `SUA_2021_AUST.xlsx`.
+- Format & approx size: ZIP of CSVs. Table **W09 "Industry of Employment by Sex"** (employed persons 15+, by place of
+  work) is split into `W09A` and `W09B`; key column `POW_GCCSA_CODE_2021` in the GCCSA pack (SA2 pack key name
+  **UNVERIFIED**, file `2021Census_W09A_AUST_POW_SA2.csv` confirmed by zip listing).
+- Licence: CC BY 4.0, attribution as in the M1 notes.
+- Geography: place-of-work SA2 / GCCSA / STE; ASGS 2021.
+- Fields we need (persons, 19 ANZSIC divisions + residuals): `AgFF_Tot_P`, `Min_Tot_P`, `Mnf_Tot_P`, `EGWWS_Tot_P`,
+  `Const_Tot_P`, `WST_Tot_P`, `RetT_Tot_P`, `AcFd_Tot_P`, `TPW_Tot_P`, `IMT_Tot_P`, `FinIns_Tot_P`, `RHRE_Tot_P`,
+  `ProSTS_Tot_P`, `AdSup_Tot_P`, `PubAS_Tot_P`, `EdTrn_Tot_P`, `HC_SA_Tot_P`, `ArtsR_Tot_P`, `OthSvs_Tot_P`,
+  `Inad_des_P`, `Industry_of_em_NS_P`, `Tot_P`. (Subdivision columns also exist, e.g. `Min_Coal_min_P`, for M3.)
+- Caveats:
+  - Pseudo place-of-work rows per state: `x9499` (labelled "No usual address (<state>)" in the geography file; in WPP it
+    appears to hold workers with no fixed or uncodable workplace: interpretation **UNVERIFIED**) and `x9799`
+    (Migratory - Offshore - Shipping). GCCSA pack `Tot_P`: 19499 = 152,632 (NSW), 29499 = 137,478, 39499 = 116,135,
+    49499 = 39,629, 59499 = 60,566, 69499 = 11,753, 79499 = 3,854, 89499 = 7,892. These are 3–6% of a state's workers.
+  - Lockdown: see M1 notes (home vs workplace coding **UNVERIFIED**).
+- Verified on 2026-12-01: HEAD (200) for SA2, GCCSA, STE; 404 for SUA; downloaded the GCCSA pack, read the WPP table list
+  (W01–W27) from `Metadata_2021_WPP_DataPack_R1_R2.xlsx` and the full W09A/W09B header and per-GCCSA totals; listed the
+  SA2 zip's directory via an HTTP range request.
+
+### abs_state_accounts  (replaces: bea_gdp)
+- Publisher / dataset / vintage: ABS, *Australian National Accounts: State Accounts, 2025-26* (cat. 5220.0), released
+  18 November 2026. Annual, financial year ending June (latest = 2025–26, Excel serial 46174 in column A).
+- Direct download URL(s):
+  - All states, GSP: `https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-state-accounts/2025-26-financial-year/5220001_Annual_Gross_State_Product_All_States.xlsx`
+  - Per state (industry GVA): `.../2025-26-financial-year/5220002_Annual_NSW.xlsx`, `5220003_Annual_VIC.xlsx`,
+    `5220004_Annual_QLD.xlsx`, `5220005_Annual_SA.xlsx`, `5220006_Annual_WA.xlsx`, `5220007_Annual_TAS.xlsx`,
+    `5220008_Annual_NT.xlsx`, `5220009_Annual_ACT.xlsx`; Australia `5220010_Annual_AUS.xlsx` (not opened).
+  - Everything: `.../2025-26-financial-year/All_time_series_spreadsheets.zip` (2.74 MB).
+  - Prefix for all: `https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-state-accounts/`.
+    The vintage is in the path; discover from `.../australian-national-accounts-state-accounts/latest-release`.
+- Format & approx size: XLSX, 95 KB (5220001), ~180 KB per state. Sheets `Index`, `Data1`, `Data2`, `Enquiries`.
+- Licence: CC BY 4.0 (ABS).
+- Geography: STE (and Australia).
+- Fields → usaciv concept:
+  - State `gdp` = "<State> ; Gross state product: Current prices" in 5220001 `Data1` (series A2336320R NSW … A2336327F
+    ACT; Australia GDP A2336328J). $ millions. The eight states sum exactly to the Australia figure.
+  - Industry GVA, current prices, in each state workbook `Data2`: "<Industry> (A..S) ; Industry gross value added: Current
+    prices" for the 19 ANZSIC divisions, plus "Ownership of dwellings", "Total all industries ; Industry gross value added"
+    (= Σ industries incl. dwellings), "Taxes less subsidies on products", "Statistical Discrepancy (P)", and "Gross state
+    product: Current prices". NSW check: Σ industry GVA 843,190 + taxes 62,246 + discrepancy 1,991 = GSP 907,428.
+  - Top-bar Gold = Australia GDP current prices (2025–26).
+- Caveats: series IDs differ per state (NSW agriculture A2714247L), so match the description text. Current prices, not
+  chain volume. Latest year is revised in later releases.
+- Verified on 2026-12-01: release page; downloaded 5220001 and 5220002 (HTTP 200) and read headers and the 2025–26 values
+  quoted; HEAD 200 for 5220003–5220009 and the all-series zip.
+
+### Method: city GDP estimate (Gold, ≈)  (replaces: bea_gdp county → metro sum)
+Australia publishes no official city GDP, so city Gold is an **estimate, always shown with ≈**, built only from the two
+official inputs above. Almanac text: "≈ City GDP: official 2025–26 Gross State Product by industry (ABS State Accounts),
+shared among the state's places of work in proportion to Census 2021 jobs in each industry (ABS Working Population
+Profile)."
+
+1. For each state s and ANZSIC division i (A–S, 19 divisions): `GVA[s,i]` = industry GVA, current prices, latest year.
+2. Place-of-work jobs `J[a,i]` for every SA2 a from WPP W09 (`<div>_Tot_P`). Industry mapping is one-to-one by ANZSIC
+   division (AgFF→A, Min→B, Mnf→C, EGWWS→D, Const→E, WST→F, RetT→G, AcFd→H, TPW→I, IMT→J, FinIns→K, RHRE→L, ProSTS→M,
+   AdSup→N, PubAS→O, EdTrn→P, HC_SA→Q, ArtsR→R, OthSvs→S). `Inad_des_P` and `Industry_of_em_NS_P` are dropped.
+3. State denominator `J[s,i]` = Σ over SA2s located in state s (exclude the x9499 and x9799 pseudo rows). Dropping the
+   pseudo rows and the not-stated industry spreads their output pro rata over located workers.
+4. City c (all its SA2s, grouped by state for the three cross-border SUAs):
+   `GVA_ind[c] = Σ_s Σ_i GVA[s,i] × J[c∩s,i] / J[s,i]`.
+5. **Ownership of dwellings** (imputed rent; no jobs): share by population where people live,
+   `GVA_dw[c] = Σ_s GVA_dw[s] × ERP2025[c∩s] / ERP2025[s]`, using SA2 ERP (`32180DS0003`, Table 1) aggregated to the city.
+6. **Taxes less subsidies on products + statistical discrepancy**: pro rata to the city's industry + dwellings GVA,
+   `GDP[c] = (GVA_ind[c] + GVA_dw[c]) × GSP[s] / Σ_i,dw GVA[s]` (per state part, then summed).
+7. **Remainder outside cities**: `GSP[s] − Σ_c∈s GDP[c]` is the rest of the state (rural areas, mines, towns under 30k).
+   It is not a city and is not shown on the map, but the pipeline must check that cities + remainder = GSP for every
+   state (to rounding) and may show "≈ X% of <state> GSP is produced outside its cities" in the state panel. The state
+   panel's own GDP is the official GSP (no ≈).
+8. For capitals use the GCCSA's SA2s (same method; cross-check against the WPP GCCSA pack). ACT: 8ACTE covers the whole
+   territory, so Canberra ≈ ACT GSP.
+- Caveats (Almanac): assumes equal output per worker within each state-industry (so it understates high-productivity CBDs
+  and mining hubs with head offices elsewhere, and overstates low-productivity areas); jobs are from August 2021 but GSP
+  is 2025–26 (structure held fixed); place of work during lockdown (UNVERIFIED coding); FIFO mining output is credited to
+  the mine site's SA2 (mostly outside cities), which is correct for GVA by location. Central Coast must not be summed with
+  Greater Sydney if both are kept.
+- Rejected alternatives: ATO/ABS personal income (measures residents' income, not output); SGS/REMPLAN-style regional
+  GRP (proprietary/licensed models); employment by residence (G54) instead of place of work (misplaces commuters).
+
+### rdh_rent_affordability  (replaces: acs_1yr rent burden [B25070-style "rent ≥30% of income"])
+- Publisher / dataset / vintage: Regional Data Hub, Department of Infrastructure, Transport, Regional Development,
+  Communications, Sport and the Arts, *Census Mortgage and Rent Affordability Indicators for LGAs and SA2s*, resource
+  "2021 MAID & RAID by HIED" (ABS Census 2021 data extracted from TableBuilder; last updated 13 Oct 2023).
+- Direct download URL(s): `https://aueprod01ckanstg.blob.core.windows.net/public-catalogue/0d55c321-e301-457f-aac0-19a04edf7fff/2021%20MAID%20RAID%20x%20HIED.csv`
+  (dataset page: `https://catalogue.data.infrastructure.gov.au/dataset/rdh-census-housing-affordability-data-for-lgas-and-sa2s-mortgage-and-rent-affordability-indicators`).
+  The host is an Azure blob behind a CKAN catalogue; the URL may change if the catalogue is rebuilt.
+- Format & approx size: CSV, 6.4 MB, 36,348 rows. **Line 1 is a free-text perturbation note; the header is line 2.**
+  Columns: `CENSUS_YEAR`, `GEOGRAPHY_LEVEL` (`SA2 2021` 29,556 rows, `LGA 2021`, `STATE 2021`, `AUS 2021`),
+  `GEOGRAPHY_CODE_2021`, `GEOGRAPHY_NAME_2021`, `Affordability_Indicator` (MAID / RAID),
+  `Affordability_Indicator_Category`, household-income bands …, `Total`.
+- Licence: "Creative Commons Attribution" (version not stated on the page; **UNVERIFIED** whether 4.0). Author listed as
+  "Australian Bureau of Statistics (ABS) and Regional Data Hub". Proposed attribution: `Based on ABS Census 2021 data, via the Regional Data Hub (Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts), CC BY.`
+- Geography: SA2 2021, LGA 2021, STE, AUS. **Not** GCCSA/SUA: aggregate SA2 counts with the ASGS allocation files.
+- Fields → concept: rent burden = Σ `Total` for category "Households where rent payments are more than 30% of household
+  income" ÷ Σ `Total` for "Total renting households" (or ÷ (≤30% + >30%) to exclude "Unable to determine (RAID)"; pick
+  one and say which: QuickStats uses all renting households as the base).
+- Caveats: ABS RAID is **> 30%**, not ≥ 30% as in the US measure; it uses imputed household income and ABS says it may
+  overstate stress. Aggregating perturbed SA2 cells adds small noise.
+- Verified on 2026-12-01: HEAD 200 (`text/csv`, 6,409,235 bytes, Last-Modified 27 Sep 2023); downloaded and parsed; the
+  Greater Sydney SA2 aggregate gives 232,050 renting households > 30% and 657,496 renting households, vs QuickStats
+  1GSYD 231,957 (35.3%) of 657,321 → agrees within perturbation.
+- Fallback: QuickStats HTML (`https://abs.gov.au/census/find-census-data/quickstats/2021/<code>`, e.g. `1GSYD`) shows
+  the same RAID/MAID lines but has no CSV; scraping it is fragile.
+
+### abs_labour_force  (replaces: acs_1yr unemployment for the top bar and states)
+- Publisher / dataset / vintage: ABS, *Labour Force, Australia*, October 2026 (cat. 6202.0), released 19 Nov 2026. Monthly.
+- Direct download URL(s):
+  - Table 1 (Australia): `https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/oct-2026/62020001.xlsx` (775 KB)
+  - Table 10 (states and territories): `https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/oct-2026/62020010.xlsx` (4.9 MB)
+  - Month is in the path; discover from `.../labour-force-australia/latest-release`.
+- Licence: CC BY 4.0 (ABS).
+- Fields: "Unemployment rate ; Persons" Seasonally Adjusted, Australia `A84423050A` (Oct 2026 = 4.86%); states in Table 10
+  `Data2` (NSW `A84423270C`, Vic `A84423354L`, Qld `A84423284T`, SA `A84423368A`, WA `A84423326C`, Tas `A84423298F`).
+  **NT and ACT have no seasonally adjusted series**, only Trend (NT `A84424012F`, ACT `A84423984F`) and Original.
+- **Recommendation:**
+  - Top bar: Labour Force, seasonally adjusted Australia rate, labelled with its month ("Unemployment 4.9% · LFS Oct 2026").
+    It is current, official and is the measure Australians know; Census 2021 is five years old and taken in lockdown.
+  - State panel: Labour Force **Trend** for all eight (one consistent series type, since NT/ACT have no seasonally adjusted
+    series), labelled with the month.
+  - City panels: Census 2021 G43 (Labour Force has no SUA estimates), compared with the Census 2021 Australia figure from
+    the AUS GCP pack, never with the LFS rate. usaciv likewise compares like-for-like ACS figures.
+- Caveats: LFS is a sample survey; Census and LFS rates differ in method and must not be mixed in one comparison.
+- Verified on 2026-12-01: release page; downloaded both tables (HTTP 200) and read the series above.
+
+### abs_dwelling_prices  (replaces: acs_1yr / acs_5yr home value B25077)
+- What exists free: the Census has **no home value question** (only mortgage repayments, G02/G38, and rent). Free,
+  official price data exist only for states and capital city vs rest of state:
+  ABS *Total Value of Dwellings*, September Quarter 2026 (cat. 6432.0), released 1 Dec 2026 (estimates preliminary).
+- Direct download URL(s):
+  - Table 1 (mean price, states): `https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/total-value-dwellings/sep-quarter-2026/643201.xlsx`
+  - Table 2 (median price and transfers, capital city / rest of state): `https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/total-value-dwellings/sep-quarter-2026/643202.xlsx`
+- Licence: CC BY 4.0 (ABS).
+- Fields: Table 1 "Mean price of residential dwellings ; <State>" ($'000; e.g. NSW `A83728607L`, Australia `A83728647F`).
+  Table 2 "Median Price of Established House Transfers (Unstratified) ; <Sydney|Rest of NSW|Melbourne|…|Canberra>"
+  ($'000; e.g. Sydney `A83728545T`) and "Median Price of Attached Dwelling Transfers (Unstratified) ; …".
+- **Recommended policy (real data only):**
+  - Capitals (GCCSA): `home_value` = Table 2 median established-house transfer price, labelled exactly that, with its
+    quarter. Official, not ≈.
+  - States: Table 1 mean dwelling price, labelled "mean" (not median).
+  - Non-capital SUAs: `home_value = null` ("no official figure"). Do not use the "Rest of <state>" median for a city, and do
+    not derive a value from mortgage repayments.
+  - Show Census `Median_mortgage_repay_monthly` as its own housing line everywhere, never as "home value".
+  - State Valuer-General sales data could fill SUAs later but differ by state in format and licence (not checked).
+- Caveats: Table 2's latest quarter may lag or be revised. Census 2021 (rent, mortgage) and 2026 prices are different
+  vintages; label both.
+- Verified on 2026-12-01: release page; downloaded both tables (HTTP 200) and read the series descriptions and IDs above.
+
+### M1 field → source summary
+
+| M1 field | City (GCCSA / SUA) | State | Top bar (Australia) |
+|---|---|---|---|
+| population, pop_series, growth | `abs_erp_regional` (DS0003 T4 / DS0004 T2) | DS0003 T5 | DS0003 T5 Total Australia |
+| median age, % degree (25+), % born abroad | GCP G02, G49B+G01, G01 | GCP STE pack | GCP AUS pack (comparison bars) |
+| occupation, generations, commute, education, origins | G60B, G04A/B, G62, G49B, G09 (+G08) | same, STE | same, AUS (comparison) |
+| employed | G43 | G43 (STE) | — |
+| unemployment | G43 `Percent_Unem_loyment_P` (vs Census AUS) | LFS Table 10 Trend | LFS Table 1 SA |
+| median household income, median rent, mortgage | G02 | G02 (STE) | — |
+| rent burden | `rdh_rent_affordability` (SA2 → city) | same, STATE rows | — |
+| home value | capitals: 6432.0 T2 median house; SUAs: null | 6432.0 T1 mean | — |
+| Food / Production / Science / Culture | G54 by residence | G54 (STE) | G54 (AUS) |
+| Gold | ≈ city GDP method | 5220.0 GSP (official) | 5220.0 Australia GDP |
+
+---
+
 ## Rejected or unusable for M0 (checked 2026-11-30)
 - **ABS boundary KML/GeoJSON downloads:** none exist for ASGS 2021 (Shapefile and GeoPackage only).
 - **NASA NEO MODIS land cover CSV:** `neo.gsfc.nasa.gov/view.php?datasetId=MCD12C1_T1` now 301-redirects to a generic
@@ -313,3 +677,11 @@ SA1, SA2, SA3, SA4, SAL, SED, SOS, SOSR, STE, SUA, TR, UCL (each MapServer + Fea
 - **MODIS MCD12C1 via LP DAAC:** needs an Earthdata login, which breaks the key-free rule.
 - **ESA WorldCover (Terrascope WMS/WCS, `services.terrascope.be`):** connection reset on three attempts, so unverified. As
   a global 10 m product it would also need GeoTIFF decoding and tiling. CC BY 4.0 per ESA (UNVERIFIED); keep as a last-resort fallback.
+
+## Rejected or unusable for M1 (checked 2026-12-01)
+- **WPP DataPack at SUA level:** does not exist (404); build SUAs from the SA2 pack.
+- **Long-header DataPacks** at the same download path: 404; the short-header packs plus `Metadata/` descriptors suffice.
+- **Rent ≥30% of income in the GCP DataPacks:** not present (no G table carries RAID); use `rdh_rent_affordability`.
+- **Census home values:** no such question; see `abs_dwelling_prices` for the null-or-official policy.
+- **Labour Force for cities:** no SUA estimates (GCCSA/SA4 only in the detailed release, not checked); cities use Census.
+- **Commercial home-value and regional GDP data** (CoreLogic, Domain, SGS, REMPLAN/.id): licensed, not open; not used.
