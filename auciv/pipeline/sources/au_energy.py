@@ -48,6 +48,12 @@ def _num(v):
         return None
 
 
+# AEMO's copyright permissions page, read in a browser on 2026-12-01 (scripts cannot open it), quoted verbatim.
+AEMO_LICENCE = ("AEMO copyright. \"AEMO confirms its general permission for anyone to use AEMO Material for any purpose, "
+                "but only with accurate and appropriate attribution of the relevant AEMO Material and AEMO as its "
+                "author.\" (https://aemo.com.au/privacy-and-legal-notices/copyright-permissions, read 1 Dec 2026). "
+                "Source: Australian Energy Market Operator (AEMO), {dataset}, accessed 2026-12-01.")
+
 class GaMajorPowerStations(Source):
     info = SourceInfo(
         id="ga_major_power_stations",
@@ -130,9 +136,7 @@ class NemwebRegistration(Source):
         title="MMSDM monthly archive: participant registration tables (NEM)",
         publisher="Australian Energy Market Operator (AEMO)",
         homepage="https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/",
-        license="AEMO copyright; AEMO's copyright permissions are reported to allow use for any purpose with "
-        "attribution (UNVERIFIED: the permissions page could not be opened). Source: AEMO, MMSDM participant "
-        "registration data.",
+        license=AEMO_LICENCE.format(dataset="MMSDM monthly archive, participant registration tables (NEM)"),
         description="Dispatchable units of the National Electricity Market with their start and end dates, region, "
         "station, energy source and registered capacity (tables DUDETAILSUMMARY, DUDETAIL, GENUNITS, DUALLOC, STATION). "
         "A unit operates when its registration has not ended; no coordinates.",
@@ -189,8 +193,7 @@ class WemFacilities(Source):
         title="Wholesale Electricity Market (WA): registered facilities",
         publisher="Australian Energy Market Operator (AEMO), WA",
         homepage="https://data.wa.aemo.com.au/#facilities",
-        license="AEMO copyright; AEMO's copyright permissions are reported to allow use for any purpose with "
-        "attribution (UNVERIFIED: the permissions page could not be opened). Source: AEMO, WEM facilities.",
+        license=AEMO_LICENCE.format(dataset="Wholesale Electricity Market (WA) registered facilities"),
         description="The generating, storage and load facilities registered in Western Australia's Wholesale "
         "Electricity Market (South West Interconnected System), with participant and system size (MW). A station is "
         "operating when one of its facilities is registered; no coordinates or fuel.",
