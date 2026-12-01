@@ -128,11 +128,13 @@ class M3FixtureTest(unittest.TestCase):
         b = lambda m: self.broken(K.check_au_m3_districts, self.dis, m, complete=False)  # noqa: E731
         syd = lambda d: d["cities"]["1GSYD"]  # noqa: E731
         self.assertTrue(b(lambda d: d["catalog"].append({"id": "encampment"})))
+        self.assertTrue(b(lambda d: d["catalog"][0].update(name="Campus")))              # a game's district name
+        self.assertTrue(b(lambda d: syd(d)["badge"].update(id="commercial")))
         self.assertTrue(b(lambda d: syd(d)["divisions"]["finance"].__setitem__(1, 9.9)))   # LQ does not recompute
         self.assertTrue(b(lambda d: syd(d)["divisions"].pop("other")))
         self.assertTrue(b(lambda d: syd(d)["subdivisions"]["62"].__setitem__(0, 10 ** 7)))  # more than its division
         self.assertTrue(b(lambda d: syd(d)["districts"].reverse()))
-        self.assertTrue(b(lambda d: syd(d)["badge"].update(label="Finance capital")))
+        self.assertTrue(b(lambda d: syd(d)["badge"].update(label="Finance city")))
         self.assertTrue(b(lambda d: syd(d)["badge"].update(label="Capital city")))
         self.assertTrue(b(lambda d: syd(d)["districts"][0].update(cell=0)))               # not in the footprint
         self.assertTrue(b(lambda d: syd(d)["top"][0].update(median_pay=90000)))           # pay is null in the file

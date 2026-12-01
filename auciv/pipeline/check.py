@@ -1012,7 +1012,6 @@ AU_WONDER_MOTIFS = {"reef", "bay", "rainforest", "ranges", "sand_island", "fossi
                     "gaol", "country"}
 AU_CRITERIA = {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"}
 # The frozen World Heritage list: (name keyword, inscribed, kind, motif, first_nations, on_map, note required).
-# Murujuga is [R] (inscribed 2025): accepted when present, not required.
 AU_WORLD_HERITAGE = [
     ("Great Barrier Reef", 1981, "natural", "reef", False, True, False),
     ("Kakadu", 1981, "mixed", "country", True, True, True),
@@ -1036,14 +1035,17 @@ AU_WORLD_HERITAGE = [
     ("Budj Bim", 2019, "cultural", "country", True, True, True),
     ("Murujuga", 2025, "cultural", "country", True, True, True),
 ]
-AU_WH_OPTIONAL = {"Murujuga"}
+AU_WH_OPTIONAL: set = set()  # all 21 current properties are required
 
-AU_DISTRICTS = ["campus", "commercial_hub", "industrial_zone", "mine", "farmstead", "harbor", "theater_square",
-                "entertainment_complex", "aerodrome", "government_plaza", "aqueduct"]
+AU_DISTRICTS = {  # id → name (the map label); neutral ids, generic Australian terms
+    "knowledge": "Knowledge precinct", "business": "Business district", "industrial": "Industrial estate",
+    "mine": "Mine works", "farm": "Farmlands", "port": "Port", "arts": "Arts precinct", "leisure": "Leisure precinct",
+    "airport": "Airport", "government": "Government precinct", "utilities": "Utilities works",
+}
 AU_BADGE_LABELS = {
-    "Knowledge city", "University town", "Tech city", "Finance city", "Factory town", "Smelter town",
+    "Knowledge city", "University town", "Tech city", "Business city", "Factory town", "Smelter town",
     "Food-processing town", "Mining town", "Coal town", "Gas town", "Farm town", "Port city", "Arts city",
-    "Resort city", "Air hub", "Government town", "Seat of government", "Capital city", "Utility town",
+    "Leisure city", "Airport city", "Government town", "Seat of government", "Capital city", "Utility town",
 }
 AU_DIVISION_LETTER = {
     "agriculture": "A", "mining": "B", "manufacturing": "C", "utilities": "D", "construction": "E", "wholesale": "F",
@@ -1263,9 +1265,10 @@ def check_au_m3_districts(r: Report, doc: dict, ctx: dict | None, cities: list, 
     errs = []
     if doc["code_system"] != "ANZSIC 2006" or "counties" in doc:
         errs.append("code_system must be 'ANZSIC 2006' and there is no `counties` table in AU")
-    cat = [c.get("id") for c in doc["catalog"] if isinstance(c, dict)]
-    if cat != AU_DISTRICTS:
-        errs.append(f"catalog ids must be {AU_DISTRICTS} in order")
+    cat = [(c.get("id"), c.get("name")) for c in doc["catalog"] if isinstance(c, dict)]
+    if cat != list(AU_DISTRICTS.items()) or any((c.get("badge") or {}).get("id") != c.get("id")
+                                                 for c in doc["catalog"] if isinstance(c, dict)):
+        errs.append(f"catalog ids and names must be {list(AU_DISTRICTS.items())} in order, badge.id = id")
     rule = doc["rule"]
     need_rule = ["min_lq", "min_jobs", "min_share", "specialty_lq", "specialty_jobs", "specialty_share",
                  "specialty_floor", "max_per_city", "top_min_jobs", "lq_min_jobs", "badge_lq", "badge_share", "text"]
@@ -1326,7 +1329,8 @@ def check_au_m3_districts(r: Report, doc: dict, ctx: dict | None, cities: list, 
         if len(set(cells)) != len(cells) or (foot and not set(cells) <= foot):
             errs.append(f"{what}: district cells must be distinct footprint hexes")
         b = row.get("badge")
-        if b is not None and (b.get("district") not in {d.get("id") for d in ds} or b.get("label") not in AU_BADGE_LABELS
+        if b is not None and (b.get("district") not in {d.get("id") for d in ds} or b.get("id") != b.get("district")
+                              or b.get("label") not in AU_BADGE_LABELS
                               or b.get("basis") != "census"):
             errs.append(f"{what}: badge must name one of its districts, a label from the vocabulary, basis 'census'")
         if b is not None and b.get("label") == "Capital city" and not (by_id.get(cid) or {}).get("capital", cid == "8ACTE"):

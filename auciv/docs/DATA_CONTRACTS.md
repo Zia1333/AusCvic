@@ -2,6 +2,14 @@
 
 ## AU changelog
 
+* 2026-12-01 **AU M3 revision** (revises the AU M3 contract entry below). wonders.json: all **21** current Australian
+  World Heritage properties, Murujuga Cultural Landscape (2025) included without an [R] mark; `pipeline check`
+  requires the full list. districts.json: neutral ids and generic Australian labels in place of the draft names,
+  which echoed a commercial game: `knowledge` Knowledge precinct, `business` Business district, `industrial`
+  Industrial estate, `mine` Mine works, `farm` Farmlands, `port` Port, `arts` Arts precinct, `leisure` Leisure
+  precinct, `airport` Airport, `government` Government precinct, `utilities` Utilities works. Catalog `name` is the
+  map label ("Arts precinct ×2.0"). Badge ids = district ids; badge labels Finance city → Business city, Resort city
+  → Leisure city, Air hub → Airport city; `rule.harbor_needs_water` → `port_needs_water`. Fixture regenerated.
 * 2026-12-01 **AU M3 contract** (resources, wonders, districts, City View Economy/Workforce/Resources), see "AU M3"
   under "Australian region (AU)". resources.json: 19 AU types in 6 groups (energy: coal, gas, hydro, wind, solar,
   pumped hydro, battery, LNG plants, offshore gas; minerals: iron ore, coal mines, bauxite/alumina, gold, copper,
@@ -9,11 +17,11 @@
   `group`, `threshold` {min, unit, per, text}, `sources`; items + `id`, `value_year`, `operator`, `offshore`, `score`,
   `source`; AU per-hex ranking by `score` (no energy-first rule); `cbsa` = city footprint; offshore items may sit on
   water cells; states.json `energy` filled. wonders.json written in AU: the UNESCO World Heritage properties only
-  (frozen list; count 20 or 21 [R]: Murujuga 2025), `kind` natural|cultural|mixed, + `inscribed`, `criteria`,
+  (frozen list of 21, Murujuga 2025 included), `kind` natural|cultural|mixed, + `inscribed`, `criteria`,
   `motif` (generic; First Nations properties always the non-depictive `country`), `description`,
   `first_nations`, `respect_note`, `on_map`, `components`, `states`, `source`, `place_note`. districts.json written in
   AU from Census 2021 place-of-work jobs: `naics` holds ANZSIC codes, + `code_system`, `levels`, `pay`, `change`,
-  per city `median_pay`, `divisions`, `subdivisions`, district `cell`; 11 AU districts (new `mine`, `farmstead`; no
+  per city `median_pay`, `divisions`, `subdivisions`, district `cell`; 11 AU districts (neutral ids, generic labels; no
   `encampment`); `counties` absent. cities/states/nation: `gdp_by_industry` (19 keys + `dwellings`, ≈, sums to
   `gdp`), `gdp_estimated` = its keys, `estimates` + `gdp_by_industry`; nation `industries` + `dwellings`.
   sources.json: proposed ids, final ids [R] from `docs/m3-sources`. Fixture: `tests/fixtures/m3_fixture/`.
@@ -932,9 +940,8 @@ retired units are left out. A station or mine that qualifies under several types
 
 **Rule (user decision): Australia's UNESCO World Heritage properties, and nothing else.** There are no parks by
 visits, no universities and no curated landmarks. The list is **frozen** in the pipeline config and here, like the
-city list. **Count [R]:** the M3 decision says 20 properties. UNESCO inscribed the Murujuga Cultural Landscape in July
-2025 (47th session), which would make **21**. The researcher confirms against the UNESCO list. If Murujuga is on it,
-it is included and the count is 21; `pipeline check` compares against the frozen list, not a hard-coded 20.
+city list: all **21** current Australian properties, including the Murujuga Cultural Landscape (inscribed July 2025,
+47th session). `pipeline check` requires exactly this list. A later inscription is a contract change.
 
 ```jsonc
 {
@@ -1021,7 +1028,7 @@ it is included and the count is 21; `pipeline check` compares against the frozen
 | Australian Convict Sites | 2010 | cultural | yes (1 component off map) | `gaol` | false | required (forced labour, and colonisation on Aboriginal land) |
 | Ningaloo Coast | 2011 | natural | yes | `reef` | false | optional |
 | Budj Bim Cultural Landscape | 2019 | cultural | yes | `country` | true | required |
-| Murujuga Cultural Landscape **[R]** | 2025 | cultural | yes | `country` | true | required |
+| Murujuga Cultural Landscape | 2025 | cultural | yes | `country` | true | required |
 
 Motif keys (`motifs` in the file gives the labels): `reef`, `bay`, `rainforest`, `ranges`, `sand_island`, `fossil`,
 `island`, `hall` (the existing "Domed hall"), `concert_hall`, `gaol`, `country`. Names, years and kinds are checked
@@ -1042,14 +1049,14 @@ STE codes), and `us_emp` holds Australia's jobs.
   "levels": ["division", "subdivision"],            // (new) levels present; "group" only if [R] finds it
   "rule": {"min_lq": 1.25, "min_jobs": 1000, "min_share": 0.01, "specialty_lq": 3.0, "specialty_jobs": 2000,
            "specialty_share": 0.01, "specialty_floor": 500, "max_per_city": 5, "top_min_jobs": 500, "lq_min_jobs": 20,
-           "harbor_needs_water": true, "badge_lq": 6.0, "badge_share": 0.03, "text": "…"},
+           "port_needs_water": true, "badge_lq": 6.0, "badge_share": 0.03, "text": "…"},
   "pay": {"stat": "median", "what": "employee income per job", "basis": "place of residence", "year": 2022,
           "source": "abs_jobs_in_australia"} | null,          // (new) what avg_pay / median_pay mean [R]; null = no pay
   "change": {"years": [2021, 2022], "what": "employee jobs", "source": "abs_jobs_in_australia"} | null,   // (new) oty_pct [R]
-  "catalog": [{"id": "campus", "name": "Campus", "icon": "d-campus", "color": "#4a7bd0",
+  "catalog": [{"id": "knowledge", "name": "Knowledge precinct", "icon": "d-knowledge", "color": "#4a7bd0",
                "naics": ["69", "70", "81"],                       // ANZSIC subdivisions summed for the score
                "sub": {"69": "Science & professional services", "70": "Computer services", "81": "Universities & TAFE"},
-               "badge": {"id": "scientific", "label": "Knowledge city", "labels": {"81": "University town", "70": "Tech city"}},
+               "badge": {"id": "knowledge", "label": "Knowledge city", "labels": {"81": "University town", "70": "Tech city"}},
                "description": "…", "caveat": null}],
   "industries": {"06": {"title": "Coal Mining", "level": "subdivision", "division": "mining", "us_emp": 49000},
                  "B": {"title": "Mining", "level": "division", "division": "mining", "us_emp": 270000}},
@@ -1061,11 +1068,11 @@ STE codes), and `us_emp` holds Australia's jobs.
     "subdivisions": {"06": [1500, 0.05], "…": [0, null]},          // (new) every ANZSIC subdivision: [jobs, LQ]
     "top": [{"naics": "62", "emp": 95000, "lq": 2.1, "avg_pay": null, "median_pay": 98000, "oty_pct": null,
              "suppressed": 0, "lower_bound": false}],
-    "districts": [{"id": "commercial_hub", "lq": 2.0, "emp": 150000, "share": 0.062, "avg_pay": null, "median_pay": 95000,
+    "districts": [{"id": "business", "lq": 2.0, "emp": 150000, "share": 0.062, "avg_pay": null, "median_pay": 95000,
                    "sub": "62", "sub_lq": 2.1, "sub_emp": 95000, "sub_lower_bound": false, "via": "broad",
                    "strength": 75000, "suppressed": 0, "lower_bound": false,
                    "cell": 1234 | null}],                          // cell: (new) see "District hexes"
-    "badge": {"id": "commercial", "label": "Finance city", "district": "commercial_hub", "basis": "census",
+    "badge": {"id": "business", "label": "Business city", "district": "business", "basis": "census",
               "text": "Finance: 2.1× the national share of jobs"} | null
   } | null}
 }
@@ -1093,38 +1100,40 @@ STE codes), and `us_emp` holds Australia's jobs.
   change.
 * **`top`**: up to 8 subdivisions by LQ with at least `top_min_jobs` (500) jobs, strongest first.
 
-**District catalog (AU, fixed ids in this order).** Names are generic, original and game-flavoured, in Australian
-spelling, with no commercial game names. Ids shared with the US keep the US id (the reader's icon and short-name maps
-key off them). There is no `encampment` (military, M4). The `mine` and `farmstead` districts are new.
+**District catalog (AU, fixed ids in this order).** Ids are neutral and stable; `name` is a plain Australian term and
+is also the map label on a hex ("Arts precinct ×2.0"). No district id or name copies a commercial game's district names
+(the US file's names are not reused in AU). There is no military district (M4). `icon` = `"d-" + id`.
 
-| id | name (short) | summed ANZSIC subdivisions | specialities (`sub`) | badge id · generic label · `labels` |
+| id | name (map label) | summed ANZSIC subdivisions | specialities (`sub`) | badge label · `labels` |
 |---|---|---|---|---|
-| `campus` | Campus (Campus) | 69, 70, 81 | 69 Science & professional services, 70 Computer services, 81 Universities & TAFE | scientific · Knowledge city · 81 University town, 70 Tech city |
-| `commercial_hub` | Commercial hub (Commerce) | 62, 63, 64 | 62 Banking & finance, 63 Insurance & super, 64 Finance services | commercial · Finance city |
-| `industrial_zone` | Industrial zone (Industry) | 11–25 | 11 Food processing, 17 Fuel refining, 18 Chemicals, 21 Metals, 23 Transport equipment, 24 Machinery | industrial · Factory town · 21 Smelter town, 11 Food-processing town |
-| `mine` **(new)** | Mine works (Mines) | 06, 07, 08, 09, 10 | 06 Coal mining, 07 Oil & gas, 08 Metal ore mining, 10 Mining services | mining · Mining town · 06 Coal town, 07 Gas town |
-| `farmstead` **(new)** | Farmstead (Farms) | 01, 02, 03, 04, 05 | 01 Farming, 02 Aquaculture, 03 Forestry, 04 Fishing | agricultural · Farm town |
-| `harbor` | Harbour (Harbour) | 48 (+ group 521 if [R]) | 48 Shipping, 521 Port services | maritime · Port city |
-| `theater_square` | Theatre square (Theatre) | 55, 56, 89, 90 | 55 Film & sound, 56 Broadcasting, 89 Museums & heritage, 90 Creative & performing arts | cultural · Arts city |
-| `entertainment_complex` | Entertainment complex (Leisure) | 44, 91, 92 | 44 Hotels & resorts, 91 Sport & recreation, 92 Gambling | entertainment · Resort city |
-| `aerodrome` | Aerodrome (Aerodrome) | 49 (+ group 522 if [R]) | 49 Airlines, 522 Airport services | aviation · Air hub |
-| `government_plaza` | Government plaza (Gov. plaza) | 75, 77 | 75 Public administration, 77 Public order & safety | governmental · Government town |
-| `aqueduct` | Power & water works (Utilities) | 26, 27, 28, 29 | 26 Electricity, 27 Gas supply, 28 Water, 29 Waste | utility · Utility town |
+| `knowledge` | Knowledge precinct | 69, 70, 81 | 69 Science & professional services, 70 Computer services, 81 Universities & TAFE | Knowledge city · 81 University town, 70 Tech city |
+| `business` | Business district | 62, 63, 64 | 62 Banking & finance, 63 Insurance & super, 64 Finance services | Business city |
+| `industrial` | Industrial estate | 11–25 | 11 Food processing, 17 Fuel refining, 18 Chemicals, 21 Metals, 23 Transport equipment, 24 Machinery | Factory town · 21 Smelter town, 11 Food-processing town |
+| `mine` | Mine works | 06, 07, 08, 09, 10 | 06 Coal mining, 07 Oil & gas, 08 Metal ore mining, 10 Mining services | Mining town · 06 Coal town, 07 Gas town |
+| `farm` | Farmlands | 01, 02, 03, 04, 05 | 01 Farming, 02 Aquaculture, 03 Forestry, 04 Fishing | Farm town |
+| `port` | Port | 48 (+ group 521 if [R]) | 48 Shipping, 521 Port services | Port city |
+| `arts` | Arts precinct | 55, 56, 89, 90 | 55 Film & sound, 56 Broadcasting, 89 Museums & heritage, 90 Creative & performing arts | Arts city |
+| `leisure` | Leisure precinct | 44, 91, 92 | 44 Hotels & resorts, 91 Sport & recreation, 92 Gambling | Leisure city |
+| `airport` | Airport | 49 (+ group 522 if [R]) | 49 Airlines, 522 Airport services | Airport city |
+| `government` | Government precinct | 75, 77 | 75 Public administration, 77 Public order & safety | Government town |
+| `utilities` | Utilities works | 26, 27, 28, 29 | 26 Electricity, 27 Gas supply, 28 Water, 29 Waste | Utility town |
+
+`badge.id` (catalog and city rows) = the district id.
 
 * **Rule** (`rule.text`, the US rule with AU numbers). A district appears when the summed LQ is ≥ 1.25 and it has
   ≥ 1,000 jobs or ≥ 1% of the city's jobs (`via: "broad"`). It also appears when one of its specialities has LQ ≥ 3
   with ≥ 2,000 jobs or ≥ 1% of the city's jobs, and never fewer than 500 (`via: "specialty"`). Districts are ranked by
   `strength` (jobs above the national norm, emp − emp ÷ LQ, the larger of the district's and its qualifying
-  speciality's), up to 5. A Harbour needs a footprint hex that is water, next to water, or crossed by a world.json
+  speciality's), up to 5. A Port needs a footprint hex (`rule.port_needs_water`) that is water, next to water, or crossed by a world.json
   river. 76 Defence is in no district (military is M4).
 * **Badge (city specialty)** is the US rule. It goes to the strongest district, unless a listed district has LQ ≥ 6
   and ≥ 3% of the city's jobs; then the strongest such district wins. The label is the speciality's nickname from
-  `labels` when that speciality has LQ ≥ 3, else the generic label. The Government plaza is labelled **"Capital
+  `labels` when that speciality has LQ ≥ 3, else the generic label. The Government precinct is labelled **"Capital
   city"** in 8ACTE (cities.json `capital`) and **"Seat of government"** in the other GCCSAs. `basis` is always
   `"census"` (there is no IPEDS rule and no `withheld`). The badge is `null` when no district passes (the UI says
-  "Diversified"). One vocabulary: Knowledge city, University town, Tech city, Finance city, Factory town, Smelter
-  town, Food-processing town, Mining town, Coal town, Gas town, Farm town, Port city, Arts city, Resort city, Air hub,
-  Government town, Seat of government, Capital city, Utility town.
+  "Diversified"). One vocabulary: Knowledge city, University town, Tech city, Business city, Factory town, Smelter
+  town, Food-processing town, Mining town, Coal town, Gas town, Farm town, Port city, Arts city, Leisure city, Airport
+  city, Government town, Seat of government, Capital city, Utility town.
 * **District hexes** (`districts[].cell`, **(new)**, user decision "district types on hexes"): the footprint hex
   holding the most of the district's POW jobs. Each member SA2's jobs in the district's subdivisions are placed at
   that SA2's counties.json `cell`. Ties go to the hex nearest the city's `cell`, and two districts never share a hex
@@ -1180,13 +1189,13 @@ ANZSIC subdivision" and `abs_state_accounts` adds "Economy: GDP by industry (≈
   `id` (unique), `score` in 0..1 (the type's largest = 1), `offshore`, and `source`; `value` ≥ `threshold.min` for
   site/hex types and non-null there; a non-offshore item is on an AU land cell; `cbsa` follows the footprint rule;
   the summary as in the US; states.json `energy` agrees with the items.
-* wonders.json (when present): ids `whc-<digits>`, the frozen list exactly; `kind` in natural/cultural/mixed;
+* wonders.json (when present): ids `whc-<digits>`, exactly the 21 properties of the frozen list; `kind` in natural/cultural/mixed;
   `criteria` roman numerals i–x; `motif` from the motif keys; `first_nations` ⇒ `motif` "country" and a
   `respect_note`; the required notes present; `on_map` false ⇔ null `x`/`y`/`cell`; on-map cells are AU land;
   `rank` = 1..N by (inscribed, name); `description` ≤ 200 characters; `national` counts agree.
-* districts.json (when present): catalog ids = the AU table in order (no `encampment`); `code_system`; every city
+* districts.json (when present): catalog ids and names = the AU table in order; `code_system`; every city
   id has a row; `divisions` has exactly the 19 jobs keys; LQs recompute from jobs within 0.01; `null` LQ only under
-  `lq_min_jobs`; ≤ 5 districts ranked by strength; `badge.district` in `districts`; badge labels from the vocabulary;
+  `lq_min_jobs`; ≤ 5 districts ranked by strength; `badge.district` in `districts` and `badge.id` = it; badge labels from the vocabulary;
   `cell` null or in the city's footprint, never shared; `pay`/`change` null ⇔ the pay / `oty_pct` fields all null;
   the size budget.
 * cities/states/nation (once `gdp_by_industry` is non-null): the 20 keys; the sum equals `gdp`; `gdp_estimated` =

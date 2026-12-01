@@ -22,7 +22,7 @@
   "max_per_city": 5,
   "top_min_jobs": 500,
   "lq_min_jobs": 20,
-  "harbor_needs_water": true,
+  "port_needs_water": true,
   "badge_lq": 6.0,
   "badge_share": 0.03,
   "text": "FIXTURE (fake values). A district appears when the jobs in its industries have a location quotient of at least 1.25 …"
@@ -31,9 +31,9 @@
  "change": null,
  "catalog": [
   {
-   "id": "campus",
-   "name": "Campus",
-   "icon": "d-campus",
+   "id": "knowledge",
+   "name": "Knowledge precinct",
+   "icon": "d-knowledge",
    "color": "#4a7bd0",
    "naics": [
     "69",
@@ -46,20 +46,20 @@
     "81": "Universities & TAFE"
    },
    "badge": {
-    "id": "scientific",
+    "id": "knowledge",
     "label": "Knowledge city",
     "labels": {
      "81": "University town",
      "70": "Tech city"
     }
    },
-   "description": "FIXTURE (fake values). Campus: industries summed for this district.",
+   "description": "FIXTURE (fake values). Knowledge precinct: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "commercial_hub",
-   "name": "Commercial hub",
-   "icon": "d-commercial-hub",
+   "id": "business",
+   "name": "Business district",
+   "icon": "d-business",
    "color": "#d9a62e",
    "naics": [
     "62",
@@ -72,17 +72,17 @@
     "64": "Finance services"
    },
    "badge": {
-    "id": "commercial",
-    "label": "Finance city",
+    "id": "business",
+    "label": "Business city",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Commercial hub: industries summed for this district.",
+   "description": "FIXTURE (fake values). Business district: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "industrial_zone",
-   "name": "Industrial zone",
-   "icon": "d-industrial-zone",
+   "id": "industrial",
+   "name": "Industrial estate",
+   "icon": "d-industrial",
    "color": "#a0603a",
    "naics": [
     "11",
@@ -117,7 +117,7 @@
      "11": "Food-processing town"
     }
    },
-   "description": "FIXTURE (fake values). Industrial zone: industries summed for this district.",
+   "description": "FIXTURE (fake values). Industrial estate: industries summed for this district.",
    "caveat": null
   },
   {
@@ -139,7 +139,7 @@
     "10": "Mining services"
    },
    "badge": {
-    "id": "mining",
+    "id": "mine",
     "label": "Mining town",
     "labels": {
      "06": "Coal town",
@@ -150,9 +150,9 @@
    "caveat": null
   },
   {
-   "id": "farmstead",
-   "name": "Farmstead",
-   "icon": "d-farmstead",
+   "id": "farm",
+   "name": "Farmlands",
+   "icon": "d-farm",
    "color": "#7fbf3f",
    "naics": [
     "01",
@@ -168,17 +168,17 @@
     "04": "Fishing"
    },
    "badge": {
-    "id": "agricultural",
+    "id": "farm",
     "label": "Farm town",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Farmstead: industries summed for this district.",
+   "description": "FIXTURE (fake values). Farmlands: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "harbor",
-   "name": "Harbour",
-   "icon": "d-harbor",
+   "id": "port",
+   "name": "Port",
+   "icon": "d-port",
    "color": "#2f7fb8",
    "naics": [
     "48"
@@ -187,17 +187,17 @@
     "48": "Shipping"
    },
    "badge": {
-    "id": "maritime",
+    "id": "port",
     "label": "Port city",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Harbour: industries summed for this district.",
+   "description": "FIXTURE (fake values). Port: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "theater_square",
-   "name": "Theatre square",
-   "icon": "d-theater-square",
+   "id": "arts",
+   "name": "Arts precinct",
+   "icon": "d-arts",
    "color": "#b05fc7",
    "naics": [
     "55",
@@ -212,17 +212,17 @@
     "90": "Creative & performing arts"
    },
    "badge": {
-    "id": "cultural",
+    "id": "arts",
     "label": "Arts city",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Theatre square: industries summed for this district.",
+   "description": "FIXTURE (fake values). Arts precinct: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "entertainment_complex",
-   "name": "Entertainment complex",
-   "icon": "d-entertainment-complex",
+   "id": "leisure",
+   "name": "Leisure precinct",
+   "icon": "d-leisure",
    "color": "#e07a5f",
    "naics": [
     "44",
@@ -235,17 +235,17 @@
     "92": "Gambling"
    },
    "badge": {
-    "id": "entertainment",
-    "label": "Resort city",
+    "id": "leisure",
+    "label": "Leisure city",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Entertainment complex: industries summed for this district.",
+   "description": "FIXTURE (fake values). Leisure precinct: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "aerodrome",
-   "name": "Aerodrome",
-   "icon": "d-aerodrome",
+   "id": "airport",
+   "name": "Airport",
+   "icon": "d-airport",
    "color": "#8fb8ec",
    "naics": [
     "49"
@@ -254,17 +254,17 @@
     "49": "Airlines"
    },
    "badge": {
-    "id": "aviation",
-    "label": "Air hub",
+    "id": "airport",
+    "label": "Airport city",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Aerodrome: industries summed for this district.",
+   "description": "FIXTURE (fake values). Airport: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "government_plaza",
-   "name": "Government plaza",
-   "icon": "d-government-plaza",
+   "id": "government",
+   "name": "Government precinct",
+   "icon": "d-government",
    "color": "#c9a45c",
    "naics": [
     "75",
@@ -275,17 +275,17 @@
     "77": "Public order & safety"
    },
    "badge": {
-    "id": "governmental",
+    "id": "government",
     "label": "Government town",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Government plaza: industries summed for this district.",
+   "description": "FIXTURE (fake values). Government precinct: industries summed for this district.",
    "caveat": null
   },
   {
-   "id": "aqueduct",
-   "name": "Power & water works",
-   "icon": "d-aqueduct",
+   "id": "utilities",
+   "name": "Utilities works",
+   "icon": "d-utilities",
    "color": "#3fa7d6",
    "naics": [
     "26",
@@ -300,11 +300,11 @@
     "29": "Waste"
    },
    "badge": {
-    "id": "utility",
+    "id": "utilities",
     "label": "Utility town",
     "labels": {}
    },
-   "description": "FIXTURE (fake values). Power & water works: industries summed for this district.",
+   "description": "FIXTURE (fake values). Utilities works: industries summed for this district.",
    "caveat": null
   }
  ],
@@ -702,7 +702,7 @@
    ],
    "districts": [
     {
-     "id": "commercial_hub",
+     "id": "business",
      "lq": 2.65,
      "emp": 200000,
      "share": 0.073,
@@ -719,7 +719,7 @@
      "cell": 9816
     },
     {
-     "id": "campus",
+     "id": "knowledge",
      "lq": 1.38,
      "emp": 142500,
      "share": 0.052,
@@ -737,9 +737,9 @@
     }
    ],
    "badge": {
-    "id": "commercial_hub",
-    "label": "Finance city",
-    "district": "commercial_hub",
+    "id": "business",
+    "label": "Business city",
+    "district": "business",
     "basis": "census",
     "text": "FIXTURE (fake values). Finance: 2.6× the national share of jobs"
    }
@@ -946,7 +946,7 @@
    ],
    "districts": [
     {
-     "id": "government_plaza",
+     "id": "government",
      "lq": 8.12,
      "emp": 85000,
      "share": 0.271,
@@ -963,7 +963,7 @@
      "cell": 10412
     },
     {
-     "id": "campus",
+     "id": "knowledge",
      "lq": 1.1,
      "emp": 13000,
      "share": 0.041,
@@ -981,9 +981,9 @@
     }
    ],
    "badge": {
-    "id": "government_plaza",
+    "id": "government",
     "label": "Capital city",
-    "district": "government_plaza",
+    "district": "government",
     "basis": "census",
     "text": "FIXTURE (fake values). Public Administration: 8.1× the national share of jobs"
    }
@@ -1190,7 +1190,7 @@
    ],
    "districts": [
     {
-     "id": "industrial_zone",
+     "id": "industrial",
      "lq": 3.53,
      "emp": 2400,
      "share": 0.021,
@@ -1225,9 +1225,9 @@
     }
    ],
    "badge": {
-    "id": "industrial_zone",
+    "id": "industrial",
     "label": "Smelter town",
-    "district": "industrial_zone",
+    "district": "industrial",
     "basis": "census",
     "text": "FIXTURE (fake values). Primary Metal and Metal Product Manufacturing: 3.5× the national share of jobs"
    }

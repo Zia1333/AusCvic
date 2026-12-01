@@ -13,8 +13,8 @@ these files into `web/data/`.
   items with `value` null, and items inside the Sydney, Kalgoorlie–Boulder and Townsville footprints (`cbsa`).
 - `wonders.json`: 3 World Heritage properties: the Great Barrier Reef (natural, `reef`), Uluṟu-Kata Tjuṯa (mixed, First
   Nations, the non-depictive `country` motif with a `respect_note`) and the Sydney Opera House (cultural,
-  `concert_hall`, trade-mark note). The real file has every property (20 or 21, see the contract).
-- `districts.json`: the 11 AU districts, 19 divisions and 10 subdivisions, rows for Sydney (1GSYD), Canberra (8ACTE)
+  `concert_hall`, trade-mark note). The real file has all 21 properties.
+- `districts.json`: the 11 AU districts (neutral ids, generic labels such as "Arts precinct"), 19 divisions and 10 subdivisions, rows for Sydney (1GSYD), Canberra (8ACTE)
   and Townsville (3017) with `divisions`, `subdivisions`, `top`, `districts` (with hex `cell`s) and badges. `pay` and
   `change` are null, as they are when no pay source is vetted. A partial file: the real one has every city.
 - `economy.json`: patches for the Economy tab, `gdp_by_industry` (19 keys + `dwellings`), `gdp_estimated` and

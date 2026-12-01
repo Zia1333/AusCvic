@@ -247,9 +247,9 @@ def districts():
             pair[1] = lq(pair[0], emp, SUBS[s][2])
         top = sorted((s for s in subs if subs[s][0] >= 500 and subs[s][1] is not None), key=lambda s: -subs[s][1])[:8]
         ds = []
-        spec = {"1GSYD": [("commercial_hub", ["62", "63"], "62"), ("campus", ["70", "81"], "70")],
-                "8ACTE": [("government_plaza", ["75"], "75"), ("campus", ["70", "81"], "81")],
-                "3017": [("mine", ["06", "08"], "08"), ("industrial_zone", ["21"], "21")]}[cid]
+        spec = {"1GSYD": [("business", ["62", "63"], "62"), ("knowledge", ["70", "81"], "70")],
+                "8ACTE": [("government", ["75"], "75"), ("knowledge", ["70", "81"], "81")],
+                "3017": [("mine", ["06", "08"], "08"), ("industrial", ["21"], "21")]}[cid]
         free = [f for f in c["footprint"] if f != c["cell"]]
         for k, (did, codes, sub) in enumerate(spec):
             jobs = sum(subs[s][0] for s in codes)
@@ -260,8 +260,8 @@ def districts():
                        "sub_lower_bound": False, "via": "broad", "strength": round(jobs - jobs / dlq),
                        "suppressed": 0, "lower_bound": False, "cell": free[k] if k < len(free) else None})
         ds.sort(key=lambda d: -d["strength"])
-        badge_label = {"commercial_hub": "Finance city", "government_plaza": "Capital city", "mine": "Mining town",
-                       "industrial_zone": "Smelter town", "campus": "Knowledge city"}
+        badge_label = {"business": "Business city", "government": "Capital city", "mine": "Mining town",
+                       "industrial": "Smelter town", "knowledge": "Knowledge city"}
         lead = ds[0]
         cities_rows[cid] = {
             "emp": emp, "avg_pay": None, "median_pay": None, "counties": [len(c["counties"]), len(c["counties"])],
@@ -285,42 +285,42 @@ def districts():
                   for k, v in NAT_DIV.items()}
     industries |= {s: {"title": t, "level": "subdivision", "division": d, "us_emp": n} for s, (t, d, n) in SUBS.items()}
     catalog = []
-    for did, name, color, codes, sub, badge, label, labels in [
-        ("campus", "Campus", "#4a7bd0", ["69", "70", "81"],
+    for did, name, color, codes, sub, label, labels in [
+        ("knowledge", "Knowledge precinct", "#4a7bd0", ["69", "70", "81"],
          {"69": "Science & professional services", "70": "Computer services", "81": "Universities & TAFE"},
-         "scientific", "Knowledge city", {"81": "University town", "70": "Tech city"}),
-        ("commercial_hub", "Commercial hub", "#d9a62e", ["62", "63", "64"],
-         {"62": "Banking & finance", "63": "Insurance & super", "64": "Finance services"}, "commercial", "Finance city", {}),
-        ("industrial_zone", "Industrial zone", "#a0603a", [f"{i}" for i in range(11, 26)],
+         "Knowledge city", {"81": "University town", "70": "Tech city"}),
+        ("business", "Business district", "#d9a62e", ["62", "63", "64"],
+         {"62": "Banking & finance", "63": "Insurance & super", "64": "Finance services"}, "Business city", {}),
+        ("industrial", "Industrial estate", "#a0603a", [f"{i}" for i in range(11, 26)],
          {"11": "Food processing", "17": "Fuel refining", "18": "Chemicals", "21": "Metals",
-          "23": "Transport equipment", "24": "Machinery"}, "industrial", "Factory town",
+          "23": "Transport equipment", "24": "Machinery"}, "Factory town",
          {"21": "Smelter town", "11": "Food-processing town"}),
         ("mine", "Mine works", "#7a5c3a", ["06", "07", "08", "09", "10"],
          {"06": "Coal mining", "07": "Oil & gas", "08": "Metal ore mining", "10": "Mining services"},
-         "mining", "Mining town", {"06": "Coal town", "07": "Gas town"}),
-        ("farmstead", "Farmstead", "#7fbf3f", ["01", "02", "03", "04", "05"],
-         {"01": "Farming", "02": "Aquaculture", "03": "Forestry", "04": "Fishing"}, "agricultural", "Farm town", {}),
-        ("harbor", "Harbour", "#2f7fb8", ["48"], {"48": "Shipping"}, "maritime", "Port city", {}),
-        ("theater_square", "Theatre square", "#b05fc7", ["55", "56", "89", "90"],
+         "Mining town", {"06": "Coal town", "07": "Gas town"}),
+        ("farm", "Farmlands", "#7fbf3f", ["01", "02", "03", "04", "05"],
+         {"01": "Farming", "02": "Aquaculture", "03": "Forestry", "04": "Fishing"}, "Farm town", {}),
+        ("port", "Port", "#2f7fb8", ["48"], {"48": "Shipping"}, "Port city", {}),
+        ("arts", "Arts precinct", "#b05fc7", ["55", "56", "89", "90"],
          {"55": "Film & sound", "56": "Broadcasting", "89": "Museums & heritage", "90": "Creative & performing arts"},
-         "cultural", "Arts city", {}),
-        ("entertainment_complex", "Entertainment complex", "#e07a5f", ["44", "91", "92"],
-         {"44": "Hotels & resorts", "91": "Sport & recreation", "92": "Gambling"}, "entertainment", "Resort city", {}),
-        ("aerodrome", "Aerodrome", "#8fb8ec", ["49"], {"49": "Airlines"}, "aviation", "Air hub", {}),
-        ("government_plaza", "Government plaza", "#c9a45c", ["75", "77"],
-         {"75": "Public administration", "77": "Public order & safety"}, "governmental", "Government town", {}),
-        ("aqueduct", "Power & water works", "#3fa7d6", ["26", "27", "28", "29"],
-         {"26": "Electricity", "27": "Gas supply", "28": "Water", "29": "Waste"}, "utility", "Utility town", {}),
+         "Arts city", {}),
+        ("leisure", "Leisure precinct", "#e07a5f", ["44", "91", "92"],
+         {"44": "Hotels & resorts", "91": "Sport & recreation", "92": "Gambling"}, "Leisure city", {}),
+        ("airport", "Airport", "#8fb8ec", ["49"], {"49": "Airlines"}, "Airport city", {}),
+        ("government", "Government precinct", "#c9a45c", ["75", "77"],
+         {"75": "Public administration", "77": "Public order & safety"}, "Government town", {}),
+        ("utilities", "Utilities works", "#3fa7d6", ["26", "27", "28", "29"],
+         {"26": "Electricity", "27": "Gas supply", "28": "Water", "29": "Waste"}, "Utility town", {}),
     ]:
-        catalog.append({"id": did, "name": name, "icon": "d-" + did.replace("_", "-"), "color": color, "naics": codes,
-                        "sub": sub, "badge": {"id": badge, "label": label, "labels": labels},
+        catalog.append({"id": did, "name": name, "icon": f"d-{did}", "color": color, "naics": codes,
+                        "sub": sub, "badge": {"id": did, "label": label, "labels": labels},
                         "description": f"{FAKE}{name}: industries summed for this district.", "caveat": None})
     doc = {
         "_fixture": FIXTURE, "version": 1, "vintage": "FIXTURE (fake values): Census 2021, place of work", "year": 2021,
         "sources": ["abs_census_wpp_2021"], "code_system": "ANZSIC 2006", "levels": ["division", "subdivision"],
         "rule": {"min_lq": 1.25, "min_jobs": 1000, "min_share": 0.01, "specialty_lq": 3.0, "specialty_jobs": 2000,
                  "specialty_share": 0.01, "specialty_floor": 500, "max_per_city": 5, "top_min_jobs": 500,
-                 "lq_min_jobs": 20, "harbor_needs_water": True, "badge_lq": 6.0, "badge_share": 0.03,
+                 "lq_min_jobs": 20, "port_needs_water": True, "badge_lq": 6.0, "badge_share": 0.03,
                  "text": f"{FAKE}A district appears when the jobs in its industries have a location quotient of at "
                          "least 1.25 …"},
         "pay": None, "change": None, "catalog": catalog, "industries": industries,
