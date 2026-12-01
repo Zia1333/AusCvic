@@ -11,7 +11,7 @@ import { sparkline, meter, bar } from "./charts.js";
 import { popSeries, rankCount, resourceValue, LAND } from "./model.js";
 import { citizensHtml, mountCitizens } from "./citizens.js";
 import { badgeHtml, cityDistricts, districtsHtml } from "./districts.js";
-import { L } from "../../app/locale.js";
+import { L, gdpYearLabel } from "../../app/locale.js";
 import { approx, hasEstimates } from "../../app/estimates.js";
 
 const TABS = [
@@ -89,7 +89,7 @@ function header(m) {
     </div>
     <div class="cv-headline">
       <div class="cv-big"><span class="lbl">${icon("pop", "👥", { size: 13 })} Population</span><b>${int(c.population)}</b>${growth}</div>
-      <div class="cv-big"><span class="lbl">${icon("y-gold", "💰", { size: 13 })} GDP${c.gdp_year ? ` ${c.gdp_year}` : ""}</span><b>${c.gdp != null ? approx(c, "gdp") : ""}${money(c.gdp)}</b>${
+      <div class="cv-big"><span class="lbl">${icon("y-gold", "💰", { size: 13 })} GDP${c.gdp_year ? ` ${gdpYearLabel(c.gdp_year)}` : ""}</span><b>${c.gdp != null ? approx(c, "gdp") : ""}${money(c.gdp)}</b>${
         perCap != null ? `<span class="cv-sub">${approx(c, "gdp_per_capita")}${money(perCap)} per person</span>` : ""}</div>
     </div>
     <div class="cv-ranks" aria-label="Ranks among ${cities.length} ${esc(L().citiesNoun)}">
@@ -243,7 +243,7 @@ function economy(m) {
   <section class="cv-sec" id="cv-economy" data-sec="economy" aria-labelledby="cv-h-economy">
     <h3 id="cv-h-economy">${icon("y-gold", "💰", { size: 15 })}Economy</h3>
     <div class="cv-gdp">
-      <div><span class="lbl">GDP${c.gdp_year ? ` (${c.gdp_year})` : ""}</span><b>${money(c.gdp)}</b>${r.gdp != null ? `<small>#${r.gdp} of ${countOf(cities, "gdp")}</small>` : ""}</div>
+      <div><span class="lbl">GDP${c.gdp_year ? ` (${gdpYearLabel(c.gdp_year)})` : ""}</span><b>${money(c.gdp)}</b>${r.gdp != null ? `<small>#${r.gdp} of ${countOf(cities, "gdp")}</small>` : ""}</div>
       <div><span class="lbl">GDP per person</span><b>${money(perCap)}</b>${
         usPerCap ? `<small class="${perCap >= usPerCap ? "good" : "bad"}">US ${money(usPerCap)}</small>` : ""}</div>
       <div><span class="lbl">Share of U.S. GDP</span><b>${c.gdp != null && n.gdp ? pct(c.gdp / n.gdp, 2) : "–"}</b><small>${pct(c.population / n.population, 2)} of people</small></div>

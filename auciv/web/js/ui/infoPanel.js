@@ -1,7 +1,7 @@
 // Shared building blocks for the city and state panels (both render into #city-panel).
 import { compact, dollars, esc, int, money, pct, yieldValue } from "../format.js";
 import { icon, glyph } from "./icon.js";
-import { L } from "../app/locale.js";
+import { L, gdpYearLabel, labourForceLabel } from "../app/locale.js";
 import { approx } from "../app/estimates.js";
 
 // Industry → a "district" glyph: SVG icons i-<key> from icons.js; these emoji are only the fallback.
@@ -54,9 +54,16 @@ export function amenities(o, n, scope = "city") {
   const loc = L();
   const au = loc.region === "au";
   const ul = o.unemployment_latest;
+  // States have the Labour Force trend series and Australia's headline is seasonally adjusted: different series are
+  // never compared with ▲▼, so Australia's rate is shown beside it with its own label and no arrow.
+  const nl = n.unemployment_latest;
+  const same = nl && Number.isFinite(nl.rate) && nl.period === ul?.period && nl.basis === ul?.basis;
   const latest = au && scope === "state" && ul && Number.isFinite(ul.rate)
-    ? statRow("unemployment", "😐", `Unemployment, ${ul.period || "latest"}${ul.basis ? ` (${ul.basis})` : ""}`, ul.rate,
-      n.unemployment_latest?.period === ul.period ? n.unemployment_latest?.rate ?? null : null, (x) => pct(x), false) : "";
+    ? (same
+      ? statRow("unemployment", "😐", `Unemployment, ${labourForceLabel(ul)}`, ul.rate, nl.rate, (x) => pct(x), false)
+      : `<div class="stat-row"><span class="sl">${icon("unemployment", "😐", { size: 14 })}${esc(`Unemployment, ${labourForceLabel(ul)}`)}</span><span><b>${pct(ul.rate)}</b>${
+        nl && Number.isFinite(nl.rate) ? `<span class="cmp" title="${esc(`${L().country}, ${labourForceLabel(nl)}: a different series, so not compared`)}">${esc(L().cmp)} ${pct(nl.rate)} ${esc(String(nl.basis || "").toLowerCase() === "seasonally adjusted" ? "SA" : String(nl.basis || "").toLowerCase())}</span>` : ""}</span></div>`)
+    : "";
   // A city's median house price and the national mean dwelling price are different measures: no comparison.
   const homeCmp = au && scope === "city" ? null : n.home_value;
   return `
@@ -97,7 +104,7 @@ export function industries(o, nation, limit = 0) {
 // ≈ marks an estimate (the record's `estimates`, e.g. a city's GDP in AU) and GDP per person derived from it.
 export const gdpRow = (o) =>
   o.gdp != null
-    ? `<div class="stat-row"><span class="sl">${icon("y-gold", "💰", { size: 14 })}GDP${o.gdp_year ? ` (${o.gdp_year})` : ""}</span><span><b>${approx(o, "gdp")}${money(o.gdp)}</b>${
+    ? `<div class="stat-row"><span class="sl">${icon("y-gold", "💰", { size: 14 })}GDP${o.gdp_year ? ` (${gdpYearLabel(o.gdp_year)})` : ""}</span><span><b>${approx(o, "gdp")}${money(o.gdp)}</b>${
         o.population ? `<span class="cmp">${approx(o, "gdp_per_capita")}${money(o.gdp / o.population)} per person</span>` : ""}</span></div>`
     : "";
 

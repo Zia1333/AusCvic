@@ -126,3 +126,20 @@ export const landCover = (k) => PCT_COVER[current.region]?.[k] || null;
 /** The source id the land-cover shares come from (sources.json), and the bare-ground wording for "other". */
 export const landSource = () => (current.region === REGION.AU ? "dea_land_cover" : "nlcd");
 export const landOtherLabel = () => (current.region === REGION.AU ? "Other (bare ground, rock, sand and dry lake beds)" : "Other (barren rock, sand, ice)");
+
+// --- dates ------------------------------------------------------------------------------------------------------------
+// AU GDP is by financial year: gdp_year is the year it ends (2026 → "2025–26", DATA_CONTRACTS.md "AU M1"). The US
+// keeps calendar years.
+export function gdpYearLabel(y) {
+  if (!Number.isFinite(+y) || y === null || y === "") return "";
+  return current.region === REGION.AU ? `${+y - 1}–${String(+y % 100).padStart(2, "0")}` : String(y);
+}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-10" → "Oct 2026" (any other text is returned as it is). */
+export function monthLabel(period) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(period || ""));
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${MONTHS[+m[2] - 1]} ${m[1]}` : String(period || "");
+}
+/** A Labour Force rate's label from `unemployment_latest`: "Oct 2026 (trend)". */
+export const labourForceLabel = (ul) =>
+  `${monthLabel(ul?.period) || "latest"}${ul?.basis ? ` (${String(ul.basis).toLowerCase()})` : ""}`;

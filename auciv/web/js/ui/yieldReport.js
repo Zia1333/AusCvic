@@ -7,7 +7,7 @@ import { compact, dollars, esc, int, money, pct, isMoneyUnit } from "../format.j
 import { hasIcon } from "../icons.js";
 import { icon, glyph } from "./icon.js";
 import { DISTRICT_ICON } from "./infoPanel.js";
-import { L } from "../app/locale.js";
+import { L, gdpYearLabel, labourForceLabel } from "../app/locale.js";
 import { approx } from "../app/estimates.js";
 
 export const METRO_MIN = 250000; // metros in growth / specialisation / per-person rankings
@@ -76,7 +76,7 @@ export function statDefs(nation) {
   // (`unemployment_latest`, seasonally adjusted); the leaderboards rank the Census rate, the one cities also have.
   const ul = !us && n.unemployment_latest && fin(n.unemployment_latest.rate) ? n.unemployment_latest : null;
   const unempDesc = us ? "Unemployed ÷ civilian labour force (ACS B23025)."
-    : ul ? `ABS Labour Force, ${ul.period || "latest month"}${ul.basis ? `, ${ul.basis}` : ""}. The rankings use the Census ${cy} rate (unemployed ÷ labour force, people 15+), which cities also have${fin(n.unemployment) ? `: ${pct(n.unemployment)} for ${L().country}` : ""}.`
+    : ul ? `ABS Labour Force, ${labourForceLabel(ul)}. The rankings use the Census ${cy} rate (unemployed ÷ labour force, people 15+), which cities also have${fin(n.unemployment) ? `: ${pct(n.unemployment)} for ${L().country}` : ""}.`
       : fin(n.unemployment) ? `Census ${cy}: unemployed ÷ labour force, people 15+.` : pending("Unemployment");
   const popDesc = us ? "Residents (ACS B01003)."
     : fin(n.population) ? `Estimated resident population (ABS ERP, 30 June${nation?.year ? ` ${nation.year}` : ""}).` : pending("Population");
@@ -88,7 +88,7 @@ export function statDefs(nation) {
     ...yields,
     {
       key: "unemployment", label: "Unemployment", name: "Unemployment rate", color: "#e8dcc0", iconId: "unemployment", emoji: "😐",
-      unit: "rate", description: unempDesc, source: ul ? `ABS Labour Force ${ul.period || ""}; rankings: ${nation?.vintage || ""}`.trim() : nation?.vintage || "",
+      unit: "rate", description: unempDesc, source: ul ? `ABS Labour Force, ${labourForceLabel(ul)}; rankings: ${nation?.vintage || ""}` : nation?.vintage || "",
       value: ul ? ul.rate : n.unemployment ?? null,
     },
   ];
@@ -255,9 +255,9 @@ function reportGold(rep, nation, n, st, metros) {
   const pp = ratio(rep.total, n.population);
   // GDP and population can come from different years (BEA GDP lags the ACS by a year): say which.
   const popYear = fin(nation.year) ? nation.year : null;
-  const years = n.gdp_year && popYear && n.gdp_year !== popYear ? `${n.gdp_year} GDP ÷ ${popYear} residents` : "GDP ÷ residents";
+  const years = n.gdp_year && popYear && n.gdp_year !== popYear ? `${gdpYearLabel(n.gdp_year)} GDP ÷ ${popYear} residents` : "GDP ÷ residents";
   if (pp != null) rep.context.push(`${money(pp)} per person (${years})`);
-  if (n.gdp_year) rep.context.push(L().region === "au" ? `Financial year ending ${n.gdp_year}, current prices` : `Year ${n.gdp_year}, current dollars`);
+  if (n.gdp_year) rep.context.push(L().region === "au" ? `Financial year ${gdpYearLabel(n.gdp_year)}, current prices` : `Year ${n.gdp_year}, current dollars`);
 
   const rows = Object.entries(n.gdp_by_industry || {})
     .filter(([, v]) => fin(v))

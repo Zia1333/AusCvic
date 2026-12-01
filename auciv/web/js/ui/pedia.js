@@ -3,7 +3,7 @@ import { resolveTables } from "../terrain.js";
 import { esc } from "../format.js";
 import { parseHex, luminance } from "../color.js";
 import { icon, glyph } from "./icon.js";
-import { L } from "../app/locale.js";
+import { L, gdpYearLabel } from "../app/locale.js";
 
 // Land-cover key (world.json tables.cover[].key, US or AU) → a small icon beside its row.
 const COVER_ICON = {
@@ -180,7 +180,7 @@ function auYields(data, { h2, cite, hasStats, pending }) {
       Australia's GDP). For each industry division, the state's gross value added is shared out by the city's share of the
       state's Census ${cy} jobs in that industry, <b>counted where people work</b> (not where they live); ownership of
       dwellings is shared by population, and taxes less subsidies by all jobs. Summed over the industries, that is the
-      city's estimate${gy ? ` for the financial year ending ${esc(String(gy))}` : ""}.</p>
+      city's estimate${gy ? ` for the financial year ${esc(gdpYearLabel(gy))}` : ""}.</p>
       <p class="muted">Assumes output per worker in an industry is the same across a state, and mixes ${cy} jobs with the
       GSP year. A city that is a whole state or territory (Canberra, the ACT) gets that territory's published GSP, with no ≈.
       ${nCities ? `In this build ${est} of the ${nCities} cities carry the estimate.` : ""}</p>
