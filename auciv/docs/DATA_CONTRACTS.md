@@ -17,6 +17,9 @@
   regenerated (`irsd` source id, `deciles`, counties `irsd`/`irsd_decile`). `commute` icon **`l-transit`**; ramps
   run low value → high value (`irsd`: more disadvantaged at `ramp[0]`). **Then dropped again: no lens key
   `deciles`** (a hex mixes SA2s, so a hex decile is not defined); the SA2 decile stays in counties.json.
+  Build details: Lord Howe Island excluded (more than 8 hex rings from land); SA2 → LGA falls back to points up to
+  10 km away; usd hex values under $10,000 (rent) round to whole dollars; null-share WARN at 5%; city member
+  population sums FAIL beyond 0.1%.
 
 * 2026-12-01 **AU M2 contract** (lenses, small areas, tooltips, Almanac), see "AU M2" under "Australian region (AU)".
   lenses.json: AU lens set of 15 (+ `home`, `disasters` if their sources are vetted) with fixed ids, groups,
@@ -581,9 +584,9 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
 
 * Small areas: ASGS 2021 SA2s from `abs_sa2_2021` (SA2_GEN polygons; the **representative point** of an SA2 is its
   ABS `SA2_PT` point, layer 2 of the same service). **Excluded**: pseudo-SA2s with no geometry
-  (codes ending 9499 "No usual address", 9799 "Migratory - Offshore - Shipping", `ZZZZZZZZZ`), and SA2s whose
-  representative point is outside the map box (Christmas Island, Cocos (Keeling) Islands, Norfolk Island,
-  Lord Howe Island). Jervis Bay (901031003) is mapped and reported under `"NSW"`, as for ownership. The build prints
+  (codes ending 9499 "No usual address", 9799 "Migratory - Offshore - Shipping", `ZZZZZZZZZ`), Other Territories
+  SA2s except Jervis Bay (Christmas Island, Cocos (Keeling) Islands, Norfolk Island), and SA2s whose representative
+  point is off the grid or more than 8 hex rings from AU land (Lord Howe Island). Jervis Bay (901031003) is mapped and reported under `"NSW"`, as for ownership. The build prints
   the excluded codes; they are in no file.
 * **world.json (AU, from M2)**: `counties` = the mapped SA2s in ascending code order, `{"geoid": "801011001", "name":
   "Aranda"}` (ABS name verbatim); `county[cell]` = index of the SA2 containing the cell centre, −1 on water, foreign
@@ -603,7 +606,8 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
   them noise) or when the ABS publishes no figure. A Census **median of 0** (G02, SA2s with no or very few people)
   means "not available" and is **null**. SEIFA: the 101 real SA2s the ABS leaves unscored (`Table 6`) are null.
 * LGA-only data (disasters) reaches SA2s first: an SA2 takes the value of the ASGS 2021 LGA (`abs_lga_2021` LGA_GEN)
-  that contains its representative point (nearest LGA polygon if the point is in none); the SA2 value is then spread
+  that contains its representative point (if none does, the LGA found at the nearest of 12 points on rings of
+  1, 2, 5 and 10 km around it; else null); the SA2 value is then spread
   like any other (people-weighted mean). DRFA rows carry ASGS 2021 LGA codes, so no name matching is needed.
 
 **lenses.json (AU M2).** The US shape (keys, formats, categorical rules above under "lenses.json") with these additions:
@@ -642,10 +646,11 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
   counts; density = ERP Australia ÷ Australia's area), `"definition"` = fixed by the index (IRSD: 1,000), `"map"` =
   computed over all AU land samples (land lenses). For a category lens `value` is the category index of Australia's
   largest. `disasters` has `null` (no national figure). The UI shows it as "Australia: …" in the legend and tooltip.
-* **Rounding** of hex values: pct 3 decimals; years, float 1 decimal; usd nearest 100; index, int, category whole
-  numbers; density 1 decimal (2 under 10). `residents` whole numbers.
+* **Rounding** of hex values: pct 3 decimals; years, float 1 decimal; usd nearest 100 from $10,000 up, else whole
+  dollars (weekly rent); index, int, category whole numbers; density 1 decimal (2 under 10). `residents` whole numbers.
 * **Null handling**: `null` on every non-AU cell and as stated in the method; never 0 for unknown. `check` WARNs when
-  more than 1% of AU land cells are null for a lens that is not a land lens.
+  more than 5% of AU land cells are null for a lens that is not a land lens (as the US `LENS_NULL_WARN`; huge
+  near-empty SA2s such as SA's "Western", 144 people over about 85 hexes, are null for ratios below 50).
 * **A dropped lens is simply absent**: no placeholder, no null array; a group left empty is left out of `groups`.
   Readers must look lenses up by id (the default quick row `density, income, bachelors` skips missing ids) and never by
   position. The order of the present lenses is the order of the table.
@@ -747,7 +752,8 @@ household income $1,746/week, rent $375/week; IRSD 1,000); no lens carries `deci
 `faith_tradition` are the ids above in order; `residents` shape (ints ≥ 0, null off AU land) and its total within
 0.5% of Σ counties.json `population`; groups not empty. counties.json: the AU columns in order, 9-digit non-pseudo
 `geoid`s, rows ascending (= world.json `counties`), `cbsa` consistent with cities.json, every city member present,
-city population sums, size budgets.
+city population sums (FAIL beyond 0.1%), size budgets. world.json AU: `counties` mapped SA2s in ascending order and
+`county` −1 off land.
 
 ## cities.json
 
