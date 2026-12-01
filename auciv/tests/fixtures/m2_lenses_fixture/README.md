@@ -7,10 +7,10 @@ wobble; SA2 people and incomes are round numbers. Only the AU grid and land cell
 names and ABS areas are real. Both files carry a top-level `_fixture` marker and every description starts with
 "FIXTURE (fake values)". Never copy these files into `web/data/`.
 
-- `lenses.json`: 4 lenses, one per kind: `density` (int, log, `estimate: true`), `irsd` (index), `bachelors` (pct),
+- `lenses.json`: 4 lenses, one per kind: `density` (int, log, `estimate: true`), `irsd` (index, with `deciles`), `bachelors` (pct),
   `faith_tradition` (category, the 9 AU categories), plus `method`, `national` per lens and `residents` per hex.
   Values cover every AU land cell of the committed world.json grid.
-- `counties.json`: 10 SA2 rows (the 9 AU M2 columns) for 2 cities: Townsville (3017) and Canberra (8ACTE). It is a
+- `counties.json`: 10 SA2 rows (the 9 AU M2 columns + the optional `irsd`, `irsd_decile`) for 2 cities: Townsville (3017) and Canberra (8ACTE). It is a
   partial file: the real one has every mapped SA2 (about 2,450) and world.json `counties` lists them.
 
 Regenerate with `uv run python tests/make_m2_fixture.py`; `tests/test_m2_fixture.py` checks the files against the

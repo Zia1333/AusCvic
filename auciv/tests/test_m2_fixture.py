@@ -93,6 +93,11 @@ class M2FixtureTest(unittest.TestCase):
         self.assertTrue(self.broken(lambda d: d["lenses"].reverse()))
         self.assertTrue(self.broken(lambda d: d["groups"].pop()))
         self.assertTrue(self.broken(lambda d: d.pop("method")))
+        self.assertTrue(self.broken(lambda d: by(d, "irsd").update(source="abs_seifa_2021")))
+        self.assertTrue(self.broken(lambda d: by(d, "irsd").update(national={"value": 990, "label": "Australia",
+                                                                             "basis": "definition"})))
+        self.assertTrue(self.broken(lambda d: by(d, "irsd")["deciles"].reverse()))
+        self.assertTrue(self.broken(lambda d: by(d, "bachelors").update(deciles=[1] * 9)))
         self.assertTrue(self.broken(lambda d: d["residents"]["values"].__setitem__(0, 5)))  # cell 0 is not land
 
     def test_dropped_lens_is_fine(self):
@@ -111,6 +116,7 @@ class M2FixtureTest(unittest.TestCase):
         self.assertTrue(bad(lambda d: d["rows"][0].__setitem__(7, "8ACTE")))  # wrong city
         self.assertTrue(bad(lambda d: d["rows"][0].__setitem__(5, 1.0)))  # density != population / area
         self.assertTrue(bad(lambda d: d["columns"].append("poverty")))
+        self.assertTrue(bad(lambda d: d["rows"][0].__setitem__(10, 11)))  # decile out of range
         full = fails(K.check_au_m2_counties, self.counties, self.ctx, self.cities, complete=True)
         self.assertTrue(any("no row" in m for m in full))  # a partial file fails the full rules
 

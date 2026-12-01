@@ -120,8 +120,9 @@ def main() -> None:
                     "national": national, "values": values})
         return out
 
+    deciles = [880, 920, 950, 975, 1000, 1020, 1040, 1060, 1085]  # fake cut points
     cats = [{"id": i, "name": nm, "color": col, "description": ds} for i, nm, col, ds in FAITH_CATEGORIES]
-    lenses = {
+    lenses_doc = {
         "_fixture": FIXTURE,
         "vintage": "Census 2021 (SA2) · ERP 2025",
         "method": METHOD,
@@ -132,12 +133,13 @@ def main() -> None:
                  ["#1b1035", "#4b2377", "#9a3b8a", "#e0645e", "#f9b24a", "#fff3a8"], "neutral", "abs_erp_regional",
                  "Residents per km² of land: each SA2's people (ERP at 30 June 2025) spread over its hexes by area share.",
                  density, national={"value": 3.4, "label": "Australia", "basis": "published"}, estimate=True),
-            lens("irsd", "prosperity", "SEIFA disadvantage", "l-irsd", "⚖️", "IRSD score (Australia ≈ 1,000)", "index",
+            lens("irsd", "prosperity", "Disadvantage (SEIFA IRSD)", "l-irsd", "⚖️",
+                 "IRSD score: higher = less disadvantaged", "index",
                  "linear", ["#3a1c0b", "#7a4413", "#b8781f", "#e3b23c", "#f6e27f", "#fffbe0"], "good",
-                 "abs_seifa_2021",
+                 "abs_seifa_2021_sa2",
                  "ABS SEIFA 2021 Index of Relative Socio-economic Disadvantage score of the SA2s in each hex, weighted "
                  "by people. Higher means less disadvantaged.", irsd,
-                 note="A relative index, not a poverty rate: low scores mean more disadvantage.",
+                 note="Higher score = less disadvantaged. An area index, not a poverty rate.",
                  national={"value": 1000, "label": "Australia", "basis": "definition"}),
             lens("bachelors", "knowledge", "Degrees", "l-degrees", "🎓",
                  "adults 25+ with a bachelor degree or higher", "pct", "linear",
@@ -158,6 +160,8 @@ def main() -> None:
         },
     }
 
+    next(l for l in lenses_doc["lenses"] if l["id"] == "irsd")["deciles"] = deciles
+    lenses = lenses_doc
     fields = [
         ("geoid", "SA2 code", "text", None, "abs_sa2_2021", "ASGS 2021 SA2 code (9 digits)."),
         ("name", "Name", "text", None, "abs_sa2_2021", "ABS SA2 name."),
@@ -169,12 +173,16 @@ def main() -> None:
          FAKE + "Census 2021 median total household income, $/week × 52."),
         ("cbsa", "City", "text", None, "abs_m1_city_set", "The cities.json id whose counties list this SA2, or null."),
         ("cell", "Cell", "int", None, "abs_sa2_2021", "The AU land cell holding the SA2's representative point."),
+        ("irsd", "IRSD", "index", "IRSD score", "abs_seifa_2021_sa2", FAKE + "SEIFA 2021 IRSD score."),
+        ("irsd_decile", "IRSD decile", "int", "decile", "abs_seifa_2021_sa2", FAKE + "Decile within Australia."),
     ]
     state = {"3": "QLD", "8": "ACT"}
     rows = []
     for code, name, area, city, pop, inc in SA2:
         area = round(area, 2 if area < 10 else 1)
-        rows.append([code, name, state[code[0]], pop, area, dens_round(pop / area), inc, city, city_cell[city]])
+        score = round(900 + inc / 1000, 1)
+        rows.append([code, name, state[code[0]], pop, area, dens_round(pop / area), inc, city, city_cell[city],
+                     score, 1 + sum(1 for d in deciles if d <= score)])
     counties = {
         "_fixture": FIXTURE,
         "vintage": f"Census 2021 · ERP {YEAR}",
@@ -184,7 +192,7 @@ def main() -> None:
         "rows": rows,
     }
     for c in counties["fields"]:
-        if c["key"] == "income":
+        if c["key"] in ("income", "irsd"):
             c["higher_is"] = "good"
 
     OUT.mkdir(parents=True, exist_ok=True)
