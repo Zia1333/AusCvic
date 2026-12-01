@@ -67,9 +67,11 @@ export function formatLensTick(lens, t, k = -1) {
   // Fractional densities are wide ("0.08 /km²"): only the last tick keeps the unit, so five ticks never overprint.
   if (lens.scale === "log" && k >= 0 && k < 4) s = s.replace(/ \/km²$/, "");
   const zero = Number.isFinite(v) && Math.abs(v) < 1e-9;
-  if (zero) s = s.replace(/^(\$?)0\.0+(?!\d)/, (_, d) => d + "0");
+  if (zero) s = s.replace(/^((?:A\$|\$)?)0\.0+(?!\d)/, (_, d) => d + "0");
+  // No ≥ on an end that is the measure's own bound: a share's 100% or a "per 100" rate's 100 (faith) cannot be exceeded.
+  const atMax = (lens.format === "pct" && lens.domain?.[1] >= 1) || (/\bper 100\b/.test(lens.unit || "") && lens.domain?.[1] >= 100);
   if (k === 0 && !zero) s = "≤ " + s;
-  else if (k === 4) s = "≥ " + s;
+  else if (k === 4 && !atMax) s = "≥ " + s;
   return s;
 }
 
