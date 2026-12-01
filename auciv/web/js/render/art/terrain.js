@@ -72,7 +72,7 @@ import { hash01 } from "../../hex.js";
 import { ART, REGION, ZONE } from "../../terrain.js";
 import { FOREIGN } from "../../world.js";
 import { css, mix, shade, parseHex } from "../../color.js";
-import { cityIsDot, metroSpill, SUBURB_ART } from "./city.js";
+import { cityIsDot, CITY_DOT_RPX, metroSpill, SUBURB_ART } from "./city.js";
 import { lodFor, atLeast } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite, makePattern, wrapDraw, rng, spriteStats } from "./sprites.js";
 
@@ -128,7 +128,10 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, saltPan
   // Bridges join relief across neighbouring hexes; a lone specimen hex (the dev gallery) is drawn without them.
   bridges = bridges ?? !(Array.isArray(cells) && cells.length === 1);
   const env = { w, R, Rpx, lod, upx, bridges, ground: null, upright: null, memo: new Map() };
-  const plans = planCache(w, `${lod}|${upx}|${Rpx}|${bridges}`);
+  // Plans see Rpx only through cityIsDot() (planCell: a city or metro-spill hex is left to the city tile), so they are
+  // keyed by its threshold band, not the exact zoom: every zoom between two thresholds in one sprite bucket shares
+  // one plan set (re-planning ~40k stamps cost 15-60 ms on each zoom settle and flight frame; docs/PERFORMANCE.md).
+  const plans = planCache(w, `${lod}|${upx}|${dotBand(Rpx)}|${bridges}`);
   for (const i of cells) {
     let pl = plans.get(i);
     if (!pl) {
@@ -167,7 +170,7 @@ export function drawGroundShapes(ctx, w, { s } = {}) {
   ctx.restore();
 }
 
-// Per-cell stamp plans depend only on the world, the cell and the zoom (lod, sprite bucket, Rpx for city tiles),
+// Per-cell stamp plans depend only on the world, the cell and the zoom (lod, sprite bucket, cityIsDot band),
 // so while the map pans at one zoom the static layer re-renders without re-planning the cells it has seen. A few
 // zooms are kept (main.js warms sprites for the next zoom steps in idle time, which plans those too), least
 // recently used first out, each capped at PLAN_CACHE_CELLS cells. Plans hold their sprites, so a palette change
@@ -180,6 +183,9 @@ let planCaches = new WeakMap(); // world → Map<zoom key, Map<cell, {g, u}>> (M
 export function clearTerrainPlans() {
   planCaches = new WeakMap();
 }
+// Which of the zoom bands between cityIsDot()'s thresholds Rpx is in: inside one band it gives the same answer for
+// every city (render/art/city.js CITY_DOT_RPX).
+const dotBand = (Rpx) => CITY_DOT_RPX.filter((t) => Rpx >= t).length;
 function planCache(w, key) {
   let byKey = planCaches.get(w);
   if (!byKey) planCaches.set(w, (byKey = new Map()));
