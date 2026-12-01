@@ -141,6 +141,25 @@ function auBase(f) {
   return lines.join("<br>");
 }
 
+// A cluster of 3+ bases in one hex: the bases grouped by branch (Army, Navy, Air Force, Joint), each with the locality
+// its ≈ point is at. Service, name and locality only, as for a single base.
+const BRANCH_ORDER = ["army", "navy", "air", "joint"];
+const BRANCH_PLURAL = { army: "Army bases", navy: "Navy bases", air: "Air Force bases", joint: "Joint bases" };
+function auCluster(c) {
+  const members = (c.members || []).map((i) => i.data);
+  const states = [...new Set(members.map((f) => f.state).filter(Boolean))].join(", ");
+  const lines = [`<b>${members.length} Defence bases</b> ${muted(esc(states))}`];
+  for (const k of BRANCH_ORDER) {
+    const list = members.filter((f) => (Object.hasOwn(AU_BASE_KINDS, fortKind(f.component)) ? fortKind(f.component) : "joint") === k);
+    if (!list.length) continue;
+    lines.push(`<b>${esc(BRANCH_PLURAL[k])}</b>`);
+    for (const f of list) lines.push(`${esc(f.name)}${f.locality ? ` ${muted(`· ${esc(f.locality)}`)}` : ""}`);
+  }
+  if (members.some((f) => APPROX(f))) lines.push(muted("≈ Each is placed at the centre of its locality, not the base itself"));
+  lines.push(muted("Zoom in or click to see each base"));
+  return lines.join("<br>");
+}
+
 function auRoute(rt, m) {
   const r = rt.route;
   const t = m.data.trade || {};
@@ -193,6 +212,9 @@ export const tips = {
     if (a.cargo_lbs != null) lines.push(`All-cargo landed weight ${num(a.cargo_lbs)} lb`);
     lines.push(muted("FAA CY enplanements and all-cargo data."));
     return lines.join("<br>");
+  },
+  cluster(c) {
+    return auCluster(c);
   },
   fort(f, m) {
     if (isAU(m)) return auBase(f);

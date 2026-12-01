@@ -8,8 +8,8 @@
 // name plates 68 (forts and wonders laid out together, clear of city banners and City View district plaques), trade
 // routes 85 (above resources, under state names). Everything is drawn into the cached static map; nothing animates.
 import { drawRoads, drawRail, drawPort, drawAirport, drawTradeRoutes, hitRoute, ROAD_MIN_RPX } from "../../render/art/improvements.js";
-import { drawFort, drawBaseAU, drawRestricted, drawProtected, drawWonder, drawPlaque, drawApproxChip } from "../../render/art/sites.js";
-import { visibleSites, siteSize, hitSites } from "./model.js";
+import { drawFort, drawBaseAU, drawBaseCluster, drawCountBadge, drawReefRibbon, drawRestricted, drawProtected, drawWonder, drawPlaque, drawApproxChip } from "../../render/art/sites.js";
+import { visibleSites, siteSize, hitSites, fortItems } from "./model.js";
 import { esc } from "../../format.js";
 
 const inVp = (it, vp, padKm) => it.x > vp.x0 - padKm && it.x < vp.x1 + padKm && it.y > vp.y0 - padKm && it.y < vp.y1 + padKm;
@@ -21,17 +21,24 @@ const APPROX_MIN_RPX = 22;
 function drawSites(ctx, vp, o, list, paint) {
   const s = vp.s;
   const pad = 90 / s;
-  const approx = [];
+  const approx = [], badges = [];
   for (const it of list) {
     if (!inVp(it, vp, pad)) continue;
     const size = siteSize(it, o.Rpx) / s;
     if (it.dim) ctx.globalAlpha = 0.5;
     paint(it, size);
     ctx.globalAlpha = 1;
-    if (it.approx && o.Rpx >= APPROX_MIN_RPX) approx.push([it, size * s]);
+    // one ≈ chip per cluster, none on its fanned-out members (each says ≈ in its tooltip)
+    const member = !!it.cluster && it.cluster !== true;
+    if (it.approx && !member && o.Rpx >= APPROX_MIN_RPX) approx.push([it, size * s]);
+    if (it.cluster === true) badges.push([it, size * s]);
   }
-  if (!approx.length) return;
+  if (!approx.length && !badges.length) return;
   o.screen();
+  for (const [it, px] of badges) {
+    const [sx, sy] = o.toScreen(it.x, it.y);
+    drawCountBadge(ctx, sx + px * 0.36, sy - px * 0.34, `×${it.members.length}`);
+  }
   for (const [it, px] of approx) {
     const [sx, sy] = o.toScreen(it.x, it.y);
     drawApproxChip(ctx, sx + px * 0.36, sy + px * 0.3, Math.max(10, Math.min(15, px * 0.3)));
@@ -69,6 +76,16 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     draw(ctx, vp, w, o) {
       ctx.globalAlpha = lensAlpha(o);
       drawRail(ctx, m.net, vp, o);
+    },
+  };
+  // AU M4: the Great Barrier Reef's offshore turquoise patches (STYLE_AU §5.3), under the sites, with the wonders.
+  const reef = {
+    id: "reef", z: 57, minRpx: 0,
+    visible: () => !!on.wonders && m.reefCells.length > 0,
+    sig: ver,
+    draw(ctx, vp, w, o) {
+      if (o.lens) return; // a lens owns the water colours too
+      drawReefRibbon(ctx, m.reefCells, m.w.grid, vp, o);
     },
   };
   const protectedLand = {
@@ -115,18 +132,30 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     id: "forts", z: 66, minRpx: 8,
     visible: () => !!on.military && m.installations.length > 0,
     sig: ver,
-    list: (Rpx) => visibleSites(m, "forts", m.installations, Rpx),
+    list: (Rpx) => visibleSites(m, "forts", fortItems(m), Rpx),
     draw(ctx, vp, w, o) {
       drawSites(ctx, vp, o, forts.list(o.Rpx), (it, size) => {
-        // AU M4: one generic base glyph per branch (no tier, status or airfield variants: the data has none)
-        if (it.au) drawBaseAU(ctx, it.fort, it.x, it.y, size);
+        // AU M4: one generic base glyph per branch (no tier, status or airfield variants: the data has none); 3+ bases
+        // in one hex draw as one cluster glyph until R 40 px or a click opens it
+        if (it.cluster === true) drawBaseCluster(ctx, it.fort, it.x, it.y, size);
+        else if (it.au) drawBaseAU(ctx, it.fort, it.x, it.y, size, { inland: !!it.inlandNavy });
         else drawFort(ctx, it.fort, it.x, it.y, size, { tier: it.tier, joint: !!it.data.joint, muted: !!it.muted, coastal: it.coastal, airfield: !!it.airfield });
       });
     },
     warm(ctx, vp, w, o) { forts.draw(ctx, vp, w, o); },
     hit: (x, y, Rpx) => hitSites(forts.list(Rpx), x, y, Rpx, grid()),
-    // AU M4: a base's tip is its service, name, state and ≈ only (user decision), so no placement note is added.
-    tooltip: (it) => (it.au ? tips.fort?.(it.data, m) ?? null : moved(it, tips.fort?.(it.data, m) ?? null)),
+    // AU M4: a base's tip is its service, name, state and ≈ only (user decision), so no placement note is added; a
+    // cluster's lists its bases by branch with their localities.
+    tooltip: (it) => (it.cluster === true ? tips.cluster?.(it, m) ?? null
+      : it.au ? tips.fort?.(it.data, m) ?? null : moved(it, tips.fort?.(it.data, m) ?? null)),
+    // a click opens a cluster into its single bases (or closes it again)
+    click(it) {
+      if (it?.cluster !== true) return false;
+      m.toggleCluster(it);
+      app?.invalidate?.();
+      app?.requestDraw?.();
+      return true;
+    },
   };
   const wonders = {
     id: "wonders", z: 67, minRpx: 2.4,
@@ -240,5 +269,5 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     o.world();
   }
 
-  return [roads, rail, protectedLand, restricted, hubs, forts, wonders, plates, trade];
+  return [roads, rail, reef, protectedLand, restricted, hubs, forts, wonders, plates, trade];
 }
