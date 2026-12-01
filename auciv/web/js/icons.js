@@ -883,6 +883,40 @@ const RAW = {
       F(circle(12, 15.4, 6.8) + star(12, 15.6, 4, 0.42)),
     ],
   },
+  // ---- AU lenses (DATA_CONTRACTS "AU M2"); the other AU lenses reuse the US glyphs above
+  'l-irsd': {
+    // SEIFA disadvantage: a balance (relative standing), level pans; no money or poverty imagery
+    bg: '#3f5a4a',
+    paths: [
+      T('M1.8 13.4h6.4a3.2 3.2 0 0 1-6.4 0Z' + 'M15.8 13.4h6.4a3.2 3.2 0 0 1-6.4 0Z'),
+      S('M5 7L2.2 13.4M5 7l2.8 6.4M19 7l-2.8 6.4M19 7l2.8 6.4', 1.2),
+      F(rrect(6.8, 19.4, 10.4, 2.6, 1) + rrect(11, 5.4, 2, 14.4, 0.6) + rrect(3, 5.4, 18, 1.9, 0.9) + circle(12, 4.2, 1.7)),
+      S('M1.8 13.4h6.4M15.8 13.4h6.4', 1.4),
+    ],
+  },
+  'l-health': {
+    // long-term conditions: a stethoscope (STYLE_AU §5.4: no red cross or plus sign)
+    bg: '#2f5f6b',
+    paths: [
+      T(circle(19.2, 11.6, 4)),
+      S('M5.2 3v4.6a5.6 5.6 0 0 0 11.2 0V3', 2.2),
+      F(circle(5.2, 2.6, 1.5) + circle(16.4, 2.6, 1.5)),
+      S('M10.8 13.2v3a4.2 4.2 0 0 0 8.4 0v-1.6', 2.2),
+      F(circle(19.2, 11.6, 2.9)),
+      D(circle(19.2, 11.6, 1.1), 1.1),
+    ],
+  },
+  'l-rent': {
+    // median weekly rent: a house with a week-to-view calendar page in front (the recurring payment)
+    bg: '#6b5a2f',
+    paths: [
+      T(HOUSE),
+      F(rrect(6.4, 9.8, 11.2, 11.6, 1.4)),
+      S('M9.4 8.4v3.2M14.6 8.4v3.2', 1.8),
+      D('M8.2 13.6h7.6', 1.2),
+      D(circle(9.4, 16.2, 0.5) + circle(12, 16.2, 0.5) + circle(14.6, 16.2, 0.5) + circle(9.4, 18.8, 0.5) + circle(12, 18.8, 0.5), 1.2),
+    ],
+  },
   // lens groups (ui/lenses.js and ui/pedia.js look up `g-<group id>`)
   'g-faith': {
     bg: '#5a3a7a',
@@ -941,6 +975,10 @@ export const ALIASES = {
   'm-fort': 'm-army',
   'w-natural': 'w-park',
   'l-faith_tradition': 'l-faith-tradition',
+  // AU lens id variants (DATA_CONTRACTS "AU M2": farmland is named Cropland, irsd is SEIFA)
+  'l-seifa': 'l-irsd',
+  'l-cropland': 'l-farmland',
+  'l-rents': 'l-rent',
   'd-commercial_hub': 'd-commercial-hub',
   'd-industrial_zone': 'd-industrial-zone',
   'd-theater_square': 'd-theater-square',
