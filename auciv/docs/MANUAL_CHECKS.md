@@ -12,12 +12,27 @@ whole country only when the viewer opens them (top-bar button, council, tabs) or
 | # | Do | Expect |
 |---|----|--------|
 | 1 | Open `/#state=2&at=3714,3276,2.61&advisor=land` in a new tab, wait 3 s | Land advisor open, Victoria selected, and `[__app.cam.x, __app.cam.y, Math.log2(__app.cam.scale / __app.cam.fitScale)]` is `3714, 3276, 2.61`; the address bar keeps the same `at=` |
-| 2 | Repeat 1 at phone width (700 px or less) | Same camera; the advisor is a bottom sheet |
+| 2 | Repeat 1 at phone width (700 px or less) | Same camera; the advisor is a bottom sheet with tabs "Advisor · Land" and "State · Victoria" above it (see below) |
 | 3 | From 1, set `location.hash = "at=3000,2500,1.5"` | Advisor closes, selection clears, camera flies to `3000, 2500, 1.5` (not the home view) |
 | 4 | Set `location.hash = "at=3714,3276,2.61&advisor=land"` | Advisor opens, camera at `3714, 3276, 2.61` (no nation framing) |
 | 5 | Browser Back | Advisor closes, camera back at `3000, 2500, 1.5` |
 | 6 | Set `location.hash = "advisor=land"` | Advisor opens and frames the whole country beside the dock |
 | 7 | Close it, pan somewhere, click the top-bar Advisors button, then click it again | Opens framed on the country; closing flies back to where you were |
+
+## Phone width (390 x 844 and 492 x 844)
+
+Use DevTools device mode, or an iframe of that size on the same origin (`__app` is then `frame.contentWindow.__app`).
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | Load `/` at 390 px | The top bar fits with no sideways scrolling (`topbar.scrollWidth == clientWidth`): emblem, Search, the yields (they scroll on their own, with a fade at the right) and a "More" button (three dots) at the right edge |
+| 2 | Tap More | A menu with Advisors, Share, Help and Almanac, each labelled. Arrow keys move through it; Esc or a tap outside closes it and focus returns to More |
+| 3 | More, then Share | The Share popover opens under the More button |
+| 4 | Open `/#state=4&advisor=land` in a new tab | One bottom sheet with two tabs above it, "Advisor · Land" and "State · South Australia"; the hash keeps `state=4` and `advisor=land`. The camera is at the home zoom (`at=…,0`), never below it, and More shows a gold dot (an advisor is open) |
+| 5 | Tap each tab | That sheet comes to the front; the hash does not change |
+| 6 | With the advisor in front, tap a state on the map | The state's sheet comes to the front with the new name on its tab |
+| 7 | Close the state (✕ or swipe down) | The tabs go away and the advisor sheet is shown alone; More, Advisors closes the advisor and the map returns home |
+| 8 | Widen past 700 px | No tabs, no More button; the advisor dock is on the left and the state panel on the right as before |
 
 ## Advisor hover label
 
