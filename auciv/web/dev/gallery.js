@@ -821,7 +821,7 @@ function renderIcons() {
 const AU_LENS_ICONS = [
   ["density", "l-people", "Population"], ["age", "l-age", "Median age"], ["foreign_born", "l-foreign-born", "Born overseas"],
   ["veterans", "l-veterans", "Veterans"], ["income", "l-income", "Income"], ["rent", "l-rent", "Rent"],
-  ["irsd", "l-irsd", "SEIFA disadvantage"], ["bachelors", "l-degrees", "Degrees"], ["commute", "l-commute", "Public transport"],
+  ["irsd", "l-irsd", "SEIFA disadvantage"], ["bachelors", "l-degrees", "Degrees"], ["commute", "l-transit", "Public transport"],
   ["homeownership", "l-homeownership", "Homeowners"], ["health", "l-health", "Long-term conditions"], ["faith", "l-faith", "Religion"],
   ["faith_tradition", "l-faith-tradition", "Largest religion"], ["disasters", "l-disasters", "Disasters"],
   ["forest", "l-forest", "Forest"], ["farmland", "l-farmland", "Cropland"], ["developed", "l-developed", "Built-up"],

@@ -906,6 +906,17 @@ const RAW = {
       D(circle(19.2, 11.6, 1.1), 1.1),
     ],
   },
+  'l-transit': {
+    // AU commute = public transport: a tram front with its pantograph (the US l-commute car stays for the US)
+    bg: '#2f5a7a',
+    paths: [
+      T(rrect(6.4, 7, 11.2, 6.6, 1.2)),
+      S('M12 4.4V2.2M8.6 1.4h6.8', 1.4),
+      F(rrect(4.4, 4.4, 15.2, 15.6, 3) + rrect(6.4, 7, 11.2, 6.6, 1.2) + circle(8.4, 16.8, 1.3) + circle(15.6, 16.8, 1.3)),
+      F(rrect(6.2, 19.4, 3.2, 2.8, 0.8) + rrect(14.6, 19.4, 3.2, 2.8, 0.8)),
+      D('M12 7v6.6M10.6 16.8h2.8', 1.1),
+    ],
+  },
   'l-rent': {
     // median weekly rent: a house with a week-to-view calendar page in front (the recurring payment)
     bg: '#6b5a2f',
