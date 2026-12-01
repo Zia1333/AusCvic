@@ -15,8 +15,8 @@ from collections import Counter
 from ..core.geo import Shape, ShapeIndex
 from ..core.store import load_interim, load_interim_payload, write_web
 from ..core.paths import WEB_DATA
-from .au_sa2 import place_sa2, spread_weights, state_abbr, world_frame
-from .lenses import DOMAIN_NOTE, percentile_domain
+from .au_sa2 import hex_county, place_sa2, spread_weights, state_abbr, state_fips_of, world_frame
+from .au_scale import DOMAIN_NOTE, au_domain
 
 REQUIRES = ["world.json", "cities.json", "nation.json", "abs_sa2_2021", "abs_lga_2021", "abs_erp_regional",
             "abs_census_gcp_2021", "abs_seifa_2021_sa2", "nema_drfa_activations"]
@@ -38,14 +38,14 @@ FAITH_CATEGORIES = [
     {"id": "catholic", "name": "Catholic", "color": "#e3b23c", "description": "The Catholic Church."},
     {"id": "anglican", "name": "Anglican", "color": "#4f7cc0", "description": "The Anglican Church of Australia."},
     {"id": "uniting", "name": "Uniting Church", "color": "#8a5bb5", "description": "The Uniting Church in Australia."},
-    {"id": "other_christian", "name": "Other Christian", "color": "#c8643b",
+    {"id": "other_christian", "name": "Other Christian", "color": "#6b4423",
      "description": "Every other Christian group: Presbyterian and Reformed, Baptist, Pentecostal, Lutheran, "
      "Churches of Christ, Seventh-day Adventist, Latter-day Saints, Jehovah's Witnesses and others, incl. not further defined."},
     {"id": "orthodox", "name": "Orthodox", "color": "#2f9e95",
      "description": "Eastern Orthodox, Oriental Orthodox and the Assyrian Apostolic Church."},
     {"id": "islam", "name": "Islam", "color": "#5f9e3f", "description": "Islam."},
     {"id": "buddhism", "name": "Buddhism", "color": "#e88fb0", "description": "Buddhism."},
-    {"id": "hinduism", "name": "Hinduism", "color": "#b8326a", "description": "Hinduism."},
+    {"id": "hinduism", "name": "Hinduism", "color": "#d0452a", "description": "Hinduism."},
     {"id": "other", "name": "Other religions", "color": "#9a9aa8",
      "description": "Judaism, Sikhism, Australian Aboriginal Traditional Religions and other religious groups."},
 ]
@@ -60,7 +60,9 @@ METHOD = (
     "it that share of its people (Estimated Resident Population at 30 June {year}); an SA2 that no point hits (most "
     "city SA2s are far smaller than a hex) gives all its people to the hex holding its ABS centre point. A hex's "
     "residents and density are therefore estimates (≈). Every other lens is the people-weighted mean of the SA2 "
-    "values in the hex. SA2 values come from the 2021 Census, SEIFA 2021 and the DRFA activation list; the land "
+    "values in the hex. Colours span the 2nd–98th percentile of hexes by area and by residents, whichever reaches "
+    "further, and always include the Australian value, so both the outback and the inner cities get their own "
+    "colours; values beyond are drawn at the end colours. SA2 values come from the 2021 Census, SEIFA 2021 and the DRFA activation list; the land "
     "lenses come from the hex's own land cover. The ABS randomly adjusts small Census counts to protect privacy, so "
     "SA2 ratios with fewer than {min} people (or dwellings) in the denominator are left blank. Pseudo-areas (no "
     "usual address, offshore and shipping) and SA2s off the map (Christmas, Cocos (Keeling) and Norfolk Islands) "
@@ -139,7 +141,10 @@ def sa2_values(r: dict, weights: list[float]) -> dict:
     g = _g(r, "G49B:P_BachDeg_Total", "G49B:P_BachDeg_15_24", "G49B:P_GradDip_and_GradCert_Total",
            "G49B:P_GradDip_and_GradCert_15_24", "G49B:P_PGrad_Deg_Total", "G49A:P_PGrad_Deg_15_24")
     den = _g(r, *(f"G01:Age_{a}_yr_P" if a != "85ov" else "G01:Age_85ov_P" for a in AGES_25))
-    out["bachelors"] = _ratio(g[0] - g[1] + g[2] - g[3] + g[4] - g[5], sum(den)) if g and den else None
+    left = _g(r, "G49B:P_Lev_Edu_IDes_Total", "G49B:P_Lev_Edu_IDes_15_24", "G49B:P_Lev_Edu_NS_Total",
+              "G49B:P_Lev_Edu_NS_15_24")  # level inadequately described / not stated, 25+ (left out, as citizens)
+    out["bachelors"] = (_ratio(g[0] - g[1] + g[2] - g[3] + g[4] - g[5], sum(den) - (left[0] - left[1])
+                               - (left[2] - left[3])) if g and den and left else None)
     pt = _g(r, *(f"G62:{c}" for c in ("One_method_Train_P", "One_method_Bus_P", "One_method_Ferry_P",
                                        "One_met_Tram_or_lt_rail_P", "Two_methods_Train_Tot_P", "Two_methods_Bus_Tot_P",
                                        "Three_meth_Tr_2_oth_meth_P", "Three_met_Bs_2_ot_met_ex_tr_P")))
@@ -170,6 +175,18 @@ def hex_mean(parts: list[list[tuple[int, float]]], vals: list) -> list[float | N
                 num += vals[k] * p
                 den += p
         out.append(num / den if den else None)
+    return out
+
+
+def round_residents(raw: dict[int, float], size: int) -> list[int | None]:
+    """Whole residents per cell by largest remainder, so the cells add up exactly to the (whole) total."""
+    out: list[int | None] = [None] * size
+    floors = {i: math.floor(p) for i, p in raw.items()}
+    short = round(sum(raw.values())) - sum(floors.values())
+    for i in sorted(raw, key=lambda i: (floors[i] - raw[i], i))[:max(short, 0)]:
+        floors[i] += 1
+    for i, v in floors.items():
+        out[i] = v
     return out
 
 
@@ -246,6 +263,9 @@ def build() -> None:
     if missing_erp:
         print(f"    ! {len(missing_erp)} SA2s without ERP {year}: {missing_erp[:5]}")
     parts = spread_weights(placed["samples"], placed["home"], people)
+    if world["county"] != hex_county(placed["samples"], parts, owner, [state_fips_of(s) for s in sa2], fips):
+        raise RuntimeError("world.json county is not the main SA2 of each hex: run "
+                           "`uv run python -m pipeline.build.au_sa2` (or rebuild world) first")
 
     gcp_payload = load_interim_payload(GCP)
     gcp = gcp_payload["data"]
@@ -263,17 +283,19 @@ def build() -> None:
 
     # --- hex residents and density -------------------------------------------------------------------------------
     hex_area = 1.5 * math.sqrt(3) * grid.radius ** 2
-    residents: list[int | None] = [None] * grid.size
     density: list[float | None] = [None] * grid.size
+    raw: dict[int, float] = {}
     for i, ps in enumerate(parts):
         if owner[i] < 0 or not ps:
             continue
         p = sum(x for _, x in ps)
         land = sum(1 for k in placed["samples"][i] if k >= 0) or 1
-        residents[i] = int(round(p))
+        raw[i] = p
         density[i] = rounder("int", "density")(p / (hex_area * land / 7))
+    residents = round_residents(raw, grid.size)
     mapped_total = sum(p for p in people if p)
-    print(f"    residents on hexes {sum(r for r in residents if r):,} of {mapped_total:,} SA2 ERP {year}")
+    print(f"    residents on hexes {sum(r for r in residents if r):,} (unrounded {sum(raw.values()):,.1f}) of "
+          f"{mapped_total:,} SA2 ERP {year}")
 
     def spread(key_vals, fmt, lid):
         r = rounder(fmt, lid)
@@ -323,17 +345,17 @@ def build() -> None:
         f"Share of people aged 15 and over who have previously served in the Australian Defence Force (Regular or "
         f"Reserves) and are not serving now, of those who answered ({CENSUS}, G22). {HEX_MEAN}",
         spread(col("veterans"), "pct", "veterans"), national=national(round(nat["veterans"], 4)),
-        note="The 2021 Census was the first to ask about ADF service. People 15+ (the US lens: civilians 18+); "
+        note="The 2021 Census was the first to ask about ADF service. It counts people aged 15 and over; "
         "includes brief and Reserves-only service; current members are not counted."))
     L.append(lens(
-        "income", "prosperity", "Income", "l-income", "💵", "median household income, $ / year", "usd", "linear",
+        "income", "prosperity", "Income", "l-income", "💵", "A$ per year", "usd", "linear",
         ["#3a1c0b", "#7a4413", "#b8781f", "#e3b23c", "#f6e27f", "#fffbe0"], "good", GCP,
-        f"Median total household income, $ per week × 52, in 2021 dollars ({CENSUS}, G02). {HEX_MEAN}{MEDIAN_MEAN}",
+        f"Median total household income, A$ per week × 52, in 2021 dollars ({CENSUS}, G02). {HEX_MEAN}{MEDIAN_MEAN}",
         spread(col("income"), "usd", "income"), national=national(nat["income"])))
     L.append(lens(
-        "rent", "prosperity", "Median weekly rent", "l-rent", "🏘️", "median weekly rent, $", "usd", "log",
+        "rent", "prosperity", "Median weekly rent", "l-rent", "🏘️", "A$ per week", "usd", "log",
         ["#0b2a2e", "#165a5c", "#2f8f83", "#7cc29a", "#d4ecb0", "#ffffe0"], "neutral", GCP,
-        f"Median weekly rent paid by renting households, August 2021 ({CENSUS}, G02). It stands in for home value, "
+        f"Median weekly rent paid by renting households, A$, August 2021 ({CENSUS}, G02). It stands in for home value, "
         f"which no free source publishes for SA2s. {HEX_MEAN}{MEDIAN_MEAN}", spread(col("rent"), "usd", "rent"),
         national=national(nat["rent"]),
         note="Census 2021 rents: a housing-cost stand-in, not home values (no free SA2 home-value data exists). "
@@ -353,8 +375,9 @@ def build() -> None:
         "bachelors", "knowledge", "Degrees", "l-degrees", "🎓", "adults 25+ with a bachelor degree or higher", "pct",
         "linear", ["#08203e", "#0f4c81", "#2a7fc1", "#5fa8e0", "#a6d1f2", "#eaf5ff"], "good", GCP,
         f"Share of people aged 25 and over whose highest non-school qualification is a bachelor degree, graduate "
-        f"diploma or certificate, or postgraduate degree ({CENSUS}, G49 ÷ G01 25+; people whose level was not stated "
-        f"count in the base). {HEX_MEAN}", spread(col("bachelors"), "pct", "bachelors"),
+        f"diploma or certificate, or postgraduate degree ({CENSUS}, G49 ÷ G01 persons 25+, leaving out people whose "
+        f"qualification level was not stated or inadequately described, as the City View education row does). "
+        f"{HEX_MEAN}", spread(col("bachelors"), "pct", "bachelors"),
         national=national(round(nat["bachelors"], 3))))
     L.append(lens(
         "commute", "life", "Public transport", "l-transit", "🚆",
@@ -381,7 +404,7 @@ def build() -> None:
         f"asthma, cancer, dementia, diabetes, heart, kidney or lung disease, mental health condition, stroke, other), "
         f"of those who answered ({CENSUS}, G20). Directly age-standardised to the 2021 Australian population: the "
         f"SA2's rate in each age band weighted by Australia's share of people in that band ({w_text}), so older "
-        f"areas do not score higher just for their age. It stands in for Wellbeing. {HEX_MEAN}",
+        f"areas do not score higher just for their age. {HEX_MEAN}",
         spread(col("health"), "pct", "health"), national=national(round(nat["health"], 3)),
         note="Age-standardised; self-reported, Census 2021. Counts diagnosed conditions, so it also reflects access "
         "to doctors."))
@@ -393,7 +416,7 @@ def build() -> None:
         f"{HEX_MEAN}", spread(col("faith"), "float", "faith"), national=national(round(nat["faith"], 1)),
         domain=[0, 100],
         note="Self-reported affiliation on an optional question: not attendance, belief strength or congregation "
-        "counts (unlike the US Religion Census)."))
+        "counts."))
     L.append(lens(
         "faith_tradition", "faith", "Largest religion", "l-faith-tradition", "⛪", "largest religious group",
         "category", "linear", [c["color"] for c in FAITH_CATEGORIES], "neutral", GCP,
@@ -434,7 +457,8 @@ def build() -> None:
     for l in L:
         if "domain" in l:
             continue
-        l["domain"] = percentile_domain(l["values"], l["scale"] == "log")
+        nat = (l.get("national") or {}).get("value")
+        l["domain"] = au_domain(l["values"], residents, l["scale"] == "log", nat, owner)
         l["description"] += DOMAIN_NOTE
     order = ["id", "group", "name", "icon", "emoji", "unit", "format", "scale", "domain", "ramp", "higher_is",
              "source", "description", "note", "estimate", "national", "categories", "values"]
@@ -472,8 +496,8 @@ def build() -> None:
         ("land_km2", "Area", "km2", "km²", "neutral", "abs_sa2_2021",
          "ABS area (area_albers_sqkm): total area including inland water."),
         ("density", "Density", "float", "people / km²", "neutral", "abs_erp_regional", "population ÷ land_km2."),
-        ("income", "Income", "usd", "median household income, $ / year", "good", GCP,
-         "Census 2021 median total household income, $/week × 52; null where the ABS publishes none."),
+        ("income", "Income", "usd", "A$ per year", "good", GCP,
+         "Census 2021 median total household income, A$ per week × 52; null where the ABS publishes none."),
         ("cbsa", "City", "text", None, "neutral", "abs_m1_city_set",
          "The cities.json id (GCCSA or SUA) whose member SA2s include this one, or null."),
         ("cell", "Cell", "int", None, "neutral", "abs_sa2_2021",

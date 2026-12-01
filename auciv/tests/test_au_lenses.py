@@ -74,6 +74,15 @@ class PlacementTest(unittest.TestCase):
         self.assertEqual(parts[3], [(2, 50.0)])
         self.assertAlmostEqual(sum(p for ps in parts for _, p in ps), 1050)
 
+    def test_hex_county_is_the_main_sa2_of_the_cell_state(self):
+        from pipeline.build.au_sa2 import hex_county
+        owner = [0, 0, 1, -1]
+        samples = [[0, 0, 0, 0, 1, 1, 1], [2, 2, 2, 2, 2, 2, 2], [-1] * 7, []]
+        parts = [[(0, 10.0), (1, 30.0), (3, 500.0)], [(2, 0.0)], [], []]
+        # SA2 3 (another state) gives cell 0 the most people, but the cell's own state has SA2s there
+        self.assertEqual(hex_county(samples, parts, owner, ["1", "1", "1", "8"], ["1", "8"]), [1, 2, -1, -1])
+        self.assertEqual(hex_county(samples, parts, owner), [3, 2, -1, -1])
+
     def test_place_sa2_on_a_tiny_grid(self):
         from pipeline.core.geo import MapProjection
         proj = MapProjection(min_x=-2260.154404257498, max_y=-945.8109888138279, margin=200.0, lat1=-18, lat2=-36,
@@ -150,6 +159,37 @@ class LensFormulaTest(unittest.TestCase):
         self.assertEqual(AL.hex_mean(parts, [1.0, 2.0, None]), [1.25, 2.0, None])
 
 
+class ScaleTest(unittest.TestCase):
+    def test_weighted_percentile(self):
+        from pipeline.build.au_scale import weighted_percentile
+        self.assertEqual(weighted_percentile([(1, 1), (2, 1), (100, 98)], 0.02), 2)
+        self.assertEqual(weighted_percentile([(1, 1), (2, 1), (100, 98)], 0.98), 100)
+        self.assertIsNone(weighted_percentile([(1, 0)], 0.5))
+
+    def test_domain_reaches_the_cities_and_the_national_value(self):
+        from pipeline.build.au_scale import au_domain
+        # 100 empty outback hexes and 2 dense city hexes holding almost everyone
+        values = [1.0] * 100 + [500.0, 3000.0]
+        residents = [10] * 100 + [400_000, 4_000_000]
+        dom = au_domain(values, residents, log=True)
+        self.assertLessEqual(dom[0], 1.0)
+        self.assertGreaterEqual(dom[1], 3000)
+        self.assertEqual(au_domain([0.1] * 50, [1] * 50, log=False, national=0.4), [0.1, 0.4])
+
+    def test_end_shares_spare_natural_limits(self):
+        from pipeline.build.au_scale import end_shares, natural_limits
+        vals, res = [0, 0.5, 1.0], [80, 10, 10]
+        self.assertEqual(end_shares(vals, res, [0, 1], natural_limits({"format": "pct", "scale": "linear"})), (0, 0))
+        self.assertEqual(end_shares(vals, res, [0.1, 0.9]), (0.8, 0.1))
+
+    def test_round_residents_keeps_the_total(self):
+        raw = {0: 0.4, 1: 0.4, 2: 0.4, 5: 10.8}
+        out = AL.round_residents(raw, 6)
+        self.assertEqual(sum(v for v in out if v), 12)
+        self.assertEqual(out[3], None)
+        self.assertEqual(out[5], 11)
+
+
 class BuiltFilesTest(unittest.TestCase):
     """The committed AU M2 files (skipped until they are built)."""
 
@@ -188,6 +228,16 @@ class BuiltFilesTest(unittest.TestCase):
         for c in self.cities:
             with self.subTest(c["id"]):
                 self.assertEqual(sum(pop[g] for g in c["counties"]), c["population"])
+
+    def test_residents_add_up_and_units_name_the_currency(self):
+        col = {k: j for j, k in enumerate(self.counties["columns"])}
+        total = sum(r[col["population"]] or 0 for r in self.counties["rows"])
+        self.assertEqual(sum(v for v in self.lenses["residents"]["values"] if v), total)
+        for l in self.lenses["lenses"]:
+            if l["format"] == "usd":
+                self.assertTrue(l["unit"].startswith("A$"), l["id"])
+            for text in (l["unit"], l["description"], l.get("note") or ""):
+                self.assertNotRegex(text, r"(?<!A)\$|\bU\.?S\b", l["id"])
 
     def test_every_lens_source_is_cited(self):
         ids = {s["id"] for s in json.loads((WEB / "sources.json").read_text())}

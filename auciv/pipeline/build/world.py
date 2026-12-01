@@ -18,14 +18,14 @@ from ..core import region as regions
 from ..core.geo import AlbersEllipsoid, Shape, ShapeIndex, ring_contains
 from ..core.hexgrid import SQRT3, HexGrid
 from ..core.store import load_interim, save_interim, write_web
-from .au_sa2 import place_sa2, sample_offsets
+from .au_sa2 import hex_county, place_sa2, sa2_people, sample_offsets, spread_weights, state_fips_of
 
 # Geometry and inputs come from the active map region (pipeline/core/region.py: --region, env AUCIV_REGION, or
 # pyproject [tool.auciv] region).
 REGION = regions.active()
 IS_AU = REGION.key == "au"
 US_REQUIRES = ["census_boundaries", "natural_earth", "etopo", "nlcd"]
-AU_REQUIRES = ["abs_ste_2021", "natural_earth_au", "etopo_au", "dea_land_cover", "abs_sa2_2021"]
+AU_REQUIRES = ["abs_ste_2021", "natural_earth_au", "etopo_au", "dea_land_cover", "abs_sa2_2021", "abs_erp_regional"]
 REQUIRES = AU_REQUIRES if IS_AU else US_REQUIRES
 PRODUCES = ["_world", "world.json"]
 
@@ -436,7 +436,8 @@ def load_inputs() -> dict:
         ste = load_interim("abs_ste_2021")
         ne = load_interim("natural_earth_au")
         return {"states": ste["states"], "counties": [], "ne": ne, "etopo": load_interim("etopo_au"),
-                "dea": load_interim("dea_land_cover"), "sa2": load_interim("abs_sa2_2021")["sa2"]}
+                "dea": load_interim("dea_land_cover"), "sa2": load_interim("abs_sa2_2021")["sa2"],
+                "erp": load_interim("abs_erp_regional")}
     bounds = load_interim("census_boundaries")
     states = [s for s in bounds["states"] if s["fips"] not in CONUS_EXCLUDE]
     states.sort(key=lambda s: s["name"])
@@ -681,10 +682,13 @@ def build() -> None:
             county[i] = smp[0] if smp[0] in pool else Counter(pool).most_common(1)[0][0]
             off_state += not same
         print(f"    {borrowed} hexes borrowed a neighbour's county; {off_state} have no county in their own state")
-    elif IS_AU:  # SA2s (docs/DATA_CONTRACTS.md "AU M2"): county = the SA2 at the cell centre, or -1
+    elif IS_AU:  # SA2s (docs/DATA_CONTRACTS.md "AU M2"): county = the SA2 giving the cell the most residents, or -1
         placed = place_sa2(grid, proj, owner, [s["fips"] for s in states], inp["sa2"], width, height)
         counties = [{"geoid": s["code"], "name": s["name"]} for s in placed["sa2"]]
-        county, county_samples = placed["county"], placed["samples"]
+        county_samples = placed["samples"]
+        people = sa2_people([c["geoid"] for c in counties], inp["erp"])
+        county = hex_county(county_samples, spread_weights(county_samples, placed["home"], people), owner,
+                            [state_fips_of(s) for s in placed["sa2"]], [s["fips"] for s in states])
         print(f"    {len(counties)} SA2s; excluded (off the map) {', '.join(placed['excluded'])}")
     else:
         print("    no small areas for this region (county = -1 everywhere, counties = [])")
