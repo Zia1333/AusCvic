@@ -27,7 +27,7 @@ PRODUCES: list[str] = []  # it only removes US-only files; every AU file has its
 REGIONS = {"au"}
 
 # Written only by US builders; an AU build must not leave them behind.
-US_ONLY_FILES = ["infrastructure.json", "trade.json", "military.json", "disasters.json"]  # districts, wonders: AU M3
+US_ONLY_FILES = ["disasters.json"]  # districts, wonders: AU M3; infrastructure, trade, military: AU M4
 PCT_KEYS = ["forest", "crop", "grass", "shrub", "wetland", "developed"]
 PENDING = "ABS Census 2021 (pending: milestone M1)"
 NULL_ECON = {
