@@ -417,7 +417,8 @@ async function main() {
   function updateMinScale(fs = fitScale()) {
     const base = fs * (isPortraitPhone() ? 0.9 : 0.6);
     const d = dockState();
-    const docked = d.open ? fitIn(visibleArea(false, d), 0.08) * 0.9 : Infinity;
+    // Phones: the dock is a bottom sheet, and fitting the country above it would zoom out past the home view.
+    const docked = d.open && !isMobile() ? fitIn(visibleArea(false, d), 0.08) * 0.9 : Infinity;
     cam.minScale = Math.min(base, docked);
   }
   // Centre and scale of the home view.
@@ -490,7 +491,7 @@ async function main() {
       if (now.open) {
         const h = homeView();
         const fit = fitIn(a, 0.08);
-        const s = cam.clampScale(Math.min(h.s, fit));
+        const s = cam.clampScale(isMobile() ? h.s : Math.min(h.s, fit)); // phones: never below the home fit
         const cx = (landBox.x0 + landBox.x1) / 2, cy = (landBox.y0 + landBox.y1) / 2;
         cam.flyTo(cx - (acx - cam.w / 2) / s, cy - (acy - cam.h / 2) / s, s, 450);
         userMoved = true;
@@ -530,6 +531,20 @@ async function main() {
     const vx = (a.x0 + a.x1) / 2, vy = (a.y0 + a.y1) / 2;
     cam.flyTo(x - (vx - cam.w / 2) / s, y - (vy - cam.h / 2) / s, s, ms);
     userMoved = true;
+    dockFramed = false;
+    requestDraw();
+  }
+
+  // Phones: a bottom sheet closed (and no dock keeps one open). What was framed above the sheet goes to the middle
+  // of the whole map area, or the home view when zoomed out to it, so the map is not left framed for the sheet.
+  function reframeAfterSheet() {
+    const before = visibleArea(true), after = visibleArea(false);
+    if (before.y1 === after.y1 || !(cam.w > 160 && cam.h > 160)) return;
+    const f = cam.flight;
+    const x = f ? f.x1 : cam.x, y = f ? f.y1 : cam.y, s = f ? f.s1 : cam.scale;
+    const h = homeView();
+    if (s <= h.s * 1.05) cam.flyTo(h.x, h.y, h.s, 450);
+    else cam.flyTo(x, y + ((before.y0 + before.y1) - (after.y0 + after.y1)) / 2 / s, s, 450);
     dockFramed = false;
     requestDraw();
   }
@@ -665,9 +680,11 @@ async function main() {
 
   function clearSelection() {
     const had = state.selectedCity || state.selectedState != null;
+    const sheet = isMobile() && panelShown();
     state.selectedCity = null;
     state.selectedState = null;
     app.panels.close();
+    if (sheet) reframeAfterSheet();
     if (had) announce("Selection closed.");
     afterSelect();
   }

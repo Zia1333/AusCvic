@@ -12,6 +12,7 @@ import { parseHash, formatHash } from "./urlstate.js";
 import { icon } from "../ui/icon.js";
 import { hasIcon } from "../icons.js";
 import { esc } from "../format.js";
+import { installSheetTabs } from "./sheets.js";
 
 // --- events ------------------------------------------------------------------------------------------------------
 
@@ -326,6 +327,7 @@ export function createUi(app, { toast, onLayout }) {
     el.style.setProperty("--dock-w", `${Math.max(200, Math.round(width))}px`);
     el.hidden = false;
     layout();
+    sheetTabs.sync();
     return el;
   }
 
@@ -358,6 +360,8 @@ export function createUi(app, { toast, onLayout }) {
   }
 
   addEventListener("resize", layout);
+  // Phones: open docks and the info panel share the bottom of the screen; tabs switch between them (app/sheets.js).
+  const sheetTabs = installSheetTabs(app, () => [docks.left, docks.right].filter(Boolean));
   return {
     dock,
     undock,

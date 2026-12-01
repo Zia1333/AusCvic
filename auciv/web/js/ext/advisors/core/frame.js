@@ -71,7 +71,12 @@ export function focusPoint(app, x, y, scale = app.cam.scale) {
 }
 
 export function frameNation(app, ms = 750) {
-  return frameBox(app, landBox(app), { pad: 16, maxScale: Infinity, ms });
+  const box = landBox(app);
+  // Phones: the free area above the bottom sheet is short, and fitting the whole country into it would zoom out
+  // past the home view. Keep the home zoom and centre the land in the free area instead.
+  const fs = app.cam.fitScale;
+  if (isPhone() && fs > 0) return focusPoint(app, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, fs);
+  return frameBox(app, box, { pad: 16, maxScale: Infinity, ms });
 }
 
 /** Where the camera is heading (its flight's end), or where it is. */

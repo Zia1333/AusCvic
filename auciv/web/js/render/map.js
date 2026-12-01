@@ -132,6 +132,7 @@ export function drawStatic(ctx, vp, w, opts) {
   ctx.fillStyle = OCEAN_BG;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   worldT();
+  if (opts.edgeFog !== false) fillBeyondEdges(ctx, w, W, H);
 
   // Visible cells, row by row.
   const cells = [];
@@ -225,7 +226,7 @@ export function drawStatic(ctx, vp, w, opts) {
 
   // 7. Sea mist around the edges of the known world.
   upTo(Z.FOG);
-  if (opts.edgeFog !== false) drawEdgeFog(ctx, vp, W, H);
+  if (opts.edgeFog !== false) drawEdgeFog(ctx, vp, W, H, w.raw.margin);
   lap("fog");
 
   // 8. Screen-space bits: resources, then the big state names.
@@ -311,28 +312,66 @@ export function warmSprites(ctx, vp, w, opts = {}) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-function drawEdgeFog(ctx, vp, W, H) {
-  const band = 260;
-  const v = vp;
-  if (v.x0 > band && v.y0 > band && v.x1 < W - band && v.y1 < H - band) return;
-  // Beyond the map: misty deep ocean (not grey), so tall/portrait screens read as open sea.
-  const fog = (a) => `rgba(24,48,74,${a})`;
-  // Outside the rectangle: solid sea mist.
-  ctx.fillStyle = fog(0.92);
+// Sea mist around the world rectangle (0, 0, W, H) km. Inside, it thickens over the last FOG_IN of the map (kept
+// within the world's margin, so no Australian coast is fogged) to EDGE_A at the edge; outside, it keeps thickening
+// over FOG_OUT to FAR_A. FOG_OUT has a screen-px floor, so the ocean and its wave texture (painted over the whole
+// canvas) fade out gradually at any zoom and aspect ratio. Before, the mist jumped to 0.92 at the edge: on a portrait
+// phone (~0.1 px/km) the top and bottom edges were a hard straight line with flat navy beyond. Drawn as nested
+// rectangular rings (Chebyshev distance to the rectangle), so the corners have no seams.
+const FOG_RGB = "24,48,74";
+
+// Beyond the map the sea continues in the colour of the edge it adjoins (the mean of that edge's water cells), not the
+// flat OCEAN_BG, which is darker than most deep-water tiles and left a straight step at the edge under the mist. The
+// wave texture is painted over it like any water. World transform.
+const edgeRGB = new WeakMap(); // w.rgb → {top, bottom, left, right} css colours
+function fillBeyondEdges(ctx, w, W, H) {
+  const rgb = w.rgb, g = w.grid;
+  if (!rgb || !g) return;
+  let ec = edgeRGB.get(rgb);
+  if (!ec) {
+    const mean = (cells) => {
+      let r = 0, gg = 0, b = 0, n = 0;
+      for (const i of cells) {
+        if (!w.raw.water[i] || !rgb[i]) continue;
+        r += rgb[i][0]; gg += rgb[i][1]; b += rgb[i][2]; n++;
+      }
+      return n ? `rgb(${Math.round(r / n)},${Math.round(gg / n)},${Math.round(b / n)})` : OCEAN_BG;
+    };
+    const rowCells = (r) => Array.from({ length: g.cols }, (_, c) => r * g.cols + c);
+    const colCells = (c) => Array.from({ length: g.rows }, (_, r) => r * g.cols + c);
+    ec = { top: mean(rowCells(0)), bottom: mean(rowCells(g.rows - 1)), left: mean(colCells(0)), right: mean(colCells(g.cols - 1)) };
+    edgeRGB.set(rgb, ec);
+  }
   const big = 1e5;
-  ctx.fillRect(-big, -big, 2 * big + W, big); ctx.fillRect(-big, H, 2 * big + W, big);
-  ctx.fillRect(-big, 0, big, H); ctx.fillRect(W, 0, big, H);
-  // Soft gradient bands along each edge.
-  const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, fog(0.92)); g.addColorStop(0.3, fog(0.3)); g.addColorStop(1, fog(0));
-    ctx.fillStyle = g;
-    ctx.fillRect(rx, ry, rw, rh);
+  ctx.fillStyle = ec.top; ctx.fillRect(-big, -big, W + 2 * big, big);
+  ctx.fillStyle = ec.bottom; ctx.fillRect(-big, H, W + 2 * big, big);
+  ctx.fillStyle = ec.left; ctx.fillRect(-big, 0, big, H);
+  ctx.fillStyle = ec.right; ctx.fillRect(W, 0, big, H);
+}
+
+const EDGE_A = 0.6, FAR_A = 0.9, FOG_RINGS = 16, FOG_IN_KM = 260, FOG_OUT_KM = 260, FOG_OUT_PX = 200;
+
+function drawEdgeFog(ctx, vp, W, H, margin = null) {
+  const v = vp, s = vp.s || 1;
+  const fin = Math.min(FOG_IN_KM, margin > 0 ? margin * 0.9 : FOG_IN_KM, Math.min(W, H) / 4);
+  const fout = Math.max(FOG_OUT_KM, FOG_OUT_PX / s);
+  if (v.x0 > fin && v.y0 > fin && v.x1 < W - fin && v.y1 < H - fin) return;
+  const fog = (a) => `rgba(${FOG_RGB},${a.toFixed(3)})`;
+  const ss = (t) => t * t * (3 - 2 * t);
+  const ring = (d0, d1, a) => {
+    // the region between the rectangle grown by d0 and by d1 (d < 0 shrinks it)
+    ctx.beginPath();
+    ctx.rect(-d1, -d1, W + 2 * d1, H + 2 * d1);
+    ctx.rect(-d0, -d0, W + 2 * d0, H + 2 * d0);
+    ctx.fillStyle = fog(a);
+    ctx.fill("evenodd");
   };
-  edge(0, 0, 0, band, 0, 0, W, band);
-  edge(0, H, 0, H - band, 0, H - band, W, band);
-  edge(0, 0, band, 0, 0, 0, band, H);
-  edge(W, 0, W - band, 0, W - band, 0, band, H);
+  for (let k = 0; k < FOG_RINGS; k++) {
+    const t = (k + 0.5) / FOG_RINGS;
+    ring(-fin + fin * (k / FOG_RINGS), -fin + fin * ((k + 1) / FOG_RINGS), EDGE_A * ss(t));
+    ring(fout * (k / FOG_RINGS), fout * ((k + 1) / FOG_RINGS), EDGE_A + (FAR_A - EDGE_A) * ss(t));
+  }
+  ring(fout, 1e5, FAR_A);
   // No cloud puffs: soft radial blobs read as a rendering glitch; the flat mist bands read as open sea.
 }
 

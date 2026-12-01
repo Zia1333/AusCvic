@@ -9,7 +9,8 @@
 import { prepareWorld, applyLens, terrainColors } from "../js/world.js";
 import { resolveTables, COVER, COVER_AU, REGION } from "../js/terrain.js";
 import { STATE_PALETTE } from "../js/color.js";
-import { drawStatic } from "../js/render/map.js";
+import { drawStatic, resetRenderCaches } from "../js/render/map.js";
+import { watchCanvas, onCanvasLoss, isLost } from "../js/render/canvasLoss.js";
 import { drawTerrainGlyphs, GLYPHS_MIN_RPX, terrainArtStats } from "../js/render/art/terrain.js";
 import { drawCityTile, cityTileVisible, cityIsDot, cityClass } from "../js/render/art/city.js";
 import { drawOceanTexture, drawWaterGlyphs, drawRivers } from "../js/render/art/water.js";
@@ -24,7 +25,23 @@ import { makeLayers } from "../js/ext/layers/layers.js";
 
 const R = 25; // km, as in world.json
 const TIERS = [8, 14, 28, 60]; // hex radius in css px: far, mid, near, close
-const DPR = Math.min(2, window.devicePixelRatio || 1);
+
+// Canvas memory. The gallery has ~75 specimen canvases, about 90 Mpx at dpr 2 if all were alive at once, which is
+// past Chrome's canvas budget (every canvas comes up blank). So each specimen is a lazy slot: its canvas gets a
+// backing store only while it is near the viewport (IntersectionObserver), is freed (0×0) when it scrolls far
+// away, and the live total is held under LIVE_BUDGET_PX by freeing the farthest slots first. A canvas is drawn at
+// the device ratio (max 2) only while it stays under HIDPI_MAX_PX device pixels; bigger ones draw at dpr 1.
+const DEVICE_DPR = Math.min(2, window.devicePixelRatio || 1);
+const HIDPI_MAX_PX = 3e6;
+const LIVE_BUDGET_PX = 24e6;
+// Gallery caps on the shared sprite caches (render/art/sprites.js keeps up to 24 Mpx of atlas pages): the gallery
+// draws every zoom tier, so without a cap it would pile them all up (the original gallery reached 64 MB).
+// Canvas count matters as much as pixels: Chrome drops every 2D context of the process at about 512 live canvases.
+const SPRITE_BUDGET_PX = 8e6;
+const SPRITE_BUDGET_CANVASES = 24;
+const NEAR_MARGIN = "100% 0px"; // draw when within one viewport height
+const FAR_MARGIN = "300% 0px"; // free when more than three viewport heights away
+let DPR = DEVICE_DPR; // the dpr of the slot being drawn (set by drawSlot; every draw is synchronous)
 const opts = { outline: false, lodLabels: true };
 const LABEL = "600 11px -apple-system, system-ui, sans-serif";
 const SERIF = '12px "Palatino Linotype", Palatino, Georgia, serif';
@@ -33,20 +50,166 @@ const dimColor = () => getComputedStyle(document.body).getPropertyValue("--ink-d
 
 // --- helpers -----------------------------------------------------------------------------------------------------
 
-function makeCanvas(host, cssW, cssH) {
-  const cv = document.createElement("canvas");
-  cv.width = Math.ceil(cssW * DPR);
-  cv.height = Math.ceil(cssH * DPR);
+// --- lazy canvas slots ---------------------------------------------------------------------------------------------
+
+const slots = new Set(); // {cv, wrap, cssW, cssH, dpr, draw, live, near, failed}
+const mem = { live: 0, peak: 0, draws: 0, frees: 0, failures: 0, recoveries: 0 };
+let nearObs = null, farObs = null;
+const bySlotWrap = new WeakMap();
+
+/** A specimen canvas of cssW × cssH css px in `host`. draw(ctx) runs when the canvas comes near the viewport (and
+ *  again after it was freed or its context was lost), with the transform set to the slot's dpr. */
+function makeCanvas(host, cssW, cssH, draw) {
+  const cv = watchCanvas(document.createElement("canvas"));
+  cv.width = 0;
+  cv.height = 0;
   cv.style.width = `${cssW}px`;
   cv.style.height = `${cssH}px`;
   const wrap = document.createElement("div");
   wrap.className = "scroll";
   wrap.appendChild(cv);
   host.appendChild(wrap);
-  const ctx = cv.getContext("2d");
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  return ctx;
+  const dpr = cssW * cssH * DEVICE_DPR * DEVICE_DPR <= HIDPI_MAX_PX ? DEVICE_DPR : 1;
+  const slot = { cv, wrap, cssW, cssH, dpr, draw, live: false, near: false, failed: false };
+  cv.dataset.dpr = String(dpr);
+  slots.add(slot);
+  bySlotWrap.set(wrap, slot);
+  nearObs?.observe(wrap);
+  farObs?.observe(wrap);
 }
+
+const slotPx = (sl) => Math.ceil(sl.cssW * sl.dpr) * Math.ceil(sl.cssH * sl.dpr);
+
+function freeSlot(sl) {
+  if (!sl.live) return;
+  sl.cv.width = 0; // drops the backing store; the css size keeps the layout
+  sl.cv.height = 0;
+  sl.live = false;
+  mem.live -= slotPx(sl);
+  mem.frees++;
+}
+
+/** Distance (css px) from the slot to the viewport, 0 when on screen. */
+function slotDistance(sl) {
+  const r = sl.wrap.getBoundingClientRect();
+  return r.bottom < 0 ? -r.bottom : r.top > innerHeight ? r.top - innerHeight : 0;
+}
+
+function drawSlot(sl) {
+  const need = slotPx(sl);
+  // Keep the live total under the budget: free the farthest live slots first, never one inside the near margin
+  // (its observer would not fire again to redraw it).
+  if (mem.live + need > LIVE_BUDGET_PX) {
+    const live = [...slots].filter((o) => o.live && !o.near && o !== sl).map((o) => [slotDistance(o), o]).sort((a, b) => b[0] - a[0]);
+    for (const [, o] of live) {
+      if (mem.live + need <= LIVE_BUDGET_PX) break;
+      freeSlot(o);
+    }
+  }
+  if (!sl.live) {
+    sl.cv.width = Math.ceil(sl.cssW * sl.dpr);
+    sl.cv.height = Math.ceil(sl.cssH * sl.dpr);
+    sl.live = true;
+    mem.live += need;
+    mem.peak = Math.max(mem.peak, mem.live);
+  }
+  const ctx = sl.cv.getContext("2d");
+  if (!ctx || isLost(ctx)) {
+    sl.failed = true;
+    mem.failures++;
+    return;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, sl.cv.width, sl.cv.height);
+  DPR = sl.dpr;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  try {
+    sl.draw(ctx);
+    sl.failed = false;
+  } catch (err) {
+    console.error(err);
+    sl.failed = true;
+    sl.wrap.insertAdjacentHTML("afterend", `<p class="err">draw failed: ${String(err.message || err)}</p>`);
+  } finally {
+    DPR = DEVICE_DPR;
+  }
+  mem.draws++;
+  // The sprite caches are shared by every specimen; the terrain stamp plans hold sprites too, so drop them all
+  // together (map.js resetRenderCaches) once they grow past the gallery's budget. They repaint on demand.
+  const ts = terrainArtStats();
+  if ((ts.pixels || 0) > SPRITE_BUDGET_PX || (ts.canvases || 0) > SPRITE_BUDGET_CANVASES) resetRenderCaches();
+}
+
+function startObservers() {
+  nearObs?.disconnect();
+  farObs?.disconnect();
+  nearObs = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const sl = bySlotWrap.get(e.target);
+      if (!sl) continue;
+      sl.near = e.isIntersecting;
+      if (sl.near && !sl.live && !document.hidden) drawSlot(sl);
+    }
+  }, { rootMargin: NEAR_MARGIN });
+  farObs = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const sl = bySlotWrap.get(e.target);
+      if (sl && !e.isIntersecting) freeSlot(sl);
+    }
+  }, { rootMargin: FAR_MARGIN });
+  for (const sl of slots) {
+    nearObs.observe(sl.wrap);
+    farObs.observe(sl.wrap);
+  }
+}
+
+function dropAllSlots() {
+  nearObs?.disconnect();
+  farObs?.disconnect();
+  for (const sl of slots) freeSlot(sl);
+  slots.clear();
+}
+
+// Context loss (render/canvasLoss.js, as in main.js): drop the shared caches, free every slot and redraw the near
+// ones. A canvas that came up lost when drawn is retried here too.
+// Bursts that follow each other quickly back off (100 ms doubling to 3.2 s), so a browser under GPU pressure is not
+// pushed into a loop of redraw → loss → redraw.
+let lossTimer = 0, lossBackoff = 100, lastLoss = 0;
+onCanvasLoss(({ lost, restored }) => {
+  mem.recoveries++;
+  const now = performance.now();
+  lossBackoff = now - lastLoss < 2000 ? Math.min(3200, lossBackoff * 2) : 100;
+  lastLoss = now;
+  if (mem.recoveries <= 3 || mem.recoveries % 20 === 0) {
+    console.warn(`gallery: canvas context ${lost ? "lost" : ""}${lost && restored ? "+" : ""}${restored ? "restored" : ""}; redrawing in ${lossBackoff} ms`);
+  }
+  resetRenderCaches();
+  for (const sl of slots) freeSlot(sl);
+  clearTimeout(lossTimer);
+  // Chrome drops the 2D contexts of a background tab; redrawing while hidden only gets them dropped again. The
+  // visibilitychange handler below redraws when the tab is shown.
+  if (!document.hidden) lossTimer = setTimeout(redrawNear, lossBackoff);
+});
+
+function redrawNear() {
+  if (document.hidden) return;
+  for (const sl of slots) {
+    if (sl.live && isLost(sl.cv)) freeSlot(sl);
+    if (sl.near && !sl.live) drawSlot(sl);
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) setTimeout(redrawNear, 50);
+});
+
+// For QA: window.__gallery.mem() → live / peak canvas Mpx, slot counts.
+window.__gallery = {
+  mem: () => ({
+    slots: slots.size, live: [...slots].filter((s) => s.live).length, failed: [...slots].filter((s) => s.failed).length,
+    liveMpx: +(mem.live / 1e6).toFixed(2), peakMpx: +(mem.peak / 1e6).toFixed(2),
+    spriteMpx: +((terrainArtStats().pixels || 0) / 1e6).toFixed(2), draws: mem.draws, frees: mem.frees, recoveries: mem.recoveries,
+  }),
+};
 
 function section(id, title, text) {
   const s = document.createElement("section");
@@ -157,29 +320,30 @@ function renderTerrain() {
     const colW = Math.max(Math.sqrt(3) * Rpx + 26, 92), rowH = Math.max(2 * Rpx + 26, 44);
     const left = 120, top = 40;
     const cssW = left + colW * covers.length + 10, cssH = top + rowH * rowsSpec.length + 8;
-    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx), Rpx <= GLYPHS_MIN_RPX ? "glyphs are off at this size (flat colour only)" : ""), cssW, cssH);
-    covers.forEach((cv, c) => {
-      const name = coverName(cv);
-      const words = name.split(" ");
-      const half = Math.ceil(words.length / 2);
-      const lines = words.length > 1 && name.length > 12 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [name];
-      lines.forEach((ln, k) => text(ctx, ln, left + colW * (c + 0.5), 12 + k * 13, { font: "600 11px -apple-system, system-ui, sans-serif" }));
-    });
-    rowsSpec.forEach((rs, r) => {
-      text(ctx, rs.name, 8, top + rowH * (r + 0.5), { align: "left", color: dimColor() });
-      covers.forEach((_, c) => {
-        const i = r * grid.cols + c;
-        const px = left + colW * (c + 0.5), py = top + rowH * (r + 0.5);
-        worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
-        hexPathAt(ctx, grid, i);
-        ctx.fillStyle = w.colors[i];
-        ctx.fill();
-        if (opts.outline || Rpx > 11) {
-          ctx.strokeStyle = opts.outline ? "rgba(255,240,200,.5)" : "rgba(0,0,0,.14)";
-          ctx.lineWidth = 1 / s;
-          ctx.stroke();
-        }
-        if (Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, [i], w, { Rpx, s, lod: lodFor(Rpx) });
+    makeCanvas(tierBlock(sec, tierName(Rpx), Rpx <= GLYPHS_MIN_RPX ? "glyphs are off at this size (flat colour only)" : ""), cssW, cssH, (ctx) => {
+      covers.forEach((cv, c) => {
+        const name = coverName(cv);
+        const words = name.split(" ");
+        const half = Math.ceil(words.length / 2);
+        const lines = words.length > 1 && name.length > 12 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [name];
+        lines.forEach((ln, k) => text(ctx, ln, left + colW * (c + 0.5), 12 + k * 13, { font: "600 11px -apple-system, system-ui, sans-serif" }));
+      });
+      rowsSpec.forEach((rs, r) => {
+        text(ctx, rs.name, 8, top + rowH * (r + 0.5), { align: "left", color: dimColor() });
+        covers.forEach((_, c) => {
+          const i = r * grid.cols + c;
+          const px = left + colW * (c + 0.5), py = top + rowH * (r + 0.5);
+          worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
+          hexPathAt(ctx, grid, i);
+          ctx.fillStyle = w.colors[i];
+          ctx.fill();
+          if (opts.outline || Rpx > 11) {
+            ctx.strokeStyle = opts.outline ? "rgba(255,240,200,.5)" : "rgba(0,0,0,.14)";
+            ctx.lineWidth = 1 / s;
+            ctx.stroke();
+          }
+          if (Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, [i], w, { Rpx, s, lod: lodFor(Rpx) });
+        });
       });
     });
   }
@@ -246,37 +410,50 @@ function renderTerrainAU() {
     const colW = Math.max(Math.sqrt(3) * Rpx + 26, 92), rowH = Math.max(2 * Rpx + 26, 44);
     const left = 150, top = 40;
     const cssW = left + colW * AU_COVERS.length + 10, cssH = top + rowH * nRows + 8;
-    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx), Rpx <= GLYPHS_MIN_RPX ? "glyphs are off at this size (flat colour only)" : ""), cssW, cssH);
-    AU_COVERS.forEach((cv, c) => {
-      const name = coverName(cv);
-      const words = name.split(" ");
-      const half = Math.ceil(words.length / 2);
-      const lines = words.length > 1 && name.length > 12 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [name];
-      lines.forEach((ln, k) => text(ctx, ln, left + colW * (c + 0.5), 12 + k * 13, { font: "600 11px -apple-system, system-ui, sans-serif" }));
-    });
-    let row = 0;
-    for (const gp of groups) {
-      const { grid } = gp.w;
-      gp.rows.forEach((rs, r) => {
-        const py = top + rowH * (row + 0.5);
-        text(ctx, `${gp.name} · ${rs.name}`, 8, py, { align: "left", color: dimColor() });
-        AU_COVERS.forEach((_, c) => {
-          const i = r * grid.cols + c;
-          const px = left + colW * (c + 0.5);
-          worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
-          hexPathAt(ctx, grid, i);
-          ctx.fillStyle = gp.w.colors[i];
-          ctx.fill();
-          if (opts.outline || Rpx > 11) {
-            ctx.strokeStyle = opts.outline ? "rgba(255,240,200,.5)" : "rgba(0,0,0,.14)";
-            ctx.lineWidth = 1 / s;
-            ctx.stroke();
-          }
-          if (Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, [i], gp.w, { Rpx, s, lod: lodFor(Rpx) });
-        });
-        row++;
+    makeCanvas(tierBlock(sec, tierName(Rpx), Rpx <= GLYPHS_MIN_RPX ? "glyphs are off at this size (flat colour only)" : ""), cssW, cssH, (ctx) => {
+      AU_COVERS.forEach((cv, c) => {
+        const name = coverName(cv);
+        const words = name.split(" ");
+        const half = Math.ceil(words.length / 2);
+        const lines = words.length > 1 && name.length > 12 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [name];
+        lines.forEach((ln, k) => text(ctx, ln, left + colW * (c + 0.5), 12 + k * 13, { font: "600 11px -apple-system, system-ui, sans-serif" }));
       });
-    }
+      let row = 0;
+      for (const gp of groups) {
+        const { grid } = gp.w;
+        gp.rows.forEach((rs, r) => {
+          const py = top + rowH * (row + 0.5);
+          text(ctx, `${gp.name} · ${rs.name}`, 8, py, { align: "left", color: dimColor() });
+          AU_COVERS.forEach((_, c) => {
+            const i = r * grid.cols + c;
+            const px = left + colW * (c + 0.5);
+            worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
+            hexPathAt(ctx, grid, i);
+            ctx.fillStyle = gp.w.colors[i];
+            ctx.fill();
+            if (opts.outline || Rpx > 11) {
+              ctx.strokeStyle = opts.outline ? "rgba(255,240,200,.5)" : "rgba(0,0,0,.14)";
+              ctx.lineWidth = 1 / s;
+              ctx.stroke();
+            }
+            if (Rpx > GLYPHS_MIN_RPX) {
+              // drawTerrainGlyphs draws every salt lake of the world on each call, so the specimen grid (where the salt
+              // column is one long lake) draws the lake only for a salt cell, clipped to its hex: the crust as a tile.
+              // The lobed lake beds themselves are in "AU specimens" below.
+              const salt = AU_COVERS[c] === COVER_AU.SALT_PAN;
+              ctx.save();
+              if (salt) {
+                hexPathAt(ctx, grid, i);
+                ctx.clip();
+              }
+              drawTerrainGlyphs(ctx, [i], gp.w, { Rpx, s, lod: lodFor(Rpx), saltPans: salt });
+              ctx.restore();
+            }
+          });
+          row++;
+        });
+      }
+    });
   }
 }
 
@@ -335,21 +512,22 @@ function renderScene() {
     // The close tier shows the middle of the scene only.
     const crop = Rpx >= 44 ? { x0: W * 0.18, y0: H * 0.18, x1: W * 0.68, y1: H * 0.92 } : { x0: 0, y0: 0, x1: W, y1: H };
     const cssW = Math.ceil((crop.x1 - crop.x0) * s), cssH = Math.ceil((crop.y1 - crop.y0) * s);
-    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH);
-    drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true });
-    if (opts.outline) {
-      ctx.setTransform(DPR * s, 0, 0, DPR * s, -crop.x0 * DPR * s, -crop.y0 * DPR * s);
-      ctx.beginPath();
-      for (let i = 0; i < w.grid.size; i++) {
-        const x = w.grid.cx(i), y = w.grid.cy(i);
-        ctx.moveTo(x + w.grid.corners[0][0], y + w.grid.corners[0][1]);
-        for (let k = 1; k < 6; k++) ctx.lineTo(x + w.grid.corners[k][0], y + w.grid.corners[k][1]);
-        ctx.closePath();
+    makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH, (ctx) => {
+      drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true });
+      if (opts.outline) {
+        ctx.setTransform(DPR * s, 0, 0, DPR * s, -crop.x0 * DPR * s, -crop.y0 * DPR * s);
+        ctx.beginPath();
+        for (let i = 0; i < w.grid.size; i++) {
+          const x = w.grid.cx(i), y = w.grid.cy(i);
+          ctx.moveTo(x + w.grid.corners[0][0], y + w.grid.corners[0][1]);
+          for (let k = 1; k < 6; k++) ctx.lineTo(x + w.grid.corners[k][0], y + w.grid.corners[k][1]);
+          ctx.closePath();
+        }
+        ctx.strokeStyle = "rgba(255,240,200,.35)";
+        ctx.lineWidth = 1 / s;
+        ctx.stroke();
       }
-      ctx.strokeStyle = "rgba(255,240,200,.35)";
-      ctx.lineWidth = 1 / s;
-      ctx.stroke();
-    }
+    });
   }
 }
 
@@ -403,8 +581,9 @@ function renderSceneAU() {
     const s = Rpx / R;
     const crop = Rpx >= 44 ? { x0: W * 0.18, y0: H * 0.18, x1: W * 0.68, y1: H * 0.92 } : { x0: 0, y0: 0, x1: W, y1: H };
     const cssW = Math.ceil((crop.x1 - crop.x0) * s), cssH = Math.ceil((crop.y1 - crop.y0) * s);
-    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH);
-    drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true });
+    makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH, (ctx) => {
+      drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true });
+    });
   }
 }
 
@@ -466,8 +645,9 @@ function renderSpecimensAU() {
       tier.appendChild(cap);
       const vp = { x0: 0, y0: 0, x1: w.raw.width, y1: w.raw.height };
       const cssW = Math.ceil(vp.x1 * s), cssH = Math.ceil(vp.y1 * s);
-      const ctx = makeCanvas(tier, cssW, cssH);
-      drawStatic(ctx, { ...vp, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: false });
+      makeCanvas(tier, cssW, cssH, (ctx) => {
+        drawStatic(ctx, { ...vp, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: false });
+      });
     }
   }
 }
@@ -487,31 +667,32 @@ function renderCities() {
     const s = Rpx / R;
     const colW = Math.max(Math.sqrt(3) * Rpx + 40, 110), rowH = Math.max(2 * Rpx + 34, 60);
     const cssW = colW * specs.length + 10, cssH = rowH + 26;
-    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx)), cssW, cssH);
-    specs.forEach((city, k) => {
-      const px = colW * (k + 0.5), py = 22 + rowH / 2;
-      text(ctx, city.label, px, 10, { color: dimColor() });
-      // A plain land hex under the city (world units around (0, 0)).
-      worldAt(ctx, px, py, 0, 0, s);
-      ctx.beginPath();
-      for (let j = 0; j < 6; j++) {
-        const a = ((60 * j - 30) * Math.PI) / 180;
-        const x = R * Math.cos(a), y = R * Math.sin(a);
-        j ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
-      ctx.closePath();
-      ctx.fillStyle = grass;
-      ctx.fill();
-      ctx.strokeStyle = opts.outline ? "rgba(255,240,200,.5)" : "rgba(0,0,0,.2)";
-      ctx.lineWidth = 1 / s;
-      ctx.stroke();
-      if (!cityTileVisible(city, Rpx)) {
-        text(ctx, "hidden", px, py, { color: "rgba(30,20,10,.7)" });
-        return;
-      }
-      worldAt(ctx, px, py, 0, 0, s);
-      drawCityTile(ctx, city, 0, 0, R, { Rpx, s, lod: lodFor(Rpx), stateColor: STATE_PALETTE[k % STATE_PALETTE.length], seed: 1000 + k * 37 });
-      if (opts.lodLabels) text(ctx, cityIsDot(city, Rpx) ? "dot" : "tile", px, py + rowH / 2 - 2, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
+    makeCanvas(tierBlock(sec, tierName(Rpx)), cssW, cssH, (ctx) => {
+      specs.forEach((city, k) => {
+        const px = colW * (k + 0.5), py = 22 + rowH / 2;
+        text(ctx, city.label, px, 10, { color: dimColor() });
+        // A plain land hex under the city (world units around (0, 0)).
+        worldAt(ctx, px, py, 0, 0, s);
+        ctx.beginPath();
+        for (let j = 0; j < 6; j++) {
+          const a = ((60 * j - 30) * Math.PI) / 180;
+          const x = R * Math.cos(a), y = R * Math.sin(a);
+          j ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = grass;
+        ctx.fill();
+        ctx.strokeStyle = opts.outline ? "rgba(255,240,200,.5)" : "rgba(0,0,0,.2)";
+        ctx.lineWidth = 1 / s;
+        ctx.stroke();
+        if (!cityTileVisible(city, Rpx)) {
+          text(ctx, "hidden", px, py, { color: "rgba(30,20,10,.7)" });
+          return;
+        }
+        worldAt(ctx, px, py, 0, 0, s);
+        drawCityTile(ctx, city, 0, 0, R, { Rpx, s, lod: lodFor(Rpx), stateColor: STATE_PALETTE[k % STATE_PALETTE.length], seed: 1000 + k * 37 });
+        if (opts.lodLabels) text(ctx, cityIsDot(city, Rpx) ? "dot" : "tile", px, py + rowH / 2 - 2, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
+      });
     });
   }
 }
@@ -542,52 +723,53 @@ function renderWater() {
     const colW = Math.max(Math.sqrt(3) * Rpx + 30, 100), rowH = Math.max(2 * Rpx + 26, 50);
     const riverW = Math.max(240, 8 * Rpx);
     const cssW = colW * kinds.length + riverW + 30, cssH = rowH + 26;
-    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx)), cssW, cssH);
-    kinds.forEach((k, c) => {
-      const px = colW * (c + 0.5), py = 22 + rowH / 2;
-      text(ctx, k.name, px, 10, { color: dimColor() });
-      const i = c;
-      worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
-      hexPathAt(ctx, grid, i);
-      ctx.fillStyle = w.colors[i];
-      ctx.fill();
-      if (k.water) {
-        ctx.save();
-        ctx.clip();
-        // The texture is screen-space: give it a viewport whose origin puts this hex where it is on the canvas.
-        const vp = { x0: grid.cx(i) - px / s, y0: grid.cy(i) - py / s, s, dpr: DPR };
-        drawOceanTexture(ctx, vp);
-        ctx.restore();
-        worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
-        drawWaterGlyphs(ctx, [i], w, { Rpx, s, lod: lodFor(Rpx) });
-      }
-      if (opts.outline) {
+    makeCanvas(tierBlock(sec, tierName(Rpx)), cssW, cssH, (ctx) => {
+      kinds.forEach((k, c) => {
+        const px = colW * (c + 0.5), py = 22 + rowH / 2;
+        text(ctx, k.name, px, 10, { color: dimColor() });
+        const i = c;
         worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
         hexPathAt(ctx, grid, i);
-        ctx.strokeStyle = "rgba(255,240,200,.5)";
-        ctx.lineWidth = 1 / s;
-        ctx.stroke();
-      }
+        ctx.fillStyle = w.colors[i];
+        ctx.fill();
+        if (k.water) {
+          ctx.save();
+          ctx.clip();
+          // The texture is screen-space: give it a viewport whose origin puts this hex where it is on the canvas.
+          const vp = { x0: grid.cx(i) - px / s, y0: grid.cy(i) - py / s, s, dpr: DPR };
+          drawOceanTexture(ctx, vp);
+          ctx.restore();
+          worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
+          drawWaterGlyphs(ctx, [i], w, { Rpx, s, lod: lodFor(Rpx) });
+        }
+        if (opts.outline) {
+          worldAt(ctx, px, py, grid.cx(i), grid.cy(i), s);
+          hexPathAt(ctx, grid, i);
+          ctx.strokeStyle = "rgba(255,240,200,.5)";
+          ctx.lineWidth = 1 / s;
+          ctx.stroke();
+        }
+      });
+      // Rivers by rank on a land strip.
+      const x0 = colW * kinds.length + 20, y0 = 22, h = rowH;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = w.colors[kinds.length - 1];
+      ctx.fillRect(x0, y0, riverW, h);
+      text(ctx, "Rivers, rank 1 · 3 · 5 · 8", x0 + riverW / 2, 10, { color: dimColor() });
+      const ranks = [1, 3, 5, 8];
+      const fake = {
+        raw: {
+          rivers: ranks.map((rank, k) => {
+            const ry = (y0 + (h * (k + 0.6)) / (ranks.length + 0.2)) / s;
+            const pts = [];
+            for (let t = 0; t <= 12; t++) pts.push((x0 + 6 + (t / 12) * (riverW - 12)) / s, ry + Math.sin(t * 0.9 + k) * (h * 0.06) / s);
+            return { name: `rank ${rank}`, rank, pts };
+          }),
+        },
+      };
+      ctx.setTransform(DPR * s, 0, 0, DPR * s, 0, 0);
+      drawRivers(ctx, fake, { s, Rpx, lod: lodFor(Rpx), lens: false });
     });
-    // Rivers by rank on a land strip.
-    const x0 = colW * kinds.length + 20, y0 = 22, h = rowH;
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.fillStyle = w.colors[kinds.length - 1];
-    ctx.fillRect(x0, y0, riverW, h);
-    text(ctx, "Rivers, rank 1 · 3 · 5 · 8", x0 + riverW / 2, 10, { color: dimColor() });
-    const ranks = [1, 3, 5, 8];
-    const fake = {
-      raw: {
-        rivers: ranks.map((rank, k) => {
-          const ry = (y0 + (h * (k + 0.6)) / (ranks.length + 0.2)) / s;
-          const pts = [];
-          for (let t = 0; t <= 12; t++) pts.push((x0 + 6 + (t / 12) * (riverW - 12)) / s, ry + Math.sin(t * 0.9 + k) * (h * 0.06) / s);
-          return { name: `rank ${rank}`, rank, pts };
-        }),
-      },
-    };
-    ctx.setTransform(DPR * s, 0, 0, DPR * s, 0, 0);
-    drawRivers(ctx, fake, { s, Rpx, lod: lodFor(Rpx), lens: false });
   }
 }
 
@@ -600,25 +782,27 @@ function renderIcons() {
     "Aliases are left out.");
   const cellW = 150, cellH = 64, perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / cellW));
   const rows = Math.ceil(ids.length / perRow);
-  const ctx = makeCanvas(sec, cellW * perRow + 10, rows * cellH + 10);
-  ids.forEach((id, k) => {
-    const x = (k % perRow) * cellW + 8, y = Math.floor(k / perRow) * cellH + 6;
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    let cx = x + 10;
-    for (const size of [14, 20, 32]) {
-      drawIcon(ctx, id, cx, y + 22, size);
-      cx += size + 8;
-    }
-    drawIcon(ctx, id, cx + 12, y + 22, 32, { medallion: false, color: "#f8f0d8" });
-    text(ctx, id, x + cellW / 2 - 8, y + 50, { color: dimColor(), font: "10.5px ui-monospace, Menlo, monospace" });
+  makeCanvas(sec, cellW * perRow + 10, rows * cellH + 10, (ctx) => {
+    ids.forEach((id, k) => {
+      const x = (k % perRow) * cellW + 8, y = Math.floor(k / perRow) * cellH + 6;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      let cx = x + 10;
+      for (const size of [14, 20, 32]) {
+        drawIcon(ctx, id, cx, y + 22, size);
+        cx += size + 8;
+      }
+      drawIcon(ctx, id, cx + 12, y + 22, 32, { medallion: false, color: "#f8f0d8" });
+      text(ctx, id, x + cellW / 2 - 8, y + 50, { color: dimColor(), font: "10.5px ui-monospace, Menlo, monospace" });
+    });
   });
   // Resource medallions with the value-pip ring (map.js passes 1–5 pips from the site's size within its type).
   const pipIds = ["r-nuclear", "r-wind", "r-solar", "r-coal_mine", "r-oil"].filter((id) => ICON_IDS.includes(id));
   if (pipIds.length) {
-    const c2 = makeCanvas(tierBlock(sec, "value pips (1–5) at 24 px"), 5 * 44 * pipIds.length / 2 + 40, 6 + 40 * Math.ceil(pipIds.length / 2));
-    c2.setTransform(DPR, 0, 0, DPR, 0, 0);
-    pipIds.forEach((id, k) => {
-      for (let p = 1; p <= 5; p++) drawIcon(c2, id, 24 + ((k % 2) * 5 + p - 1) * 44, 24 + Math.floor(k / 2) * 40, 24, { pips: p });
+    makeCanvas(tierBlock(sec, "value pips (1–5) at 24 px"), 5 * 44 * pipIds.length / 2 + 40, 6 + 40 * Math.ceil(pipIds.length / 2), (c2) => {
+      c2.setTransform(DPR, 0, 0, DPR, 0, 0);
+      pipIds.forEach((id, k) => {
+        for (let p = 1; p <= 5; p++) drawIcon(c2, id, 24 + ((k % 2) * 5 + p - 1) * 44, 24 + Math.floor(k / 2) * 40, 24, { pips: p });
+      });
     });
   }
 }
@@ -660,22 +844,23 @@ async function renderBanners() {
     const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
     const rows = Math.ceil(pick.length / perRow);
     const cssW = colW * Math.min(perRow, pick.length) + 10, cssH = rows * rowH + 10;
-    const ctx = makeCanvas(tierBlock(sec, Rpx > 24 ? "zoomed in (R 30px)" : Rpx < 8 ? "national view (R 6px, compact plates)" : "zoomed out (R 16px)"), cssW, cssH);
-    // A fake world/camera: city k sits at "cell" k, whose centre is where its banner should stand.
-    const pos = pick.map((p, k) => [colW * ((k % perRow) + 0.5), Math.floor(k / perRow) * rowH + rowH - 18]);
-    const list = pick.map((p, k) => ({ ...p.c, cell: k, population: Math.max(p.c.population, 1e5) }));
-    const w = {
-      grid: { R: Rpx, cx: (i) => pos[i][0], cy: (i) => pos[i][1] },
-      raw: { owner: pick.map((_, k) => k % STATE_PALETTE.length) },
-      stateColor: STATE_PALETTE, dim: null,
-    };
-    const cam = { scale: 1, w: cssW, h: cssH, toScreen: (x, y) => [x, y] };
-    const selected = list.find((c, k) => pick[k].selected) || null;
-    const order = [...list].sort((a, b) => b.population - a.population);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    drawBanners(ctx, cam, w, { cities: order, selectedCity: selected }, nation.yields, nation);
-    pick.forEach((p, k) => {
-      text(ctx, p.note, pos[k][0], pos[k][1] + 6, { color: dimColor(), font: "10.5px -apple-system, system-ui, sans-serif" });
+    makeCanvas(tierBlock(sec, Rpx > 24 ? "zoomed in (R 30px)" : Rpx < 8 ? "national view (R 6px, compact plates)" : "zoomed out (R 16px)"), cssW, cssH, (ctx) => {
+      // A fake world/camera: city k sits at "cell" k, whose centre is where its banner should stand.
+      const pos = pick.map((p, k) => [colW * ((k % perRow) + 0.5), Math.floor(k / perRow) * rowH + rowH - 18]);
+      const list = pick.map((p, k) => ({ ...p.c, cell: k, population: Math.max(p.c.population, 1e5) }));
+      const w = {
+        grid: { R: Rpx, cx: (i) => pos[i][0], cy: (i) => pos[i][1] },
+        raw: { owner: pick.map((_, k) => k % STATE_PALETTE.length) },
+        stateColor: STATE_PALETTE, dim: null,
+      };
+      const cam = { scale: 1, w: cssW, h: cssH, toScreen: (x, y) => [x, y] };
+      const selected = list.find((c, k) => pick[k].selected) || null;
+      const order = [...list].sort((a, b) => b.population - a.population);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      drawBanners(ctx, cam, w, { cities: order, selectedCity: selected }, nation.yields, nation);
+      pick.forEach((p, k) => {
+        text(ctx, p.note, pos[k][0], pos[k][1] + 6, { color: dimColor(), font: "10.5px -apple-system, system-ui, sans-serif" });
+      });
     });
   }
 }
@@ -774,11 +959,12 @@ function renderLayers() {
     const s = Rpx / R;
     const crop = Rpx >= 44 ? { x0: W * 0.12, y0: H * 0.3, x1: W * 0.62, y1: H * 0.98 } : { x0: 0, y0: 0, x1: W, y1: H };
     const cssW = Math.ceil((crop.x1 - crop.x0) * s), cssH = Math.ceil((crop.y1 - crop.y0) * s);
-    const ctx = makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH);
-    const T = {};
-    drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true, layers, timings: T });
-    const ms = Object.entries(T).filter(([k]) => k.startsWith("layer:")).map(([k, v]) => `${k.slice(6)} ${v.toFixed(1)}`).join(" · ");
-    ctx.canvas.title = `layer ms (first paint, includes sprite painting): ${ms}`;
+    makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH, (ctx) => {
+      const T = {};
+      drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true, layers, timings: T });
+      const ms = Object.entries(T).filter(([k]) => k.startsWith("layer:")).map(([k, v]) => `${k.slice(6)} ${v.toFixed(1)}`).join(" · ");
+      ctx.canvas.title = `layer ms (first paint, includes sprite painting): ${ms}`;
+    });
   }
 }
 
@@ -817,50 +1003,52 @@ function renderSites() {
       const colW = Math.max(Math.sqrt(3) * Rpx + 26, 84), rowH = Math.max(2.2 * Rpx + 30, 62);
       const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
       const rows = Math.ceil(grp.items.length / perRow);
-      const ctx = makeCanvas(block, colW * Math.min(perRow, grp.items.length) + 10, rows * rowH + 8);
-      const s = Rpx / R;
-      grp.items.forEach((it, k) => {
-        const px = colW * ((k % perRow) + 0.5), py = Math.floor(k / perRow) * rowH + rowH / 2 + 2;
-        worldAt(ctx, px, py, 0, 0, s);
-        ctx.beginPath();
-        for (let j = 0; j < 6; j++) {
-          const a = ((60 * j - 30) * Math.PI) / 180;
-          j ? ctx.lineTo(R * Math.cos(a), R * Math.sin(a)) : ctx.moveTo(R * Math.cos(a), R * Math.sin(a));
-        }
-        ctx.closePath();
-        ctx.fillStyle = grass;
-        ctx.fill();
-        ctx.strokeStyle = "rgba(0,0,0,.2)";
-        ctx.lineWidth = 1 / s;
-        ctx.stroke();
-        let px2 = 0;
-        if (it.kind === "fort") {
-          px2 = SITE_RULES.fort.size(it.tier, Rpx);
-          drawFort(ctx, it.f, 0, 0, px2 / s, { tier: it.tier, joint: it.joint, muted: it.muted, coastal: it.coastal !== false, airfield: !!it.airfield });
-        } else if (it.kind === "wonder") {
-          px2 = SITE_RULES.wonder.size(it.rank, Rpx);
-          drawWonder(ctx, it.w, 0, 0, px2 / s, { motif: it.motif, rank: it.rank });
-        } else if (it.kind === "port") {
-          px2 = SITE_RULES.port.size(it.tier, Rpx);
-          drawPort(ctx, 0, 0, px2 / s, { tier: it.tier, type: it.type });
-        } else if (it.kind === "airport") {
-          px2 = SITE_RULES.airport.size(it.tier, Rpx);
-          drawAirport(ctx, 0, 0, px2 / s, { tier: it.tier });
-        } else {
-          ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-          drawTradeMarker(ctx, it.mk, px, py, 16, MODE_STYLE[{ cart: "truck", boat: "water", rail: "rail", plane: "air", barrel: "pipeline" }[it.mk]].color);
-        }
-        text(ctx, it.label, px, py + rowH / 2 - 7, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
+      makeCanvas(block, colW * Math.min(perRow, grp.items.length) + 10, rows * rowH + 8, (ctx) => {
+        const s = Rpx / R;
+        grp.items.forEach((it, k) => {
+          const px = colW * ((k % perRow) + 0.5), py = Math.floor(k / perRow) * rowH + rowH / 2 + 2;
+          worldAt(ctx, px, py, 0, 0, s);
+          ctx.beginPath();
+          for (let j = 0; j < 6; j++) {
+            const a = ((60 * j - 30) * Math.PI) / 180;
+            j ? ctx.lineTo(R * Math.cos(a), R * Math.sin(a)) : ctx.moveTo(R * Math.cos(a), R * Math.sin(a));
+          }
+          ctx.closePath();
+          ctx.fillStyle = grass;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(0,0,0,.2)";
+          ctx.lineWidth = 1 / s;
+          ctx.stroke();
+          let px2 = 0;
+          if (it.kind === "fort") {
+            px2 = SITE_RULES.fort.size(it.tier, Rpx);
+            drawFort(ctx, it.f, 0, 0, px2 / s, { tier: it.tier, joint: it.joint, muted: it.muted, coastal: it.coastal !== false, airfield: !!it.airfield });
+          } else if (it.kind === "wonder") {
+            px2 = SITE_RULES.wonder.size(it.rank, Rpx);
+            drawWonder(ctx, it.w, 0, 0, px2 / s, { motif: it.motif, rank: it.rank });
+          } else if (it.kind === "port") {
+            px2 = SITE_RULES.port.size(it.tier, Rpx);
+            drawPort(ctx, 0, 0, px2 / s, { tier: it.tier, type: it.type });
+          } else if (it.kind === "airport") {
+            px2 = SITE_RULES.airport.size(it.tier, Rpx);
+            drawAirport(ctx, 0, 0, px2 / s, { tier: it.tier });
+          } else {
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            drawTradeMarker(ctx, it.mk, px, py, 16, MODE_STYLE[{ cart: "truck", boat: "water", rail: "rail", plane: "air", barrel: "pipeline" }[it.mk]].color);
+          }
+          text(ctx, it.label, px, py + rowH / 2 - 7, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
+        });
       });
     }
   }
   // plaques
-  const ctx = makeCanvas(tierBlock(sec, "Plaques", "drawPlaque at scale 1 and 1.2"), 640, 60);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  drawPlaque(ctx, "Great Smoky Mountains", 110, 8, { kind: "natural" });
-  drawPlaque(ctx, "Johns Hopkins", 290, 8, { kind: "university", scale: 1.2 });
-  drawPlaque(ctx, "Statue of Liberty", 450, 8, { kind: "landmark" });
-  drawPlaque(ctx, "Fort Bragg", 580, 8, { kind: "fort" });
+  makeCanvas(tierBlock(sec, "Plaques", "drawPlaque at scale 1 and 1.2"), 640, 60, (ctx) => {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawPlaque(ctx, "Great Smoky Mountains", 110, 8, { kind: "natural" });
+    drawPlaque(ctx, "Johns Hopkins", 290, 8, { kind: "university", scale: 1.2 });
+    drawPlaque(ctx, "Statue of Liberty", 450, 8, { kind: "landmark" });
+    drawPlaque(ctx, "Fort Bragg", 580, 8, { kind: "fort" });
+  });
 }
 
 function renderCitizens() {
@@ -874,25 +1062,27 @@ function renderCitizens() {
     const colW = 210, rowH = 86;
     const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
     const rows = Math.ceil(kinds.length / perRow);
-    const ctx = makeCanvas(block, colW * Math.min(perRow, kinds.length) + 10, rows * rowH + 6);
-    kinds.forEach((kind, k) => {
-      const x0 = (k % perRow) * colW + 8, y0 = Math.floor(k / perRow) * rowH + 4;
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      let x = x0;
-      for (const sz of sizes) {
-        drawCitizen(ctx, kind, x + sz / 2, y0 + 66 - sz / 2, sz);
-        x += sz + 4;
-      }
-      text(ctx, CITIZEN_KINDS[kind].label, x0, y0 + 76, { color: dimColor(), align: "left", font: "10.5px -apple-system, system-ui, sans-serif" });
+    makeCanvas(block, colW * Math.min(perRow, kinds.length) + 10, rows * rowH + 6, (ctx) => {
+      kinds.forEach((kind, k) => {
+        const x0 = (k % perRow) * colW + 8, y0 = Math.floor(k / perRow) * rowH + 4;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        let x = x0;
+        for (const sz of sizes) {
+          drawCitizen(ctx, kind, x + sz / 2, y0 + 66 - sz / 2, sz);
+          x += sz + 4;
+        }
+        text(ctx, CITIZEN_KINDS[kind].label, x0, y0 + 76, { color: dimColor(), align: "left", font: "10.5px -apple-system, system-ui, sans-serif" });
+      });
     });
     // variants, dim and disk
-    const c2 = makeCanvas(block, kinds.length * 7 * 30 + 20, 40);
-    c2.setTransform(DPR, 0, 0, DPR, 0, 0);
-    kinds.forEach((kind, k) => {
-      const bx = 12 + k * 7 * 30;
-      for (let v = 0; v < 5; v++) drawCitizen(c2, kind, bx + v * 26, 20, 26, { variant: v });
-      drawCitizen(c2, kind, bx + 5 * 26 + 4, 20, 26, { variant: 1, dim: true });
-      drawCitizen(c2, kind, bx + 6 * 26 + 8, 20, 26, { variant: 2, disk: "#2c3a4a" });
+    makeCanvas(block, kinds.length * 7 * 30 + 20, 40, (c2) => {
+      c2.setTransform(DPR, 0, 0, DPR, 0, 0);
+      kinds.forEach((kind, k) => {
+        const bx = 12 + k * 7 * 30;
+        for (let v = 0; v < 5; v++) drawCitizen(c2, kind, bx + v * 26, 20, 26, { variant: v });
+        drawCitizen(c2, kind, bx + 5 * 26 + 4, 20, 26, { variant: 1, dim: true });
+        drawCitizen(c2, kind, bx + 6 * 26 + 8, 20, 26, { variant: 2, disk: "#2c3a4a" });
+      });
     });
     const html = document.createElement("div");
     html.className = "scroll";
@@ -906,7 +1096,10 @@ function renderCitizens() {
 
 async function renderAll() {
   const main = document.getElementById("gallery");
+  dropAllSlots();
+  resetRenderCaches();
   main.innerHTML = '<p class="muted" id="status">Rendering…</p>';
+  startObservers();
   const t0 = performance.now();
   const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderCitizens, renderIcons, renderBanners];
   for (const step of steps) {
@@ -918,9 +1111,11 @@ async function renderAll() {
     }
   }
   const st = document.getElementById("status");
-  const ts = terrainArtStats();
-  const mb = ((ts.pixels || 0) * 4) / 1e6;
-  if (st) st.textContent = `Rendered in ${Math.round(performance.now() - t0)} ms · device pixel ratio ${DPR} · terrain sprites: ${ts.count ?? "?"} (${mb.toFixed(1)} MB, ${Math.round(ts.painted || 0)} ms painting). Edit render/art/*.js or icons.js and press Reload art.`;
+  if (st) {
+    st.textContent = `Built ${slots.size} specimen canvases in ${Math.round(performance.now() - t0)} ms · device pixel ratio ${DEVICE_DPR} ` +
+      `(dpr 1 above ${HIDPI_MAX_PX / 1e6} Mpx) · canvases draw as they scroll near and are freed far away ` +
+      `(live budget ${LIVE_BUDGET_PX / 1e6} Mpx). Edit render/art/*.js or icons.js and press Reload art.`;
+  }
 }
 
 const bind = (id, fn) => document.getElementById(id)?.addEventListener("change", (e) => fn(e.target.checked));

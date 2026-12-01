@@ -225,7 +225,9 @@ export function initShare(opts) {
   const urlBox = pop.querySelector(".sp-url");
 
   function position() {
-    const r = btn.getBoundingClientRect();
+    let r = btn.getBoundingClientRect();
+    // Phones: Share lives in the top bar's "More" menu, which closes as it opens; anchor to the menu's button.
+    if (!r.width) r = document.getElementById("btn-more")?.getBoundingClientRect() || r;
     const w = pop.offsetWidth || 250;
     pop.style.top = r.bottom + 8 + "px";
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + "px";
