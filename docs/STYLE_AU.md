@@ -210,7 +210,12 @@ Lenses replace the terrain colour (`world.js applyLens`). Rules:
   yield; population and growth never carry ≈ when they come from ERP.
 - **Placement order.** The selected city first, then the national capital and the capital-city GCCSAs whatever their
   size, then cities by population. A plate that collides may slide sideways by up to its half-width, with its pointer
-  kept on the city, before it is dropped. A plate never covers a state name: the state label yields first.
+  kept on the city, before it is dropped.
+- **State names vs banners.** At the national view (up to 1.3× the fit zoom), state names are placed before banners
+  and banners collide against them (§3.2: every name shows). A banner slides first. A capital banner that still finds
+  no room is drawn anyway, never dropped. Below that zoom a state label may move along its axis, or to a second anchor
+  inside its state, to clear a banner, down to the 9 px floor. It is hidden only once the state is larger than the
+  viewport.
 - **Focus mode.** Faded (unfocused) plates still collide with each other and with the footprint pills.
 - **Hyphenated SUA names.** On the plate, a hyphenated SUA name ("Gold Coast–Tweed Heads") shows its first part only
   ("Gold Coast"). The City View header shows the full ABS name.
@@ -361,3 +366,4 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
 - 2026-12-01: first version (M0 review).
 - 2026-12-01: M1 review: §5.1 banner rules (≈, placement order, focus mode, hyphenated names); new §5.4 City View
   pictograms (colour matching, row separation, new figures, empty rows, financial-year labels).
+- 2026-12-01: §5.1 state names take precedence over banners at the national view (M1 re-review).
