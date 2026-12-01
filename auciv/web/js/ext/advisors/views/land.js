@@ -177,7 +177,7 @@ export function mount(ctx) {
   if (au) {
     // Caveats from world.json itself (tables.notes.cover and the cropland rule), so they follow the build.
     const cropRule = (w.raw.tables?.cover || []).find((t) => t.key === "cropland")?.rule;
-    el.insertAdjacentHTML("beforeend", sourcesHtml(data, [landSource(), ...(hasFood ? app.data.sources.filter((x) => /census of population and housing/i.test(x.title || "") && !/place of work/i.test(x.title || "")).map((x) => x.id) : [])], [
+    el.insertAdjacentHTML("beforeend", sourcesHtml(data, [landSource(), ...(hasFood ? app.data.sources.filter((x) => /census of population and housing/i.test(x.title || "") && !/place of work|working population/i.test(`${x.title || ""} ${x.used_for || ""}`)).map((x) => x.id) : [])], [
       w.raw.tables?.notes?.cover, cropRule && `Cropland: ${cropRule}`,
     ].filter(Boolean).map(esc)));
   } else {

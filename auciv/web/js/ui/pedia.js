@@ -150,8 +150,8 @@ function auYields(data, { h2, cite, hasStats, pending }) {
   const find = (re) => srcs.filter((s) => re.test(`${s.title || ""} ${s.used_for || ""} ${s.description || ""}`));
   const cites = (list) => (list.length ? list.map(cite).join(", ") : `<span class="muted">listed under <i>Sources</i> once built</span>`);
   const accounts = find(/state accounts|gross state product/i);
-  const census = find(/census of population and housing/i).filter((s) => !/place of work/i.test(`${s.title} ${s.used_for || ""}`));
-  const pow = find(/place of work/i);
+  const census = find(/census of population and housing/i).filter((s) => !/place of work|working population/i.test(`${s.title} ${s.used_for || ""}`));
+  const pow = find(/place of work|working population/i);
   const erp = find(/estimated resident population/i);
   const lf = find(/labour force/i);
   const cy = esc(String(nation.census_year ?? 2021));
