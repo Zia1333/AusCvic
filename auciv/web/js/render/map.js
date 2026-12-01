@@ -22,7 +22,7 @@ import { clearTerrainPlans } from "./art/terrain.js";
 import { clearCitySprites } from "./art/city.js";
 import { clearWaterPatterns } from "./art/water.js";
 import { clearIconCache } from "../icons.js";
-import { clearBannerSprites } from "./banners.js";
+import { clearBannerSprites, bannerKeepouts } from "./banners.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
 
@@ -237,7 +237,13 @@ export function drawStatic(ctx, vp, w, opts) {
   lap("resources");
   upTo(Z.LABELS);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (opts.labels !== false) drawStateLabels(ctx, vp, w, Rpx);
+  if (opts.labels !== false) {
+    // State names yield to city banners (STYLE_AU): where a plate can stand at this zoom, a name moves or drops.
+    const app = opts.app || null;
+    const cities = app?.state?.cities || (opts.banners === false ? null : [...w.cityByCell.values()]);
+    const keep = opts.banners === false ? [] : bannerKeepouts(w, cities, Rpx, s, app?.data?.nation || null);
+    drawStateLabels(ctx, vp, w, Rpx, keep);
+  }
   lap("labels");
   upTo(Infinity);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -655,8 +661,16 @@ function stateCells(w) {
   return w._stateCells;
 }
 
-function drawStateLabels(ctx, vp, w, Rpx) {
+function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
   const { s } = vp;
+  // Banner keep-outs (world km, banners.js bannerKeepouts) in this canvas's css px, as boxes and as quads.
+  const keepBox = keep.map((k) => [(k.x0 - vp.x0) * s, (k.y0 - vp.y0) * s, (k.x1 - vp.x0) * s, (k.y1 - vp.y0) * s]);
+  const keepQuad = keepBox.map(([a, b, c, d]) => labelCorners((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, 0));
+  // A moved label's centre must stay on its own state's land.
+  const inState = (lbl, sx, sy) => {
+    const cell = w.grid.cellAt(sx / s + vp.x0, sy / s + vp.y0);
+    return cell >= 0 && w.raw.owner[cell] === lbl.state;
+  };
   const spaced = "letterSpacing" in ctx;
   const cells = stateCells(w);
   ctx.textAlign = "center";
@@ -668,51 +682,100 @@ function drawStateLabels(ctx, vp, w, Rpx) {
   // AU (STYLE_AU.md §3.2): labels collide by their own rotated boxes, not by axis-aligned bounds, and full names
   // have a 9 px floor; a two-line label (NORTHERN / TERRITORY) stacks its lines. The US keeps its original rules.
   const au = w.region === "au";
-  for (const lbl of order) {
+  // Two passes: every name that fits its home spot first; then the ones a banner displaced try nearby spots, so a
+  // moved name never takes another state's home spot.
+  const displaced = [];
+  // shrink: a displaced name that finds no spot at its size tries once more at 80% (never under the 9 px floor).
+  const place = (lbl, moved, shrink = 1) => {
     let a = stateLabelAlpha(lbl, Rpx, s, au);
     const abbr = lbl.text.length <= 3;
-    if (a < 0.02 && !(au && abbr)) continue;
+    if (a < 0.02 && !(au && abbr)) return false;
     let px = Math.min(lbl.size * s, 110);
+    if (shrink < 1) px = Math.max(AU_LABEL_MIN_PX, px * shrink);
     if (au && !abbr) px = Math.max(px, AU_LABEL_MIN_PX);
     if (abbr && au) {
       // AU (STYLE_AU.md §3.2): the ACT is the only abbreviation; it sits at the 9 px floor from the national view
       // until the state names fade out, beside its tiny territory rather than inside it.
       px = 9 + Math.min(4, Math.max(0, (Rpx - 6) * 0.5));
       a = smoothstep(3.5, 4.5, Rpx) * (1 - smoothstep(13, 22, Rpx));
-      if (a < 0.02) continue;
+      if (a < 0.02) return false;
     } else if (abbr) {
       // Small states (DE, RI, CT, NJ, MD, DC...): a modest postal code that must fit the state on screen.
       const extent = Math.sqrt(cells[lbl.state] || 1) * Rpx * 1.6;
       px = Math.min(px, 15, extent * 0.42);
-      if (px < 9) continue;
+      if (px < 9) return false;
       a = Math.min(a, smoothstep(9, 11, px));
     }
-    const sx = (lbl.x - vp.x0) * s, sy = (lbl.y - vp.y0) * s;
-    if (sx < -600 || sy < -200 || sx > vp.cssW + 600 || sy > vp.cssH + 200) continue;
+    let sx = (lbl.x - vp.x0) * s, sy = (lbl.y - vp.y0) * s;
+    if (sx < -600 || sy < -200 || sx > vp.cssW + 600 || sy > vp.cssH + 200) return false;
     const lines = au && lbl.lines ? lbl.lines : [lbl.text];
     const lineGap = px * 1.12; // baseline to baseline of a two-line label
     if (au) {
       // The text's own rotated box (approximate width from the em estimate).
       const longest = Math.max(...lines.map((t) => t.length));
       const tw = px * (longest * 0.78 + LABEL_SPACING * (longest - 1)), th = px * 0.8 + lineGap * (lines.length - 1);
-      const quad = labelCorners(sx, sy, tw / 2, th / 2, lbl.angle);
-      if (placed.some((p) => quadsOverlap(p, quad))) continue;
-      placed.push(quad);
+      // Over a banner's spot: slide along the label's own line, then off it, keeping to the state; else drop it.
+      const spot = labelSpot(lbl, sx, sy, tw, th, (x, y) => labelCorners(x, y, tw / 2, th / 2, lbl.angle),
+        (q) => !placed.some((p) => quadsOverlap(p, q)), (q) => !keepQuad.some((k) => quadsOverlap(k, q)), inState, moved);
+      if (spot === BANNER) displaced.push(lbl);
+      if (!spot || spot === BANNER) return false;
+      [sx, sy] = spot.at;
+      placed.push(spot.shape);
     } else {
       // Axis-aligned box of the rotated text (approximate width from the em estimate).
       const tw = px * (lbl.text.length * 0.78 + LABEL_SPACING * (lbl.text.length - 1)), th = px * 0.8;
       const c = Math.abs(Math.cos(lbl.angle)), sn = Math.abs(Math.sin(lbl.angle));
       const bw = (tw * c + th * sn) / 2, bh = (tw * sn + th * c) / 2;
-      const box = [sx - bw, sy - bh, sx + bw, sy + bh];
-      if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) continue;
-      placed.push(box);
+      const hit = (A, B) => A[0] < B[2] && B[0] < A[2] && A[1] < B[3] && B[1] < A[3];
+      const spot = labelSpot(lbl, sx, sy, tw, th, (x, y) => [x - bw, y - bh, x + bw, y + bh],
+        (b) => !placed.some((p) => hit(b, p)), (b) => !keepBox.some((k) => hit(k, b)), inState, moved);
+      if (spot === BANNER) displaced.push(lbl);
+      if (!spot || spot === BANNER) return false;
+      [sx, sy] = spot.at;
+      placed.push(spot.shape);
     }
     if (lines.length > 1) {
       lines.forEach((text, k) => drawLabelText(ctx, { ...lbl, text }, sx, sy, px, a, abbr, spaced, (k - (lines.length - 1) / 2) * lineGap));
-      continue;
+      return true;
     }
     drawLabelText(ctx, lbl, sx, sy, px, a, abbr, spaced, 0);
+    return true;
+  };
+  for (const lbl of order) place(lbl, false);
+  for (const lbl of displaced) if (!place(lbl, true)) place(lbl, true, 0.8);
+}
+
+// Offsets tried for a state name that sits under a banner's spot: along its own line (shares of its width) and
+// across it (shares of its height), nearest first (a step across counts as much as a quarter width along).
+const LABEL_SLIDES = (() => {
+  const out = [];
+  for (const u of [0, -0.1, 0.1, -0.2, 0.2, -0.3, 0.3, -0.4, 0.4, -0.5, 0.5]) {
+    for (const v of [0, -0.8, 0.8, -1.4, 1.4, -2.2, 2.2]) out.push([u, v]);
   }
+  return out.sort((p, q) => Math.hypot(p[0], p[1] / 4) - Math.hypot(q[0], q[1] / 4));
+})();
+
+const BANNER = { banner: true }; // labelSpot: the home spot is free of names but under a banner
+
+/**
+ * A spot for a label of tw × th css px near (sx, sy): {at: [x, y], shape}, null (dropped) or BANNER. shapeAt(x, y)
+ * builds its collision shape; free(shape) = clear of the names placed so far; clear(shape) = clear of the banners;
+ * inState(lbl, x, y) keeps a moved label on its state. moved = false tries the home spot only (another name there:
+ * null, as before; a banner there: BANNER, so the caller retries it after the other names); true tries the slides.
+ */
+function labelSpot(lbl, sx, sy, tw, th, shapeAt, free, clear, inState, moved = false) {
+  const c = Math.cos(lbl.angle), sn = Math.sin(lbl.angle);
+  if (!moved) {
+    const shape = shapeAt(sx, sy);
+    if (!free(shape)) return null;
+    return clear(shape) ? { at: [sx, sy], shape } : BANNER;
+  }
+  for (const [u, v] of LABEL_SLIDES) { // the home spot again too: a shrunk name may fit it
+    const x = sx + u * tw * c - v * th * sn, y = sy + u * tw * sn + v * th * c;
+    const shape = shapeAt(x, y);
+    if (free(shape) && clear(shape) && inState(lbl, x, y)) return { at: [x, y], shape };
+  }
+  return null;
 }
 
 /** One line of a state label, centred at (sx, sy) and rotated by lbl.angle, `dy` px below the centre line. */

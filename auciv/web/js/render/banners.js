@@ -130,6 +130,16 @@ const approx = (est, path, t) => (est.has(path) && t !== "–" ? `≈${t}` : t);
 
 // --- measuring ------------------------------------------------------------------------------------------------------
 
+/**
+ * The name on the plate: a joined urban-area name keeps its first part ("Gold Coast–Tweed Heads" → "Gold Coast",
+ * "Newcastle–Maitland" → "Newcastle"). The full name stays in the City View, search and tooltips.
+ */
+export function bannerName(city) {
+  const n = String(city.name || "");
+  const k = n.indexOf("–"); // ABS joined names use an en dash ("Albury–Wodonga"); hyphenated words stay whole
+  return k > 0 ? n.slice(0, k).trim() : n;
+}
+
 /** Split a name into small-caps runs: capitals, digits and punctuation full size, lower case as small capitals. */
 function smallCapRuns(name) {
   const runs = [];
@@ -146,12 +156,12 @@ function smallCapRuns(name) {
 
 const metrics = new Map(); // `${city.id}|${layout}` -> measured layout (fonts are fixed, so measure once)
 
-function measure(ctx, city, yields, nation, L) {
+function measure(ctx, city, yields, nation, L, cache = metrics) {
   const key = `${city.id}|${L.name}`;
-  let m = metrics.get(key);
+  let m = cache.get(key);
   if (m && m.nation === nation && m.yields === yields && m.cityRef === city.name + city.population && m.est === city.estimates) return m;
   ctx.save();
-  const runs = smallCapRuns(city.name);
+  const runs = smallCapRuns(bannerName(city));
   let nameW = 0;
   for (const r of runs) {
     ctx.font = r.big ? L.big : L.small;
@@ -184,7 +194,7 @@ function measure(ctx, city, yields, nation, L) {
     runs, nameW, capital, pop, popW, chevW, capW, parts, yieldsW, tierW, spec, specW, plateW,
     growth, growthTxt, growthW, nation, yields, cityRef: city.name + city.population, est: city.estimates,
   };
-  metrics.set(key, m);
+  cache.set(key, m);
   return m;
 }
 
@@ -606,6 +616,27 @@ function placementOrder(cities) {
 // keeps more names than a plate fixed over its city would.
 const SLIDES = [0, -0.5, 0.5, -1, 1];
 
+// Isolated cities (no other city within ISOLATED_KM: Alice Springs, Kalgoorlie, Geraldton, Mount Isa...) skip the
+// population floor once the map is past the national view: nothing nearby competes for their space.
+const ISOLATED_KM = 300;
+const ISOLATED_RPX = 8;
+const isoCache = new WeakMap(); // cities array → {n, first, set: Set<city>}
+function isolatedSet(w, cities) {
+  let o = isoCache.get(cities);
+  if (o && o.n === cities.length && o.first === cities[0]) return o.set;
+  const set = new Set();
+  const g = w.grid;
+  const pts = cities.filter((c) => c.cell != null).map((c) => [c, g.cx(c.cell), g.cy(c.cell)]);
+  for (const [c, x, y] of pts) {
+    if (pts.every(([d, x2, y2]) => d === c || Math.hypot(x2 - x, y2 - y) >= ISOLATED_KM)) set.add(c);
+  }
+  isoCache.set(cities, (o = { n: cities.length, first: cities[0], set }));
+  return set;
+}
+/** Can the city's banner show at this zoom? Anchors always; isolated cities past the national view; else the floor. */
+const eligible = (city, Rpx, minPop, iso) =>
+  city.population >= minPop || isAnchor(city) || (Rpx >= ISOLATED_RPX && iso.has(city));
+
 /**
  * Draw the banners and return the hit list: [{x, y, w, h, city, specialty}] in screen css px.
  * `nation` (nation.json) is optional; it falls back to state.nation. Without it there is no specialty icon.
@@ -637,6 +668,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
   const hov = state.hoverCell >= 0 ? w.cityByCell?.get(state.hoverCell) ?? null : null;
   const focus = state.bannerFocus || null;
   const cities = placementOrder(state.cities);
+  const iso = isolatedSet(w, state.cities);
   // Horizontal room for plates: the screen, or state.bannerBounds {x0, x1} (css px) beside an open dock.
   const bx0 = state.bannerBounds?.x0 ?? 0, bx1 = state.bannerBounds?.x1 ?? cam.w;
   const badges = state.cityBadges || null; // Map id → {label, color}: the city-type tab on tiered banners
@@ -649,7 +681,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
     if (!pinned) {
       if (city === sel) continue; // already placed
       if (shown >= budget) break;
-      if (city.population < minPop && !isAnchor(city)) continue; // below the floor (anchors go first, then by size)
+      if (!eligible(city, Rpx, minPop, iso)) continue; // below the floor (anchors go first, then by size)
     }
     if (city.cell == null) continue;
     const [sx, sy] = cam.toScreen(grid.cx(city.cell), grid.cy(city.cell));
@@ -724,4 +756,48 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
     hits.push({ x, y: y - tab, w: width, h: height + tab, city, specialty: m.spec?.key ?? null });
   }
   return hits;
+}
+
+// --- keep-outs for the state names ------------------------------------------------------------------------------
+
+const keepMetrics = new Map(); // a separate measure cache, so the per-frame banner cache keeps its own entries
+let keepCtx = null;
+
+/**
+ * Where banners may stand at this zoom, in world km: [{x0, y0, x1, y1}] (STYLE_AU: "A plate never covers a state
+ * name; the state label yields first"). render/map.js drawStateLabels moves or drops a state name that would sit
+ * under one. The rects are the nominal plates (centred over the city, before drawBanners slides or drops any) of
+ * every city the banners could show at this zoom: capitals and cities above the population floor; the biggest few
+ * as tiered plates once yield rows show. Conservative on purpose: the static map is cached across pans, so it
+ * cannot know which plates the current frame places.
+ */
+export function bannerKeepouts(w, cities, Rpx, s, nation = null) {
+  if (!cities?.length || !(s > 0)) return [];
+  if (!keepCtx) {
+    const cv = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1)
+      : typeof document !== "undefined" ? document.createElement("canvas") : null;
+    keepCtx = cv && cv.getContext("2d");
+    if (!keepCtx) return [];
+  }
+  const L = Rpx < 8 ? LAYOUTS.compact : LAYOUTS.full;
+  const minPop = popFloor(Rpx);
+  const showYields = Rpx > 24;
+  const yields = showYields ? nation?.yields || null : null;
+  const out = [];
+  let tiers = 0;
+  const iso = isolatedSet(w, cities);
+  for (const city of placementOrder(cities)) {
+    if (city.cell == null || !eligible(city, Rpx, minPop, iso)) continue;
+    const m = measure(keepCtx, city, yields, nation, L, keepMetrics);
+    const tiered = showYields && m.parts.length > 0 && tiers++ < TIER_MAX;
+    const width = (tiered ? Math.max(m.plateW, m.tierW + 12) : m.plateW) + (m.spec ? 0 : L.spec + 3);
+    const height = L.h + (tiered ? L.yieldH - 2 : 0);
+    const lift = Math.max(10, Rpx * (cityIsDot(city, Rpx) ? 0.55 : 0.75));
+    const cx = w.grid.cx(city.cell), cy = w.grid.cy(city.cell);
+    out.push({
+      x0: cx - (width / 2 + GAP_X) / s, x1: cx + (width / 2 + GAP_X) / s,
+      y0: cy - (lift + height + GAP_Y) / s, y1: cy - (lift - POINTER - GAP_Y) / s,
+    });
+  }
+  return out;
 }
