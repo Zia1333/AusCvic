@@ -146,7 +146,7 @@ class ContractTest(unittest.TestCase):
         if not path.exists():
             self.skipTest("web/data/lenses.json not built")
         by_id = {l["id"]: l for l in json.loads(path.read_text())["lenses"]}
-        if "faith" not in by_id:
+        if "amenities" not in by_id:  # an AU build (no Wellbeing lens; tests/test_au_lenses.py covers it)
             self.skipTest("faith/wellbeing/disaster/veteran lenses not built yet")
         self.assertEqual(by_id["faith"]["domain"], [0, 100])
         self.assertEqual(by_id["faith_tradition"]["format"], "category")

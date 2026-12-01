@@ -60,10 +60,10 @@
    "key": "income",
    "label": "Income",
    "format": "usd",
-   "unit": "median household income, $ / year",
+   "unit": "A$ per year",
    "higher_is": "good",
    "source": "abs_census_gcp_2021",
-   "description": "FIXTURE (fake values). Census 2021 median total household income, $/week × 52."
+   "description": "FIXTURE (fake values). Census 2021 median total household income, A$ per week × 52."
   },
   {
    "key": "cbsa",

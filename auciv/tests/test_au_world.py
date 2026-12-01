@@ -393,9 +393,12 @@ class RegionFlagTest(unittest.TestCase):
         if regions.active().key == "au":  # world.REQUIRES is fixed when the module is imported
             self.assertEqual(region_sources(au), [
                 "abs_census_gcp_2021", "abs_census_wpp_2021", "abs_dwelling_prices", "abs_erp_regional",
-                "abs_labour_force", "abs_m1_city_set", "abs_place_points", "abs_state_accounts", "abs_ste_2021",
-                "dea_land_cover", "etopo_au", "natural_earth_au", "rdh_rent_affordability"])
+                "abs_labour_force", "abs_lga_2021", "abs_m1_city_set", "abs_place_points", "abs_sa2_2021",
+                "abs_seifa_2021_sa2", "abs_state_accounts", "abs_ste_2021", "dea_land_cover", "etopo_au",
+                "natural_earth_au", "nema_drfa_activations", "rdh_rent_affordability"])
             self.assertIn("au_m1", au)
+            self.assertIn("au_lenses", au)
+            self.assertNotIn("lenses.json", au["au_placeholders"].PRODUCES)
 
     def test_cli_flag(self):
         """`pipeline list` in a fresh process: AU by default, US with --region us (builders and their sources)."""

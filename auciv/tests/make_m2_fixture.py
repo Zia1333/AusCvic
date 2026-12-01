@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from pipeline.build.lenses import DOMAIN_NOTE, percentile_domain  # noqa: E402
+from pipeline.build.au_scale import DOMAIN_NOTE, au_domain  # noqa: E402
 from pipeline.core.hexgrid import HexGrid  # noqa: E402
 
 OUT = Path(__file__).parent / "fixtures" / "m2_lenses_fixture"
@@ -35,12 +35,12 @@ FAITH_CATEGORIES = [
     ("catholic", "Catholic", "#e3b23c", "The Catholic Church."),
     ("anglican", "Anglican", "#4f7cc0", "The Anglican Church of Australia."),
     ("uniting", "Uniting Church", "#8a5bb5", "The Uniting Church in Australia."),
-    ("other_christian", "Other Christian", "#c8643b",
+    ("other_christian", "Other Christian", "#6b4423",
      "Presbyterian and Reformed, Baptist, Pentecostal, Lutheran and every other Christian group, incl. not further defined."),
     ("orthodox", "Orthodox", "#2f9e95", "Eastern and Oriental Orthodox churches."),
     ("islam", "Islam", "#5f9e3f", "Islam."),
     ("buddhism", "Buddhism", "#e88fb0", "Buddhism."),
-    ("hinduism", "Hinduism", "#b8326a", "Hinduism."),
+    ("hinduism", "Hinduism", "#d0452a", "Hinduism."),
     ("other", "Other religions", "#9a9aa8",
      "Judaism, Sikhism, Australian Aboriginal Traditional Religions and other religions."),
 ]
@@ -114,7 +114,7 @@ def main() -> None:
             out["domain"] = [0, len(categories) - 1]
             out["description"] = FAKE + desc
         else:
-            out["domain"] = percentile_domain(values, scale == "log")
+            out["domain"] = au_domain(values, residents, scale == "log", (national or {}).get("value"), owner)
             out["description"] = FAKE + desc + DOMAIN_NOTE
         out.update({"ramp": ramp, "higher_is": hib, "source": source, "note": note, "estimate": estimate,
                     "national": national, "values": values})
@@ -168,8 +168,8 @@ def main() -> None:
         ("population", "People", "int", "people", "abs_erp_regional", FAKE + "ERP at 30 June 2025."),
         ("land_km2", "Area", "km2", "km²", "abs_sa2_2021", "ABS area (area_albers_sqkm), including inland water."),
         ("density", "Density", "float", "people / km²", "abs_erp_regional", FAKE + "population ÷ land_km2."),
-        ("income", "Income", "usd", "median household income, $ / year", "abs_census_gcp_2021",
-         FAKE + "Census 2021 median total household income, $/week × 52."),
+        ("income", "Income", "usd", "A$ per year", "abs_census_gcp_2021",
+         FAKE + "Census 2021 median total household income, A$ per week × 52."),
         ("cbsa", "City", "text", None, "abs_m1_city_set", "The cities.json id whose counties list this SA2, or null."),
         ("cell", "Cell", "int", None, "abs_sa2_2021", "The AU land cell holding the SA2's representative point."),
         ("irsd", "IRSD", "index", "IRSD score", "abs_seifa_2021_sa2", FAKE + "SEIFA 2021 IRSD score."),
