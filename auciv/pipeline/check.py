@@ -963,7 +963,7 @@ def _check_resource_summary(r: Report, summary, types: dict, items: list) -> Non
             return f"{what}: needs count, value, unit"
         if got["count"] != want[0] or (types.get(t) and got["unit"] != types[t]["unit"]):
             return f"{what}: count/unit {got['count']}/{got['unit']!r} do not match the items ({want[0]})"
-        if t in NOT_ADDITIVE:
+        if t in NOT_ADDITIVE or (types.get(t) or {}).get("value_kind") == "resource_class":
             return None if got["value"] is None else f"{what}: value must be null (play areas are not additive)"
         if not is_num(got["value"]) or abs(got["value"] - want[1]) > 1:
             return f"{what}: value {got['value']!r} != sum of item values {round(want[1])}"
@@ -992,20 +992,28 @@ def _check_resource_summary(r: Report, summary, types: dict, items: list) -> Non
 
 AU_M3_GROUPS = [("power", "energy"), ("storage", "energy"), ("gas", "energy"), ("bulk", "mineral"),
                 ("metals", "mineral"), ("critical", "mineral")]
-# id: (group, unit, per) in contract order; `per` may become "operating" via a changelog line ([R]), see AU_M3_PER_OK.
+# id: (group, value_kind, unit, per) in contract order (docs/DATA_CONTRACTS.md "AU M3", resources.json).
 AU_M3_TYPES = {
-    "coal_plant": ("power", "MW", "site"), "gas_plant": ("power", "MW", "site"), "hydro": ("power", "MW", "site"),
-    "wind": ("power", "MW", "hex"), "solar": ("power", "MW", "hex"), "pumped_storage": ("storage", "MW", "site"),
-    "battery": ("storage", "MW", "hex"), "lng": ("gas", "Mt/yr", "operating"),
-    "offshore_gas": ("gas", "PJ/yr", "operating"), "iron": ("bulk", "Mt/yr", "site"),
-    "coal_mine": ("bulk", "Mt/yr", "site"), "bauxite": ("bulk", "Mt/yr", "site"), "gold": ("metals", "koz/yr", "site"),
-    "copper": ("metals", "kt/yr", "site"), "nickel": ("metals", "kt/yr", "operating"),
-    "lead_zinc": ("metals", "kt/yr", "operating"), "lithium": ("critical", "kt/yr", "operating"),
-    "rare_earths": ("critical", "kt/yr", "operating"), "uranium": ("critical", "t/yr", "operating"),
+    "coal_plant": ("power", "capacity", "MW", "site"), "gas_plant": ("power", "capacity", "MW", "site"),
+    "hydro": ("power", "capacity", "MW", "site"), "wind": ("power", "capacity", "MW", "hex"),
+    "solar": ("power", "capacity", "MW", "hex"), "pumped_storage": ("storage", "capacity", "MW", "operating"),
+    "battery": ("storage", "capacity", "MW", "hex"), "lng": ("gas", "capacity", "Mt/yr", "operating"),
+    "iron": ("bulk", "resource_class", "Mt (resource class)", "operating"),
+    "coal_mine": ("bulk", "resource_class", "Mt (resource class)", "class"),
+    "bauxite": ("bulk", "resource_class", "Mt (resource class)", "operating"),
+    "gold": ("metals", "resource_class", "t (resource class)", "class"),
+    "copper": ("metals", "resource_class", "Mt (resource class)", "class"),
+    "nickel": ("metals", "resource_class", "Mt (resource class)", "operating"),
+    "lead_zinc": ("metals", "resource_class", "Mt (resource class)", "class"),
+    "lithium": ("critical", "resource_class", "kt (resource class)", "operating"),
+    "rare_earths": ("critical", "resource_class", "kt (resource class)", "operating"),
+    "uranium": ("critical", "resource_class", "kt (resource class)", "operating"),
 }
-AU_M3_PER = {"site", "hex", "operating"}
-AU_M3_MW_TYPES = [t for t, (_, u, _) in AU_M3_TYPES.items() if u == "MW"]
-AU_M3_OFFSHORE_OK = {"offshore_gas", "lng", "wind"}  # types whose items may be offshore (water cells)
+AU_M3_PER = {"site", "hex", "operating", "class"}
+AU_M3_MW_TYPES = [t for t, (_, _, u, _) in AU_M3_TYPES.items() if u == "MW"]
+AU_M3_OFFSHORE_OK = {"lng"}  # types whose items may be offshore (water cells): floating LNG
+AU_M3_SITES_RANGE = (1, 60)  # WARN outside this many sites per type
+AU_M3_NULL_CAPACITY_SCORE = 0.5
 
 AU_WONDER_KINDS = {"natural", "cultural", "mixed"}
 AU_WONDER_MOTIFS = {"reef", "bay", "rainforest", "ranges", "sand_island", "fossil", "island", "hall", "concert_hall",
@@ -1100,14 +1108,14 @@ def check_au_m3_resources(r: Report, doc: dict, ctx: dict | None, cities: list, 
     for tid, t in types.items():
         if tid not in AU_M3_TYPES:
             continue
-        group, unit, _per = AU_M3_TYPES[tid]
+        group, kind, unit, per = AU_M3_TYPES[tid]
         what = f"resources.json type {tid}"
-        if t.get("group") != group or t.get("category") != group_cat[group] or t.get("unit") != unit:
-            r.fail(f"{what}: group/category/unit must be {group}/{group_cat[group]}/{unit}")
+        if (t.get("group"), t.get("category"), t.get("unit"), t.get("value_kind")) != (group, group_cat[group], unit, kind):
+            r.fail(f"{what}: group/category/unit/value_kind must be {group}/{group_cat[group]}/{unit}/{kind}")
         th = t.get("threshold")
-        if not (isinstance(th, dict) and th.get("per") in AU_M3_PER and th.get("unit") == unit and th.get("text")
-                and (th["per"] == "operating" and th.get("min") is None or th["per"] != "operating" and is_num(th.get("min")))):
-            r.fail(f"{what}: threshold must be {{min, unit {unit!r}, per in {sorted(AU_M3_PER)}, text}} (min null only for 'operating')")
+        if not (isinstance(th, dict) and th.get("per") == per and th.get("unit") == unit and th.get("text")
+                and (per == "operating" and th.get("min") is None or per != "operating" and is_num(th.get("min")))):
+            r.fail(f"{what}: threshold must be {{min, unit {unit!r}, per {per!r}, text}} (min null only for 'operating')")
         if not isinstance(t.get("sources"), list) or t.get("source") not in (t.get("sources") or []):
             r.fail(f"{what}: sources must be a list containing source")
     foot, own = _footprint_city(cities or [])
@@ -1125,16 +1133,28 @@ def check_au_m3_resources(r: Report, doc: dict, ctx: dict | None, cities: list, 
         if not isinstance(it.get("id"), str) or not it["id"].startswith(f"{it.get('type')}-") or it["id"] in seen:
             errs.append(f"{what}: id must be '<type>-<slug>' and unique")
         seen.add(it.get("id"))
-        for k in ("value_year", "operator", "offshore", "score", "source"):
+        for k in ("value_class", "value_text", "value_year", "offshore", "curated", "estimates", "score", "source"):
             if k not in it:
                 errs.append(f"{what}: needs {k!r}")
+        if "operator" in it:
+            errs.append(f"{what}: no `operator` in AU (neither GA file has one)")
+        if not isinstance(it.get("estimates"), list):
+            errs.append(f"{what}: estimates must be a list")
         if th.get("per") in ("site", "hex") and not (is_num(it.get("value")) and is_num(th.get("min"))
                                                      and it["value"] >= th["min"]):
             errs.append(f"{what}: value {it.get('value')!r} below the {th.get('per')} threshold {th.get('min')}")
+        if th.get("per") == "class" and is_num(it.get("value")) and is_num(th.get("min")) and it["value"] < th["min"]:
+            errs.append(f"{what}: resource class {it.get('value_class')!r} below the threshold {th.get('min')}")
+        if t.get("value_kind") == "resource_class" and not isinstance(it.get("value_class"), str):
+            errs.append(f"{what}: a resource-class item needs value_class")
         s = it.get("score")
-        want = round(it["value"] / best[it["type"]], 3) if is_num(it.get("value")) and best[it.get("type")] > 0 else 0
-        if not (is_num(s) and 0 <= s <= 1 and abs(s - want) <= 0.0015):
-            errs.append(f"{what}: score {s!r} != value / type max ({want})")
+        if not (is_num(s) and 0 < s <= 1):
+            errs.append(f"{what}: score {s!r} must be in (0, 1]")
+        elif t.get("value_kind") == "capacity":
+            want = (round(it["value"] / best[it["type"]], 3) if is_num(it.get("value")) and best[it.get("type")] > 0
+                    else AU_M3_NULL_CAPACITY_SCORE)
+            if abs(s - want) > 0.0015:
+                errs.append(f"{what}: score {s!r} != value / type max ({want})")
         if it.get("value") is None and it.get("value_year") is not None:
             errs.append(f"{what}: value_year must be null with value null")
         if owner is not None and is_int(it.get("cell")) and 0 <= it["cell"] < len(owner):
@@ -1149,6 +1169,15 @@ def check_au_m3_resources(r: Report, doc: dict, ctx: dict | None, cities: list, 
         r.fail(f"resources.json (AU M3) {e}")
     if len(errs) > 8:
         r.fail(f"resources.json (AU M3): {len(errs) - 8} more item errors")
+    summary = (doc.get("summary") or {}).get("national") or {}
+    for tid, t in types.items():
+        if t.get("value_kind") == "resource_class" and (summary.get(tid) or {}).get("value") is not None:
+            r.fail(f"resources.json (AU M3) summary.national.{tid}: a resource class is never summed (value must be null)")
+    lo, hi = AU_M3_SITES_RANGE
+    per_type = Counter(it.get("type") for it in items)
+    odd = {tid: per_type[tid] for tid in types if not lo <= per_type[tid] <= hi}
+    if odd:
+        r.warn(f"resources.json (AU M3): types with fewer than {lo} or more than {hi} sites: {odd}")
     for s in states or []:
         e = s.get("energy") if isinstance(s, dict) else None
         if e is None:
@@ -1182,7 +1211,7 @@ def check_au_m3_wonders(r: Report, doc: dict, ctx: dict | None, cities: list, co
     owner = ctx["owner"] if ctx and ctx.get("owner") else None
     foot, own = _footprint_city(cities or [])
     ws = [x for x in doc["wonders"] if isinstance(x, dict)]
-    keys = ["id", "name", "short", "kind", "rule", "rank", "inscribed", "criteria", "motif", "description",
+    keys = ["id", "place_id", "point_basis", "name", "short", "kind", "rule", "rank", "inscribed", "criteria", "motif", "description",
             "first_nations", "respect_note", "on_map", "x", "y", "cell", "cells", "components", "county", "cbsa",
             "state", "states", "metrics", "curated", "source"]
     errs, matched, ids = [], [], set()
@@ -1212,6 +1241,8 @@ def check_au_m3_wonders(r: Report, doc: dict, ctx: dict | None, cities: list, co
         if (note or x["first_nations"]) and not (isinstance(x["respect_note"], str) and x["respect_note"].strip()):
             errs.append(f"{what}: respect_note is required")
         placed = [x["x"], x["y"], x["cell"]]
+        if (x["point_basis"] in ("centroid", "interior", "curated")) != bool(x["on_map"]):
+            errs.append(f"{what}: point_basis is centroid/interior/curated on the map and null off it")
         if not x["on_map"]:
             if any(v is not None for v in placed + [x["cells"], x["county"], x["cbsa"]]):
                 errs.append(f"{what}: off the map, so x, y, cell, cells, county, cbsa must be null")
@@ -1283,6 +1314,12 @@ def check_au_m3_districts(r: Report, doc: dict, ctx: dict | None, cities: list, 
     if set(nat_div) != set(AU_DIVISION_LETTER) or not is_num(nat_emp):
         errs.append("industries must title the 19 divisions (letter keys) with us_emp, and national.emp a number")
     pay_null, change_null = doc["pay"] is None, doc["change"] is None
+    if not pay_null and not (isinstance(doc["pay"], dict) and is_int(doc["pay"].get("year")) and doc["pay"].get("text")
+                             and doc["pay"].get("estimate") is True):
+        errs.append("pay must be null or {stat, what, basis, year (a number), estimate: true, source, text}")
+    if not change_null and not (isinstance(doc["change"], dict) and doc["change"].get("text")
+                                and isinstance(doc["change"].get("years"), list)):
+        errs.append("change must be null or {years, what, estimate, source, text}")
     by_id = {c.get("id"): c for c in cities or [] if isinstance(c, dict)}
     rows = doc["cities"]
     if complete and set(rows) != set(by_id):
