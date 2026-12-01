@@ -7,6 +7,7 @@
 // ctx = {app, data, el, link, params, on(name, fn), bubbles(id, opts), tip, setResourceFilter, setShowResources,
 //        switchTo(id, params)} — everything registered through ctx is undone when the view goes away.
 import { buildData } from "./core/data.js";
+import { buildDataAU } from "./core/dataAu.js";
 import { createLinker, createBubbles, createMapTip } from "./core/link.js";
 import { emblem } from "./core/emblems.js";
 import { frameNation } from "./core/frame.js";
@@ -36,17 +37,28 @@ const HAS = {
 // data that is not built yet. They stay in the council as "coming in a later milestone" cards, with the reason,
 // instead of opening a US or empty dashboard (CLAUDE.md milestones: SA2 data M2, resources M3, advisors M4).
 const LATER_AU = {
-  economy: "Needs GDP by industry for cities (milestone M3); the dashboard is rebuilt for Australia with the advisors (M4).",
-  people: "Needs the SA2 small-area data (milestone M2): density, age and birthplace by area.",
-  prosperity: "Needs the SA2 small-area data (milestone M2): incomes, rents and house prices by area.",
-  knowledge: "Needs the SA2 small-area data (milestone M2): degrees and the science workforce by area.",
-  explorer: "Needs the SA2 small-area data (milestone M2) to slice states, cities and areas together.",
-  energy: "Needs the mapped mines and power stations (milestone M3).",
-  commerce: "Needs ports, airports and freight (milestone M4).",
-  culture: "Needs heritage places and wonders (M3) and the faith and wellbeing lenses (M2).",
-  military: "No public Defence estate data has been found for Australia yet.",
+  commerce: "Needs ports, airports and freight (milestone M4, in progress).",
+  military: "Needs the Defence estate and personnel data (milestone M4, in progress).",
 };
 const laterReason = (id) => (L().region === "au" ? LATER_AU[id] || null : null);
+
+// The Australian dashboards (views/au/) replace the US ones in an AU build; Land and the Explorer are shared.
+const AU_VIEW = {
+  energy: () => import("./views/au/energy.js"), economy: () => import("./views/au/economy.js"),
+  people: () => import("./views/au/people.js"), prosperity: () => import("./views/au/prosperity.js"),
+  knowledge: () => import("./views/au/knowledge.js"), culture: () => import("./views/au/culture.js"),
+};
+// AU wording for the council cards and titles.
+const AU_BLURB = {
+  energy: "Power stations, storage and LNG, and the mines and what lies underground.",
+  economy: "Who makes what: GDP by industry and the cities that lead it.",
+  people: "Where people live, where they are moving, how old and where they were born.",
+  prosperity: "Incomes, rents, house prices, disadvantage and who is out of work.",
+  knowledge: "Degrees, knowledge precincts and the science workforce.",
+  military: "Defence bases, people and spending by state, and where veterans live.",
+  commerce: "Freight between cities, and the busiest ports and airports.",
+  culture: "World Heritage, faith and health, and the disasters places endure.",
+};
 
 export const ADVISORS = [
   { id: "energy", name: "Energy & Resources", role: "Minister of Power", color: "#d98a2b", dark: "#3a1f08", blurb: "Where the power comes from, and what lies underground.", load: () => import("./views/energy.js") },
@@ -61,6 +73,7 @@ export const ADVISORS = [
   { id: "explorer", name: "Explorer", role: "Cartographer", color: "#9a7bc9", dark: "#1e1236", blurb: "Slice and dice every number: any level, any columns, any chart.", load: () => import("./views/explorer.js") },
 ];
 // The advisors this data build supports (set in install()); every lookup goes through these.
+const auAdvisor = (a) => ({ ...a, blurb: AU_BLURB[a.id] || a.blurb, load: AU_VIEW[a.id] || a.load });
 let avail = ADVISORS;
 let byId = new Map(ADVISORS.map((a) => [a.id, a]));
 // The council picker groups its advisors (any advisor not listed here is added to the last group).
@@ -68,7 +81,7 @@ const COUNCIL = (() => {
   const g = [
     { label: "Wealth and work", ids: ["economy", "prosperity", "commerce", "energy"] },
     { label: "People and land", ids: ["people", "knowledge", "culture", "land"] },
-    { label: "Defense", ids: ["military"] },
+    { get label() { return L().region === "au" ? "Defence" : "Defense"; }, ids: ["military"] },
     { label: "Your own questions", ids: ["explorer"] },
   ];
   const listed = new Set(g.flatMap((x) => x.ids));
@@ -88,11 +101,13 @@ function injectCss() {
 }
 
 export function install(app) {
-  avail = ADVISORS.filter((a) => {
+  const au = L().region === "au";
+  const list = au ? ADVISORS.map(auAdvisor) : ADVISORS;
+  avail = list.filter((a) => {
     if (laterReason(a.id)) return false;
     try { return HAS[a.id] ? !!HAS[a.id](app) : true; } catch { return false; }
   });
-  const later = ADVISORS.filter((a) => laterReason(a.id));
+  const later = list.filter((a) => laterReason(a.id));
   byId = new Map(avail.map((a) => [a.id, a]));
   if (!avail.length) {
     app.advisors = { list: [], open() {}, get current() { return null; }, data: () => null, ensureData: () => Promise.resolve(null) };
@@ -115,7 +130,11 @@ export function install(app) {
   const tip = createMapTip();
   const canvas = document.getElementById("map");
 
-  const ensureData = () => (dataP ??= app.loadCounties().catch(() => null).then(() => (data = buildData(app))));
+  // AU: the city Census shares (citizens.json) join the SA2 table in the data model.
+  const ensureData = () => (dataP ??= Promise.all([
+    app.loadCounties().catch(() => null),
+    au ? app.loadData("citizens").catch(() => null) : null,
+  ]).then(() => (data = au ? buildDataAU(app) : buildData(app))));
 
   // --- top-bar button ---------------------------------------------------------------------------------------------
   const btn = app.ui.addTopButton({
