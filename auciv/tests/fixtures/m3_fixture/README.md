@@ -1,0 +1,25 @@
+# FIXTURE: fake AU M3 data (not real statistics)
+
+Hand-made files in the AU M3 shape of `docs/DATA_CONTRACTS.md` ("AU M3"). Front-end agents can use them to build the
+resources layer, the wonder tiles and the City View Districts, Economy, Workforce and Resources tabs before the real
+M3 data exists. **Every statistic is invented**: capacities, tonnages, jobs, location quotients' inputs, GDP and areas
+are round made-up numbers, and every site name starts with "FIXTURE". Real parts: the AU grid, land and water cells,
+the city ids, cells and footprints (committed `web/data/world.json` and `cities.json`), and, for the 3 wonders, the
+UNESCO names, inscription years, categories and criteria. Each file carries a top-level `_fixture` marker. Never copy
+these files into `web/data/`.
+
+- `resources.json`: 8 types across 6 groups (`coal_plant`, `wind`, `battery`, `lng`, `offshore_gas`, `iron`, `gold`,
+  `lithium`) and 10 items: per-site, per-hex and "every operating" thresholds, one offshore item on a water cell,
+  items with `value` null, and items inside the Sydney, Kalgoorlie–Boulder and Townsville footprints (`cbsa`).
+- `wonders.json`: 3 World Heritage properties: the Great Barrier Reef (natural, `reef`), Uluṟu-Kata Tjuṯa (mixed, First
+  Nations, the non-depictive `country` motif with a `respect_note`) and the Sydney Opera House (cultural,
+  `concert_hall`, trade-mark note). The real file has every property (20 or 21, see the contract).
+- `districts.json`: the 11 AU districts, 19 divisions and 10 subdivisions, rows for Sydney (1GSYD), Canberra (8ACTE)
+  and Townsville (3017) with `divisions`, `subdivisions`, `top`, `districts` (with hex `cell`s) and badges. `pay` and
+  `change` are null, as they are when no pay source is vetted. A partial file: the real one has every city.
+- `economy.json`: patches for the Economy tab, `gdp_by_industry` (19 keys + `dwellings`), `gdp_estimated` and
+  `estimates` for the same 3 cities and nation.json `nation`, plus the `dwellings` industry label. Merge them onto the
+  M1 fixture rows (`tests/fixtures/m1_cities_fixture/`) by `id`.
+
+Regenerate with `uv run python tests/make_m3_fixture.py`. `tests/test_m3_fixture.py` checks the files against the
+contract (with `pipeline/check.py` `check_resources` and the AU M3 checks).

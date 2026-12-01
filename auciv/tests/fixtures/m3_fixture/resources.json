@@ -1,0 +1,493 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m3_fixture.py). Not real data.",
+ "vintage": "FIXTURE (fake values)",
+ "sources": [
+  "aemo_nem_generation",
+  "ga_operating_mines",
+  "gas_facilities",
+  "mine_production"
+ ],
+ "ranking": {
+  "rule": "score",
+  "text": "FIXTURE (fake values). Zoomed out, one icon per hex: the site with the highest score (value ÷ the largest site of its type) wins; ties go to the earlier type."
+ },
+ "groups": [
+  {
+   "id": "power",
+   "name": "Power stations",
+   "category": "energy"
+  },
+  {
+   "id": "storage",
+   "name": "Storage",
+   "category": "energy"
+  },
+  {
+   "id": "gas",
+   "name": "Gas and LNG",
+   "category": "energy"
+  },
+  {
+   "id": "bulk",
+   "name": "Bulk minerals",
+   "category": "mineral"
+  },
+  {
+   "id": "metals",
+   "name": "Base and precious metals",
+   "category": "mineral"
+  },
+  {
+   "id": "critical",
+   "name": "Critical and energy minerals",
+   "category": "mineral"
+  }
+ ],
+ "types": [
+  {
+   "id": "coal_plant",
+   "name": "Coal power station",
+   "category": "energy",
+   "group": "power",
+   "emoji": "🏭",
+   "icon": "r-coal_plant",
+   "color": "#5a5a5a",
+   "unit": "MW",
+   "threshold": {
+    "min": 500,
+    "unit": "MW",
+    "per": "site",
+    "text": "FIXTURE (fake values). Coal power stations: at least 500 MW per site, in service."
+   },
+   "description": "FIXTURE (fake values). Coal power stations, at least 500 MW per site, in service. Values in MW as the source publishes them.",
+   "source": "aemo_nem_generation",
+   "sources": [
+    "aemo_nem_generation"
+   ]
+  },
+  {
+   "id": "wind",
+   "name": "Wind farms",
+   "category": "energy",
+   "group": "power",
+   "emoji": "🌬️",
+   "icon": "r-wind",
+   "color": "#9fd8cb",
+   "unit": "MW",
+   "threshold": {
+    "min": 200,
+    "unit": "MW",
+    "per": "hex",
+    "text": "FIXTURE (fake values). Wind farmss: at least 200 MW summed per hex, in service."
+   },
+   "description": "FIXTURE (fake values). Wind farmss, at least 200 MW summed per hex, in service. Values in MW as the source publishes them.",
+   "source": "aemo_nem_generation",
+   "sources": [
+    "aemo_nem_generation"
+   ]
+  },
+  {
+   "id": "battery",
+   "name": "Battery storage",
+   "category": "energy",
+   "group": "storage",
+   "emoji": "🔋",
+   "icon": "r-battery",
+   "color": "#7bc96f",
+   "unit": "MW",
+   "threshold": {
+    "min": 100,
+    "unit": "MW",
+    "per": "hex",
+    "text": "FIXTURE (fake values). Battery storages: at least 100 MW summed per hex, in service."
+   },
+   "description": "FIXTURE (fake values). Battery storages, at least 100 MW summed per hex, in service. Values in MW as the source publishes them.",
+   "source": "aemo_nem_generation",
+   "sources": [
+    "aemo_nem_generation"
+   ]
+  },
+  {
+   "id": "lng",
+   "name": "LNG export plant",
+   "category": "energy",
+   "group": "gas",
+   "emoji": "🚢",
+   "icon": "r-lng",
+   "color": "#4f8fb8",
+   "unit": "Mt/yr",
+   "threshold": {
+    "min": null,
+    "unit": "Mt/yr",
+    "per": "operating",
+    "text": "FIXTURE (fake values). LNG export plants: every site in operation, in service."
+   },
+   "description": "FIXTURE (fake values). LNG export plants, every site in operation, in service. Values in Mt/yr as the source publishes them.",
+   "source": "gas_facilities",
+   "sources": [
+    "gas_facilities"
+   ]
+  },
+  {
+   "id": "offshore_gas",
+   "name": "Offshore gas field",
+   "category": "energy",
+   "group": "gas",
+   "emoji": "🔥",
+   "icon": "r-offshore_gas",
+   "color": "#8fb3c9",
+   "unit": "PJ/yr",
+   "threshold": {
+    "min": null,
+    "unit": "PJ/yr",
+    "per": "operating",
+    "text": "FIXTURE (fake values). Offshore gas fields: every site in operation, in service."
+   },
+   "description": "FIXTURE (fake values). Offshore gas fields, every site in operation, in service. Values in PJ/yr as the source publishes them.",
+   "source": "gas_facilities",
+   "sources": [
+    "gas_facilities"
+   ]
+  },
+  {
+   "id": "iron",
+   "name": "Iron ore mine",
+   "category": "mineral",
+   "group": "bulk",
+   "emoji": "⛓️",
+   "icon": "r-iron",
+   "color": "#8a4b2a",
+   "unit": "Mt/yr",
+   "threshold": {
+    "min": 10,
+    "unit": "Mt/yr",
+    "per": "site",
+    "text": "FIXTURE (fake values). Iron ore mines: at least 10 Mt/yr per site, in service."
+   },
+   "description": "FIXTURE (fake values). Iron ore mines, at least 10 Mt/yr per site, in service. Values in Mt/yr as the source publishes them.",
+   "source": "mine_production",
+   "sources": [
+    "mine_production"
+   ]
+  },
+  {
+   "id": "gold",
+   "name": "Gold mine",
+   "category": "mineral",
+   "group": "metals",
+   "emoji": "🥇",
+   "icon": "r-gold",
+   "color": "#d4af37",
+   "unit": "koz/yr",
+   "threshold": {
+    "min": 100,
+    "unit": "koz/yr",
+    "per": "site",
+    "text": "FIXTURE (fake values). Gold mines: at least 100 koz/yr per site, in service."
+   },
+   "description": "FIXTURE (fake values). Gold mines, at least 100 koz/yr per site, in service. Values in koz/yr as the source publishes them.",
+   "source": "mine_production",
+   "sources": [
+    "mine_production"
+   ]
+  },
+  {
+   "id": "lithium",
+   "name": "Lithium mine",
+   "category": "mineral",
+   "group": "critical",
+   "emoji": "🧪",
+   "icon": "r-lithium",
+   "color": "#c7e3f0",
+   "unit": "kt/yr",
+   "threshold": {
+    "min": null,
+    "unit": "kt/yr",
+    "per": "operating",
+    "text": "FIXTURE (fake values). Lithium mines: every site in operation, in service."
+   },
+   "description": "FIXTURE (fake values). Lithium mines, every site in operation, in service. Values in kt/yr as the source publishes them.",
+   "source": "ga_operating_mines",
+   "sources": [
+    "ga_operating_mines"
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "coal_plant-fixture-coal-station-a",
+   "type": "coal_plant",
+   "name": "FIXTURE Coal Station A",
+   "x": 4218.1,
+   "y": 2932.7,
+   "cell": 9457,
+   "value": 2600,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE Power Co, NSW",
+   "operator": "FIXTURE Power Co",
+   "state": "NSW",
+   "cbsa": null,
+   "offshore": false,
+   "score": 1.0,
+   "source": "aemo_nem_generation"
+  },
+  {
+   "id": "coal_plant-fixture-coal-station-b",
+   "type": "coal_plant",
+   "name": "FIXTURE Coal Station B",
+   "x": 4317.9,
+   "y": 1992.5,
+   "cell": 6459,
+   "value": 1600,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE Power Co, QLD",
+   "operator": "FIXTURE Power Co",
+   "state": "QLD",
+   "cbsa": null,
+   "offshore": false,
+   "score": 0.615,
+   "source": "aemo_nem_generation"
+  },
+  {
+   "id": "wind-fixture-wind-cluster",
+   "type": "wind",
+   "name": "FIXTURE Wind Cluster",
+   "x": 4013.2,
+   "y": 3231.1,
+   "cell": 10413,
+   "value": 300,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE Renewables, ACT",
+   "operator": "FIXTURE Renewables",
+   "state": "ACT",
+   "cbsa": null,
+   "offshore": false,
+   "score": 1.0,
+   "source": "aemo_nem_generation"
+  },
+  {
+   "id": "battery-fixture-big-battery",
+   "type": "battery",
+   "name": "FIXTURE Big Battery",
+   "x": 4216.8,
+   "y": 3096.7,
+   "cell": 10056,
+   "value": 800,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE Storage, NSW",
+   "operator": "FIXTURE Storage",
+   "state": "NSW",
+   "cbsa": "1GSYD",
+   "offshore": false,
+   "score": 1.0,
+   "source": "aemo_nem_generation"
+  },
+  {
+   "id": "lng-fixture-lng-plant",
+   "type": "lng",
+   "name": "FIXTURE LNG Plant",
+   "x": 890.9,
+   "y": 1569.6,
+   "cell": 5181,
+   "value": 16.0,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE LNG, WA",
+   "operator": "FIXTURE LNG",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": false,
+   "score": 1.0,
+   "source": "gas_facilities"
+  },
+  {
+   "id": "offshore_gas-fixture-offshore-field",
+   "type": "offshore_gas",
+   "name": "FIXTURE Offshore Field",
+   "x": 734.1,
+   "y": 1487.8,
+   "cell": 4817,
+   "value": null,
+   "value_year": null,
+   "detail": "FIXTURE (fake values). FIXTURE Upstream, WA",
+   "operator": "FIXTURE Upstream",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": true,
+   "score": 0,
+   "source": "gas_facilities"
+  },
+  {
+   "id": "iron-fixture-iron-ore-mine",
+   "type": "iron",
+   "name": "FIXTURE Iron Ore Mine",
+   "x": 1151.2,
+   "y": 1777.6,
+   "cell": 5666,
+   "value": 70.0,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE Iron, WA",
+   "operator": "FIXTURE Iron",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": false,
+   "score": 1.0,
+   "source": "mine_production"
+  },
+  {
+   "id": "gold-fixture-gold-mine",
+   "type": "gold",
+   "name": "FIXTURE Gold Mine",
+   "x": 1468.4,
+   "y": 2657.7,
+   "cell": 8553,
+   "value": 600,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE Gold, WA",
+   "operator": "FIXTURE Gold",
+   "state": "WA",
+   "cbsa": "5007",
+   "offshore": false,
+   "score": 1.0,
+   "source": "mine_production"
+  },
+  {
+   "id": "gold-fixture-gold-mine-2",
+   "type": "gold",
+   "name": "FIXTURE Gold Mine 2",
+   "x": 4004.4,
+   "y": 1426.0,
+   "cell": 4652,
+   "value": 150,
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). FIXTURE Gold, QLD",
+   "operator": "FIXTURE Gold",
+   "state": "QLD",
+   "cbsa": "3017",
+   "offshore": false,
+   "score": 0.25,
+   "source": "mine_production"
+  },
+  {
+   "id": "lithium-fixture-lithium-mine",
+   "type": "lithium",
+   "name": "FIXTURE Lithium Mine",
+   "x": 1003.7,
+   "y": 3055.2,
+   "cell": 9863,
+   "value": null,
+   "value_year": null,
+   "detail": "FIXTURE (fake values). FIXTURE Lithium, WA",
+   "operator": "FIXTURE Lithium",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": false,
+   "score": 0,
+   "source": "ga_operating_mines"
+  }
+ ],
+ "summary": {
+  "note": "FIXTURE (fake values). Totals of the mapped sites only (each type's threshold applies).",
+  "national": {
+   "coal_plant": {
+    "count": 2,
+    "value": 4200,
+    "unit": "MW"
+   },
+   "wind": {
+    "count": 1,
+    "value": 300,
+    "unit": "MW"
+   },
+   "battery": {
+    "count": 1,
+    "value": 800,
+    "unit": "MW"
+   },
+   "lng": {
+    "count": 1,
+    "value": 16.0,
+    "unit": "Mt/yr"
+   },
+   "offshore_gas": {
+    "count": 1,
+    "value": 0,
+    "unit": "PJ/yr"
+   },
+   "iron": {
+    "count": 1,
+    "value": 70.0,
+    "unit": "Mt/yr"
+   },
+   "gold": {
+    "count": 2,
+    "value": 750,
+    "unit": "koz/yr"
+   },
+   "lithium": {
+    "count": 1,
+    "value": 0,
+    "unit": "kt/yr"
+   }
+  },
+  "states": {
+   "NSW": {
+    "coal_plant": {
+     "count": 1,
+     "value": 2600,
+     "unit": "MW"
+    },
+    "battery": {
+     "count": 1,
+     "value": 800,
+     "unit": "MW"
+    }
+   },
+   "QLD": {
+    "coal_plant": {
+     "count": 1,
+     "value": 1600,
+     "unit": "MW"
+    },
+    "gold": {
+     "count": 1,
+     "value": 150,
+     "unit": "koz/yr"
+    }
+   },
+   "ACT": {
+    "wind": {
+     "count": 1,
+     "value": 300,
+     "unit": "MW"
+    }
+   },
+   "WA": {
+    "lng": {
+     "count": 1,
+     "value": 16.0,
+     "unit": "Mt/yr"
+    },
+    "offshore_gas": {
+     "count": 1,
+     "value": 0,
+     "unit": "PJ/yr"
+    },
+    "iron": {
+     "count": 1,
+     "value": 70.0,
+     "unit": "Mt/yr"
+    },
+    "gold": {
+     "count": 1,
+     "value": 600,
+     "unit": "koz/yr"
+    },
+    "lithium": {
+     "count": 1,
+     "value": 0,
+     "unit": "kt/yr"
+    }
+   }
+  }
+ }
+}
