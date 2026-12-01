@@ -1,0 +1,73 @@
+# Department of Defence, "Base induction" directory
+# https://www.defence.gov.au/about/locations-property/base-induction
+# Accessed 2026-12-01 in a web browser (with the user's approval), using the page's own service-group and state
+# filters. Transcribed by hand from the public page; facts only (base names, the services the filter lists them
+# under, and the state filter). No page text, crests or images are copied: the site is (c) Commonwealth of
+# Australia, all rights reserved. services: navy, army, air_force, dod ("Department of Defence"), joined with "+".
+# 64 entries. The inclusion rule (docs/DATA_CONTRACTS.md "AU M4", military.json) is applied by the source
+# pipeline/sources/au_defence.py, not here.
+name,services,state
+Australian Defence Force Academy,navy+army+air_force,ACT
+Borneo Barracks,navy+army+air_force,QLD
+Headquarters Joint Operations Command,navy+army+air_force,NSW
+HMAS Albatross,navy,NSW
+HMAS Cairns,navy,QLD
+HMAS Cerberus,navy,VIC
+HMAS Creswell,navy,ACT
+HMAS Harman,navy,ACT
+HMAS Kuttabul,navy,NSW
+HMAS Moreton,navy,QLD
+HMAS Penguin,navy,NSW
+HMAS Stirling,navy,WA
+HMAS Waterhen,navy,NSW
+HMAS Watson,navy,NSW
+Larrakeyah Defence Precinct,navy+army+air_force,NT
+Metropolitan Perth and Regional Sites,navy+army,WA
+Russell Office,navy+army+air_force+dod,ACT
+Simpson Barracks,navy+army+air_force,VIC
+Victoria Barracks Brisbane,navy+army+air_force+dod,QLD
+Albury Wodonga Military Area,army,VIC
+Campbell Barracks,army,WA
+Edinburgh Defence Precinct,army+air_force,SA
+Gallipoli Barracks,army,QLD
+Holsworthy Barracks,army,NSW
+Kapooka Military Area (Blamey Barracks),army,NSW
+Kokoda Barracks,army,QLD
+Lavarack Barracks,army,QLD
+Metropolitan Adelaide and Regional Sites,army,SA
+Porton Barracks,army,QLD
+Puckapunyal Military Area,army,VIC
+Randwick Barracks,army,NSW
+Robertson Barracks,army,NT
+Royal Military College,army,ACT
+Singleton Military Area,army,NSW
+Staging and Support Base Rockhampton,army,QLD
+Swartz Barracks,army,QLD
+Taylor Barracks,army,WA
+Timor Barracks,army+air_force,NSW
+Victoria Barracks Sydney,army,NSW
+RAAF Amberley,air_force,QLD
+RAAF Curtin,air_force,WA
+RAAF Darwin,air_force,NT
+RAAF East Sale,air_force,VIC
+RAAF Glenbrook,air_force,NSW
+RAAF Learmonth,air_force,WA
+RAAF Pearce,air_force,WA
+RAAF Point Cook and RAAF Williams Laverton,air_force,VIC
+RAAF Richmond,air_force,NSW
+RAAF Scherger,air_force,QLD
+RAAF Tindal,air_force,NT
+RAAF Townsville,air_force,QLD
+RAAF Wagga,air_force,NSW
+RAAF Williamtown,air_force,NSW
+Australian Defence College,dod,ACT
+Campbell Park,dod,ACT
+Damascus Barracks,dod,QLD
+Defence Establishment Orchard Hills,dod,NSW
+Defence Plaza Melbourne,dod,VIC
+Defence Plaza Sydney,dod,NSW
+Fishermans Bend,dod,VIC
+Majura Precinct,dod,ACT
+Tasmania,dod,TAS
+Victoria Barracks Melbourne,dod,VIC
+Woomera Prohibited Area,dod,SA
