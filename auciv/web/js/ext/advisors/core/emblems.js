@@ -33,11 +33,14 @@ const GLYPHS = {
     <path d="M32 11 36 28 53 32 36 36 32 53 28 36 11 32 28 28z" fill="#fff4d2" stroke="#2a1d08" stroke-width="1.4" stroke-linejoin="round"/>
     <path d="M32 11 36 28 32 32zM53 32 36 36 32 32zM32 53 28 36 32 32zM11 32 28 28 32 32z" fill="#c9a45c"/>
     <circle cx="32" cy="32" r="2.6" fill="#2a1d08"/>`,
-  // a heater shield with a star over two chevrons
-  military: `<path d="M32 11 49 16.5V30c0 11-7.5 18.5-17 23-9.5-4.5-17-12-17-23V16.5z" fill="#fff4d2" stroke="#2a1d08" stroke-width="1.6" stroke-linejoin="round"/>
-    <path d="M32 15.5 45 19.6V30c0 8.6-5.6 14.6-13 18.6z" fill="#d9c79a" opacity=".55"/>
-    <path d="m32 18.5 2.1 4.4 4.8.5-3.6 3.2 1 4.7-4.3-2.5-4.3 2.5 1-4.7-3.6-3.2 4.8-.5z" fill="#b4872f" stroke="#2a1d08" stroke-width=".9" stroke-linejoin="round"/>
-    <path d="m22.5 36 9.5 5.5 9.5-5.5M22.5 41.5 32 47l9.5-5.5" fill="none" stroke="#2a1d08" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  // a base compound: a low office block on its ground line, with a bare flagpole (no flag, star, insignia or weapons)
+  military: `<path d="M12 47h40" stroke="#2a1d08" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M17 31h22v16H17z" fill="#fff4d2" stroke="#2a1d08" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M15 31h26l-2-4H17z" fill="#d9c79a" stroke="#2a1d08" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M20.5 35h4v4h-4zM26 35h4v4h-4zM31.5 35h4v4h-4zM25.5 42h5v5h-5z" fill="#b4872f" stroke="#2a1d08" stroke-width=".8"/>
+    <path d="M46 47V14" stroke="#2a1d08" stroke-width="3.2" stroke-linecap="round"/><path d="M46 47V14" stroke="#fff4d2" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="46" cy="13" r="1.9" fill="#ffe08a" stroke="#2a1d08" stroke-width=".9"/>
+    <path d="M42 47h8" stroke="#2a1d08" stroke-width="2" stroke-linecap="round"/>`,
   // a merchant's balance with a coin on one pan
   commerce: `<path d="M32 15v32" stroke="#2a1d08" stroke-width="3.4" stroke-linecap="round"/><path d="M32 15v32" stroke="#fff4d2" stroke-width="1.6" stroke-linecap="round"/>
     <path d="M15 21h34" stroke="#2a1d08" stroke-width="3.6" stroke-linecap="round"/><path d="M15 21h34" stroke="#fff4d2" stroke-width="1.8" stroke-linecap="round"/>

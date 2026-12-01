@@ -87,6 +87,8 @@
 }
 .adv-tile b { display: block; font-family: var(--serif); font-size: 19px; font-weight: normal; color: var(--tc); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A tile tinted with a data colour (e.g. Land's forest green) lightens its figure to keep WCAG AA (4.5:1) on the panel. */
+/* A tile whose figure is a name (Economy's top industry) wraps it in full instead of cutting it short. */
+.adv-tile.wrap b { white-space: normal; font-size: 14.5px; line-height: 1.2; overflow-wrap: anywhere; }
 .adv-tile.tinted b { color: color-mix(in srgb, var(--tc) 72%, #fff); }
 .adv-tile.long b { font-size: 15px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* the subtitle carries the source and caveat, so it wraps (up to 3 lines; full text in the title tooltip) */
@@ -241,7 +243,7 @@
   background: rgba(10,15,22,.96); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); box-shadow: 0 4px 12px rgba(0,0,0,.5);
 }
 .adv-ptip b { color: var(--gold-bright); font-weight: 600; }
-.adv-shint { text-align: right; margin-top: 1px; font-size: 10px; color: rgba(232,220,192,.66); pointer-events: none; } /* under the plot, clear of guide labels */
+.adv-shint { text-align: right; margin-top: 1px; font-size: 11px; color: rgba(232,220,192,.66); pointer-events: none; } /* under the plot, clear of guide labels */
 
 /* ---------- table ---------- */
 .adv-table { --cols: 1fr; margin: 4px 0; font-size: 12px; }

@@ -27,11 +27,12 @@ export async function mount(ctx) {
   const districts = await app.loadData("districts").catch(() => null);
 
   // --- headline -------------------------------------------------------------------------------------------------
-  const topInd = Object.entries(gdpInd).filter(([, v]) => fin(v)).sort((a, b) => b[1] - a[1])[0];
+  // The top actual industry: ownership of dwellings is imputed rent (no jobs, no business), so it is left out here.
+  const topInd = Object.entries(gdpInd).filter(([k, v]) => k !== "dwellings" && fin(v)).sort((a, b) => b[1] - a[1])[0];
   el.insertAdjacentHTML("beforeend", tiles([
     { label: `GDP ${fy}`, value: money(n.gdp), sub: "current prices, as published" },
     { label: "GDP per person", value: money(ratio(n.gdp, n.population)), sub: `÷ ERP ${nation.year || ""}` },
-    { label: "Top industry", value: topInd ? indName(topInd[0]) : "–", sub: topInd ? `≈ ${pct(topInd[1] / n.gdp)} of GDP` : "" },
+    { label: "Top industry", wrap: true, value: topInd ? indName(topInd[0]) : "–", sub: topInd ? `≈ ${pct(topInd[1] / n.gdp)} of GDP` : "" },
   ]));
 
   // --- GDP by industry ------------------------------------------------------------------------------------------
@@ -239,7 +240,7 @@ export async function mount(ctx) {
   function brushSummary(sel) {
     const pop = sel.reduce((a, r) => a + (r.v.population || 0), 0);
     const gdp = sel.reduce((a, r) => a + (r.v.gdp || 0), 0);
-    return `<b>${sel.length}</b> cities selected · ${count3(pop)} people · ≈ ${money(gdp)} GDP (≈ ${pct(gdp / n.gdp)} of Australia's) ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>`;
+    return `<b>${sel.length}</b> ${sel.length === 1 ? "city" : "cities"} selected · ${count3(pop)} people · ≈ ${money(gdp)} GDP (≈ ${pct(gdp / n.gdp)} of Australia's) ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>`;
   }
   const clearBrush = () => { scatter.setSelected(null); link.base(specHighlight()); bubbles.setSelected(null); brushInfo.innerHTML = ""; };
   brushInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) clearBrush(); });

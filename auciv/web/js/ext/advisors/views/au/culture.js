@@ -8,13 +8,15 @@ import { createTable } from "../../core/table.js";
 import { section, tiles, segmented, mapPicker, sourcesHtml } from "../../core/view.js";
 import { rowsHighlight } from "../../core/data.js";
 import { focusPoint } from "../../core/frame.js";
-import { L } from "../../../../app/locale.js";
+import { L, dateLabel } from "../../../../app/locale.js";
 import { nameHtml, ax, sourceNote } from "./shared.js";
+import { WONDER_KINDS } from "../../../../render/art/sites.js";
 
+// One set of World Heritage kind colours app-wide: the map's wonder rings (natural green, cultural terracotta, mixed teal).
 const KIND = {
-  natural: { label: "Natural", color: "#6aa84f" },
-  cultural: { label: "Cultural", color: "#e0b54c" },
-  mixed: { label: "Mixed", color: "#c25b9a" },
+  natural: { label: "Natural", color: WONDER_KINDS.natural.ring },
+  cultural: { label: "Cultural", color: WONDER_KINDS.cultural.ring },
+  mixed: { label: "Mixed", color: WONDER_KINDS.mixed.ring },
 };
 
 export async function mount(ctx) {
@@ -202,7 +204,7 @@ export async function mount(ctx) {
         rows: Object.entries(nd.by_hazard || {}).sort((p, q) => q[1] - p[1]).map(([h, v]) => ({ key: `h${h}`, label: h, value: v, text: int(v), color: "#93405f", h })),
         onHover: (x) => link.hover(x ? { states: statesWith((d) => d?.by_hazard?.[x.h]), dimOthers: true, label: x.h } : null),
       });
-      dBody.insertAdjacentHTML("beforeend", `<p class="adv-note">The year is when the disaster began (${esc(String(nd.since || ""))} onwards; the latest year is partial). An activation that names several states counts once in each, so the states add up to more than Australia.</p>`);
+      dBody.insertAdjacentHTML("beforeend", `<p class="adv-note">The year is when the disaster began (counted since ${esc(dateLabel(nd.since))}; the latest year is partial). An activation that names several states counts once in each, so the states add up to more than Australia.</p>`);
     }
     const sRows = states.rows.filter((r) => sd[r.ref]?.disasters).map((r) => ({ r, d: sd[r.ref].disasters })).sort((p, q) => q.d.total - p.d.total);
     if (sRows.length) {

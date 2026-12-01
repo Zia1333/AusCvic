@@ -170,6 +170,11 @@ export function monthLabel(period) {
   const m = /^(\d{4})-(\d{2})$/.exec(String(period || ""));
   return m && +m[2] >= 1 && +m[2] <= 12 ? `${MONTHS[+m[2] - 1]} ${m[1]}` : String(period || "");
 }
+/** "2017-09-08" → "8 Sep 2017" (display only; any other text is returned as it is). */
+export function dateLabel(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]}` : String(iso || "");
+}
 /** A Labour Force rate's label from `unemployment_latest`: "Oct 2026 (trend)". */
 export const labourForceLabel = (ul) =>
   `${monthLabel(ul?.period) || "latest"}${ul?.basis ? ` (${String(ul.basis).toLowerCase()})` : ""}`;
