@@ -21,6 +21,24 @@ function usd(n) {
 const HUB_NAME = { L: "Large hub", M: "Medium hub", S: "Small hub", N: "Nonhub primary airport" };
 const PORT_TYPE = { coastal: "Coastal port", great_lakes: "Great Lakes port", inland: "Inland river port" };
 
+// AU M3 (DATA_CONTRACTS.md "AU M3" wonders.json): a UNESCO World Heritage property. Name, kind, year of inscription,
+// criteria, our own short description and the respect note; never a visit count (there is none in AU).
+const HERITAGE_KIND = { natural: "Natural", cultural: "Cultural", mixed: "Mixed (natural and cultural)" };
+function heritageTip(x) {
+  const states = (Array.isArray(x.states) && x.states.length ? x.states : [x.state]).filter(Boolean).join(", ");
+  const crit = Array.isArray(x.criteria) && x.criteria.length ? ` · criteria ${x.criteria.map((c) => `(${esc(c)})`).join("")}` : "";
+  const area = x.metrics?.area_km2;
+  const lines = [
+    `<b>${esc(x.name)}</b>${states ? ` ${muted(esc(states))}` : ""}`,
+    `${esc(HERITAGE_KIND[x.kind] || "World Heritage")} World Heritage property`,
+    `Inscribed ${esc(x.inscribed ?? "–")}${crit}${area != null && Number.isFinite(area) ? ` · ${int(area)} km²` : ""}`,
+  ];
+  if (x.description) lines.push(esc(x.description));
+  if (x.respect_note) lines.push(muted(`<span class="tt-note">${esc(x.respect_note)}</span>`));
+  lines.push(muted("UNESCO World Heritage List"));
+  return lines.join("<br>");
+}
+
 export const tips = {
   port(p, m) {
     const yr = p.year ?? "";
@@ -70,6 +88,7 @@ export const tips = {
     ].join("<br>");
   },
   wonder(x, m) {
+    if (x.rule === "world_heritage" || x.inscribed != null) return heritageTip(x, m);
     const k = WONDER_KINDS[x.kind]?.name || "Wonder";
     const rule = m.data.wonders?.rules?.find((r) => r.id === x.rule);
     const mt = x.metrics || {};

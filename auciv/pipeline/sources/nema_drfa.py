@@ -12,6 +12,7 @@ import json
 from collections import defaultdict
 
 from ..core.source import Source, SourceInfo
+from ..core.text import day_text
 
 PACKAGE = "https://data.gov.au/data/api/3/action/package_show?id=drfa-activation-history-by-lga"
 PACKAGE_FILE = "package_show.json"
@@ -75,5 +76,5 @@ class NemaDrfaActivations(Source):
         counts, stats = count_activations(text)
         print(f"    {stats['rows']} rows ({stats['sal']} suburb rows, {stats['no_hazard']} non-natural left out); "
               f"{len(counts)} LGAs with activations, {stats['first']} … {stats['last']}")
-        return {"vintage": f"DRFA activations {stats['first']} to {stats['last']}", "_files": [self._csv_name()],
+        return {"vintage": f"DRFA activations {day_text(stats['first'])} to {day_text(stats['last'])}", "_files": [self._csv_name()],
                 "since": SINCE, "first": stats["first"], "last": stats["last"], "lga": counts}

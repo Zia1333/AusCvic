@@ -425,6 +425,34 @@ const RAW = {
     ],
   },
 
+  // AU M3: gas and LNG (DATA_CONTRACTS "AU M3" resources.json; STYLE_AU 5.2). Original drawings.
+  // LNG export plant: a spherical storage tank on legs, with a flare stack and its flame.
+  'r-lng': {
+    bg: '#2f7f86',
+    paths: [
+      T('M1.6 21h18.4v1.6H1.6Z'),
+      F('M4.6 16.6h1.8V21H4.6Z' + 'M14.4 16.6h1.8V21h-1.8Z'),
+      F(circle(10.4, 11.6, 6.6)),
+      F('M19 7.2h1.5V21H19Z'),
+      F('M19.8 1.2c.3 1.4 2 2.2 2 3.8a2 2 0 0 1-4 0c0-1 .6-1.7 1.1-2.1 0 .7.3 1.1.6 1.2-.2-1 .1-2 .3-2.9Z'),
+      D('M3.9 12.2h13M6 8.2a5.2 5.2 0 0 1 3-2.2', 1),
+    ],
+  },
+  // Offshore gas field: a production platform on legs over the sea, with a flare boom.
+  'r-offshore_gas': {
+    bg: '#24607a',
+    paths: [
+      T(poly([[12.4, 9.2], [14.2, 1.8], [15.4, 1.8], [17.2, 9.2]])),
+      F('M4.4 5.4h6.4v3.8H4.4Z'),
+      F(rrect(2.4, 9.2, 15.6, 2.6, 0.5)),
+      F('M4.2 11.8h1.7v7.4H4.2Z' + 'M14.6 11.8h1.7v7.4h-1.7Z'),
+      S('M17.6 10.2L20.8 6.6', 1.6),
+      F('M21.4 2.2c.3 1.2 1.6 1.9 1.6 3.2a1.7 1.7 0 0 1-3.4 0c0-.8.5-1.4.9-1.8 0 .6.3.9.5 1-.2-.8.1-1.6.4-2.4Z'),
+      S('M1.2 20.6q2.4-1.6 4.8 0t4.8 0 4.8 0 4.8 0', 1.6),
+      D('M6.4 7.3h2.4M13.4 6.4h2.8', 0.9),
+    ],
+  },
+
   // ---- resources (extraction)
   'r-coal_mine': {
     bg: '#3a332c',
@@ -459,9 +487,17 @@ const RAW = {
         'M9.2 3.9h1.2v16.2H9.2Z' + 'M12.4 3.9h1.2v16.2h-1.2Z' + 'M15.6 3.9h1.2v16.2h-1.2Z'),
     ],
   },
+  // Iron ore (STYLE_AU 5.2): an open pit seen in section, three thick benches stepping down in terraces, the pit
+  // itself left dark and the ground behind in the second tone, with one ore lump on the rim. Original drawing; not a
+  // train, not a steel beam.
   'r-iron': {
-    bg: '#5a3020',
-    paths: [F('M3 3.4H21V7H14V17H21V20.6H3V17H10V7H3Z'), D('M4 5.2h16M4 18.8h16', 0.9)],
+    bg: '#a5482a',
+    paths: [
+      T(poly([[1.4, 7.6], [4.4, 7.6], [4.4, 11], [7.4, 11], [7.4, 14.4], [10.2, 14.4], [10.2, 17.8], [13.8, 17.8], [13.8, 14.4],
+        [16.6, 14.4], [16.6, 11], [19.6, 11], [19.6, 7.6], [22.6, 7.6], [22.6, 21.6], [1.4, 21.6]])),
+      S('M1.2 7.6h3.2v3.4h3v3.4h2.8v3.4h3.6v-3.4h2.8V11h3V7.6h3.2', 2.8),
+      F(poly([[5.6, 6.4], [6.6, 3.4], [9.6, 2.4], [11.6, 4.2], [11, 6.4]])),
+    ],
   },
   'r-platinum': {
     bg: '#3f5266',
@@ -490,28 +526,59 @@ const RAW = {
       D('M8.2 11.4h7.6', 1),
     ],
   },
-  'r-rare_earths': {
-    bg: '#5a2a6b',
+  // AU M3 minerals (STYLE_AU 5.2). Bauxite: rounded pisolite pebbles, kept apart from iron ore by the round shapes.
+  'r-bauxite': {
+    bg: '#b46a5a',
     paths: [
-      T('M3.2 3.2h5.6v3.8H3.2Z' + 'M15.2 3.2h5.6v3.8h-5.6Z'),
-      F('M3 3h6v9a3 3 0 0 0 6 0V3h6v9a9 9 0 0 1-18 0Z' + 'M3 3h6v4.2H3Z' + 'M15 3h6v4.2h-6Z' + 'M3 7.2h6v1.2H3Z' + 'M15 7.2h6v1.2h-6Z'),
-      D('M5.6 14.4a6.6 6.6 0 0 0 4 4', 1),
+      T(circle(5.6, 5.2, 2.4)),
+      F(circle(8, 15, 5)),
+      F(circle(17.1, 16.4, 3.9)),
+      F(circle(14.6, 6.8, 3.5)),
+      D('M5.2 12.6a3.8 3.8 0 0 1 2.6-1.8M15 15a2.8 2.8 0 0 1 1.8-1.3M12.6 5.4a2.4 2.4 0 0 1 1.6-1.2', 1),
     ],
   },
-  'r-uranium': {
-    bg: '#3a6b1f',
+  // Nickel: a stack of three refined nickel briquettes (rounded squares), two below and one on top. Not a coin (coins
+  // mean the Gold yield) and not round pebbles (bauxite).
+  'r-nickel': {
+    bg: '#4f6a5e',
     paths: [
-      T(circle(12, 12, 11) + circle(12, 12, 10.2)),
-      F(circle(12, 12, 2)),
-      ...[0, 120, 240].map((a) => {
-        const r1 = 3.4, r2 = 10.2, h = 30;
-        const p = (r, d) => {
-          const t = ((a - 90 + d) * Math.PI) / 180;
-          return [12 + Math.cos(t) * r, 12 + Math.sin(t) * r];
-        };
-        const [ax, ay] = p(r1, -h), [bx, by] = p(r2, -h), [cx2, cy2] = p(r2, h), [dx, dy] = p(r1, h);
-        return F(`M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}A${r2} ${r2} 0 0 1 ${f(cx2)} ${f(cy2)}L${f(dx)} ${f(dy)}A${r1} ${r1} 0 0 0 ${f(ax)} ${f(ay)}Z`);
-      }),
+      F(rrect(2.4, 13, 8.8, 8.4, 2.4)),
+      F(rrect(12.8, 13, 8.8, 8.4, 2.4)),
+      F(rrect(7.6, 3.4, 8.8, 8.4, 2.4)),
+      D('M4.6 15.4a2 2 0 0 1 1.8-1.2M15 15.4a2 2 0 0 1 1.8-1.2M9.8 5.8a2 2 0 0 1 1.8-1.2', 1),
+    ],
+  },
+  // Lithium: a battery outline holding three hexagonal crystals (spodumene); not the battery-storage glyph.
+  'r-lithium': {
+    bg: '#7a6aa8',
+    paths: [
+      T(rrect(20.4, 9.2, 2.4, 5.6, 0.6)),
+      F(rrect(1.4, 5.2, 19.2, 13.6, 2) + rrect(3.2, 7, 15.6, 10, 1)),
+      ...[[6.9, 12.6, 2.3], [11, 11.6, 2.9], [15.1, 12.8, 2.1]].map(([cx, cy, r]) =>
+        F(poly([0, 1, 2, 3, 4, 5].map((k) => [cx + r * Math.cos(((60 * k - 90) * Math.PI) / 180), cy + r * Math.sin(((60 * k - 90) * Math.PI) / 180)])))),
+      D('M11 9.4v4.4M9.4 10.6l3.2 2', 0.8),
+    ],
+  },
+  // Rare earths (STYLE_AU 5.2): an element-style tile reading "Ln" (the lanthanides) with a small crystal. Original.
+  'r-rare_earths': {
+    bg: '#4f6a8f',
+    paths: [
+      T(poly([[18, 3.8], [19.8, 5.8], [18, 7.8], [16.2, 5.8]])),
+      F(rrect(1.6, 1.6, 20.8, 20.8, 2.6) + rrect(3.6, 3.6, 16.8, 16.8, 1.4)),
+      S('M6.6 8.2v9.4h4.8', 2.2),
+      S('M13.6 17.6v-6.8M13.6 13a2.5 2.5 0 0 1 5 0v4.6', 2.2),
+    ],
+  },
+  // Uranium (STYLE_AU 5.2): an ore lump with three small orbit arcs around it. No hazard trefoil.
+  'r-uranium': {
+    bg: '#9aa63a',
+    paths: [
+      F(poly([[6.6, 15.4], [7.8, 10.4], [11.4, 8.2], [15.8, 9.2], [17.6, 13.2], [16.2, 17.8], [11.6, 19.2], [8, 18.4]])),
+      S('M3.6 10.2A9.4 9.4 0 0 1 9.4 3.2', 1.6),
+      S('M18.4 4.8A9.4 9.4 0 0 1 21.4 12.6', 1.6),
+      S('M17.4 20.6A9.4 9.4 0 0 1 6.4 20.4', 1.6),
+      F(circle(9.4, 3.2, 1.3) + circle(21.4, 12.6, 1.3) + circle(6.4, 20.4, 1.3)),
+      D('M9.6 11.2l2.4 2.8 3.4-1.6M12 14l-.6 3.4', 1),
     ],
   },
   'r-oil': {
@@ -746,6 +813,29 @@ const RAW = {
       F('M1.2 5.4h21.6v2.6H1.2Z'),
       F('M1.6 8v14h2.2v-6.4a2.5 2.5 0 0 1 5 0V22h2.4v-6.4a2.5 2.5 0 0 1 5 0V22h2.4v-6.4a2.5 2.5 0 0 1 5 0V22h-.2V8Z'),
       D('M3.4 11.6a1.6 1.6 0 0 1 3.2 0M10.4 11.6a1.6 1.6 0 0 1 3.2 0M17.4 11.6a1.6 1.6 0 0 1 3.2 0', 1),
+    ],
+  },
+
+  // AU M3 districts (DATA_CONTRACTS "AU M3": icon = "d-" + id). Mine works: a shaft headframe with its sheave wheel
+  // on a spoil mound. Farmlands: a windpump over a fenced paddock. Original, generic drawings.
+  'd-mine': {
+    bg: '#7a5c3a',
+    paths: [
+      T('M1.2 22.6c2-3.6 5.6-5 10.8-5s8.8 1.4 10.8 5Z'),
+      F(poly([[5.6, 19.4], [10.4, 6], [13.6, 6], [18.4, 19.4], [16.2, 19.4], [12.6, 9], [11.4, 9], [7.8, 19.4]])),
+      S(circle(12, 4.2, 2.6), 1.6),
+      D('M9.2 14.6h5.6M10.4 11.2h3.2', 1),
+    ],
+  },
+  'd-farm': {
+    bg: '#5a7a2a',
+    paths: [
+      T('M1.2 20.4h21.6v2.2H1.2Z'),
+      F(poly([[10.8, 9.6], [13.2, 9.6], [17, 21], [15, 21], [12, 12], [9, 21], [7, 21]])),
+      F(circle(12, 6, 4.6) + circle(12, 6, 1.4)),
+      F(poly([[15.4, 5.2], [22.4, 3.4], [22.4, 8.6], [15.4, 6.8]])),
+      S('M1.6 17.4h4.4M1.6 14.6h4.4M2.4 13.4v6.6M18.4 17.4h4M19.6 14.6v5.4', 1.1),
+      D('M12 2.2V9.8M8.2 6h7.6M9.3 3.3l5.4 5.4M14.7 3.3L9.3 8.7', 0.8),
     ],
   },
 
@@ -995,6 +1085,17 @@ export const ALIASES = {
   'd-theater_square': 'd-theater-square',
   'd-entertainment_complex': 'd-entertainment-complex',
   'd-government_plaza': 'd-government-plaza',
+  // AU M3 district ids (DATA_CONTRACTS "AU M3" catalog: icon = "d-" + id) reuse the US district glyphs where one fits.
+  'd-knowledge': 'd-campus',
+  'd-business': 'd-commercial-hub',
+  'd-industrial': 'd-industrial-zone',
+  'd-port': 'd-harbor',
+  'd-arts': 'd-theater-square',
+  'd-leisure': 'd-entertainment-complex',
+  'd-airport': 'd-aerodrome',
+  'd-government': 'd-government-plaza',
+  'd-utilities': 'd-aqueduct',
+  'r-offshore-gas': 'r-offshore_gas',
 };
 
 export const ICONS = { ...RAW };

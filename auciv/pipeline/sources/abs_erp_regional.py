@@ -16,7 +16,7 @@ YEARS = range(2021, 2026)
 class AbsErpRegional(Source):
     info = SourceInfo(
         id="abs_erp_regional",
-        title="Regional population, 2024-25 (Estimated Resident Population)",
+        title="Regional population, 2024–25 (Estimated Resident Population)",
         publisher="Australian Bureau of Statistics",
         homepage="https://www.abs.gov.au/statistics/people/population/regional-population/2024-25",
         license=ABS_LICENCE,
@@ -43,7 +43,7 @@ class AbsErpRegional(Source):
         print(f"    {len(sa2)} SA2s, {len(gccsa)} GCCSA rows, {len(sua)} SUAs, {len(ste_rows)} states; "
               f"Australia 2025 = {aus[2025]:,}")
         return {
-            "vintage": "Regional population 2024-25 (ERP 30 June 2021–2025; 2025 preliminary)",
+            "vintage": "Regional population 2024–25 (ERP 30 June 2021–2025; 2025 preliminary)",
             "_files": [DS3, DS4],
             "years": list(YEARS),
             "sa2": sa2, "gccsa": gccsa, "sua": sua, "ste": ste_rows, "aus": aus,

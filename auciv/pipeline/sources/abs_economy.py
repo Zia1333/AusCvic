@@ -26,8 +26,8 @@ CAPITAL_CITY = {"1GSYD": "Sydney", "2GMEL": "Melbourne", "3GBRI": "Brisbane", "4
 
 
 def financial_year(d) -> str:
-    """The financial year ending in the June of date d: 2026-06 → "2025-26"."""
-    return f"{d.year - 1}-{d.year % 100:02d}"
+    """The financial year ending in the June of date d: 2026-06 → "2025–26" (en dash, STYLE_AU §5.4)."""
+    return f"{d.year - 1}–{d.year % 100:02d}"
 
 
 def quarter(d) -> str:
@@ -73,15 +73,16 @@ def state_accounts(state_series: list[dict]) -> dict:
 class AbsStateAccounts(Source):
     info = SourceInfo(
         id="abs_state_accounts",
-        title="Australian National Accounts: State Accounts, 2025-26",
+        title="Australian National Accounts: State Accounts, 2025–26",
         publisher="Australian Bureau of Statistics",
         homepage="https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-state-accounts/2025-26-financial-year",
         license=ABS_LICENCE,
         description="Gross state product and industry gross value added by ANZSIC division, current prices, financial "
-        "year 2025-26 (cat. 5220.0, released 18 November 2026; the latest year is revised in later releases). States' "
+        "year 2025–26 (cat. 5220.0, released 18 November 2026; the latest year is revised in later releases). States' "
         "Gold is the published GSP; cities' Gold is an estimate that shares each industry's state output by Census "
         "2021 jobs at the place of work.",
-        used_for=["Gold (GDP): states and Australia", "≈ City GDP"],
+        used_for=["Gold (GDP): states and Australia", "≈ City GDP",
+                  "Economy: ≈ GDP by industry (each state's gross value added by industry)"],
     )
 
     def fetch(self, force=False):

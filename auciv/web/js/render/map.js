@@ -442,23 +442,35 @@ export function resourceIconSize(Rpx, norm = 0) {
 }
 
 // Zoomed out: each state's few headline sites, so the resource layer still says something at the national view.
-// Per state: the biggest site of each type (relative to the largest site of that type nationally), then up to
+// US: per state, the biggest site of each type (relative to the largest site of that type nationally), then up to
 // RESOURCE_OVERVIEW_PER_STATE of distinct types, with types already picked often elsewhere discounted so the
-// overview isn't a wall of coal plants. Cached on the prepared resources as Map<cell, item>.
+// overview isn't a wall of coal plants.
+// AU (resources.json ranking rule "score", DATA_CONTRACTS "AU M3"): each state's top RESOURCE_OVERVIEW_PER_STATE items
+// of distinct types by `score` (ties: the earlier type, then the larger value), with no discount. Sites of an
+// "operating" type with no published value (score 0) still count. Offshore items count in their `state`, not in the
+// owner of their (water) cell; every item counts in its `state` when that is a known abbreviation. Cached on the prepared resources as Map<cell, item>.
 function overviewItems(w, filter = null, sig = "") {
   const res = w.resources;
   if (res.overview && res.overviewSig === sig) return res.overview;
   const owner = w.raw.owner;
+  const stateByAbbr = new Map((w.raw.states || []).map((s, k) => [s.abbr, k]));
+  // An item counts in the state the source files it under (`state`), which for offshore items is never the owner of
+  // their water cell; without a known `state` (US files), the owner of its cell.
+  const stateOf = (it, i) => {
+    const o = owner[i];
+    return stateByAbbr.get(it.state) ?? (o != null && o >= 0 ? o : -1);
+  };
+  const better = res.byScore ? (a, b) => res.cmp(a, b) < 0 : (a, b) => (res.norm.get(a) ?? 0) > (res.norm.get(b) ?? 0);
   const cand = new Map(); // state -> Map<type, item>
   for (const [i, list] of res.byCell) {
-    const st = owner[i];
-    if (st == null || st < 0) continue;
-    if (!cand.has(st)) cand.set(st, new Map());
-    const m = cand.get(st);
     for (const it of list) {
       if (filter && !filter(it)) continue;
+      const st = stateOf(it, i);
+      if (st < 0) continue;
+      if (!cand.has(st)) cand.set(st, new Map());
+      const m = cand.get(st);
       const cur = m.get(it.type);
-      if (!cur || (res.norm.get(it) ?? 0) > (res.norm.get(cur) ?? 0)) m.set(it.type, it);
+      if (!cur || better(it, cur)) m.set(it.type, it);
     }
   }
   const used = new Map();
@@ -470,6 +482,10 @@ function overviewItems(w, filter = null, sig = "") {
       let best = null, bestScore = 0.02;
       for (const it of m.values()) {
         if (out.has(it.cell)) continue;
+        if (res.byScore) {
+          if (!best || better(it, best)) best = it;
+          continue;
+        }
         const score = (res.norm.get(it) ?? 0) * 0.8 ** (used.get(it.type) ?? 0);
         if (score > bestScore) { best = it; bestScore = score; }
       }
@@ -522,7 +538,8 @@ function drawResources(ctx, vp, w, r0, r1, c0, c1, Rpx, filterSpec = null) {
       if (list && list.length) cells.push([i, list]);
     }
   }
-  const prio = overview ? (it) => -(norm?.get(it) ?? 0) : (it) => typeById.get(it.type).cat * 2 - (norm?.get(it) ?? 0);
+  // AU (score ranking): the best item of each hex by score, with no category order; US: energy first.
+  const prio = overview || w.resources.byScore ? (it) => -(norm?.get(it) ?? 0) : (it) => typeById.get(it.type).cat * 2 - (norm?.get(it) ?? 0);
   cells.sort((a, b) => prio(a[1][0]) - prio(b[1][0]));
 
   const placed = []; // [x, y, r]

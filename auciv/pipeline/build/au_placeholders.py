@@ -7,7 +7,8 @@ The US builders (cities, states, lenses, resources, counties and the optional ma
 * states.json: the 8 states and territories with names, postal abbreviations, label anchors and land-cover shares
   from world.json; every statistic null until M1 (ABS Census 2021);
 * nation.json: the economic shape with null values; the five yield definitions, marked pending;
-* resources.json with no types or items (lenses.json and counties.json: au_lenses.py, M2);
+(resources.json: au_resources.py, wonders.json: au_wonders.py, districts.json: au_districts.py, all M3;
+lenses.json and counties.json: au_lenses.py, M2);
 
 and removes US-only files (the optional layers) left in web/data by an earlier US build, so the
 browser never draws US data on the Australian grid.
@@ -17,17 +18,16 @@ from __future__ import annotations
 
 from ..core.paths import WEB_DATA
 from ..core.hexgrid import HexGrid
-from ..core.store import load_interim, write_web
+from ..core.store import load_interim
 from .states import label_anchor
 from .yields import YIELDS
 
 REQUIRES = ["_world", "abs_ste_2021"]
-PRODUCES = ["resources.json"]  # cities, states, nation, citizens: au_m1.py (M1); lenses, counties: au_lenses.py (M2)
+PRODUCES: list[str] = []  # it only removes US-only files; every AU file has its own builder (au_m1, au_lenses, au_*)
 REGIONS = {"au"}
 
 # Written only by US builders; an AU build must not leave them behind.
-US_ONLY_FILES = ["districts.json", "infrastructure.json", "trade.json",
-                 "military.json", "wonders.json", "disasters.json"]
+US_ONLY_FILES = ["infrastructure.json", "trade.json", "military.json", "disasters.json"]  # districts, wonders: AU M3
 PCT_KEYS = ["forest", "crop", "grass", "shrub", "wetland", "developed"]
 PENDING = "ABS Census 2021 (pending: milestone M1)"
 NULL_ECON = {
@@ -81,14 +81,10 @@ def build() -> None:
     world = load_interim("_world")
     if world.get("region") != "au":
         raise RuntimeError(f"_world is for region {world.get('region', 'us')!r}; rebuild world for AU first")
-    write_web("resources.json", {
-        "types": [], "items": [],
-        "summary": {"note": "No resources are mapped for Australia yet (milestone M3).", "national": {}, "states": {}},
-    })
     removed = []
     for name in US_ONLY_FILES:
         p = WEB_DATA / name
         if p.exists():
             p.unlink()
             removed.append(name)
-    print("    placeholder for resources" + (f"; removed US-only {', '.join(removed)}" if removed else ""))
+    print("    " + (f"removed US-only {', '.join(removed)}" if removed else "no US-only files to remove"))

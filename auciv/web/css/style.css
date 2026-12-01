@@ -221,6 +221,7 @@ kbd {
 .tooltip .muted { color: var(--ink-dim); }
 .tooltip svg.icon { vertical-align: -2px !important; }
 .tooltip .tt-ic { margin-right: 4px; }
+.tooltip .tt-note { display: inline-block; font-size: 11px; line-height: 1.35; font-style: italic; }
 
 /* ---------- city / state panel ---------- */
 #city-panel {
@@ -427,6 +428,7 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 #pedia-body details.src-files > summary { cursor: pointer; color: var(--ink-dim); padding: 4px 6px; border-bottom: 1px solid rgba(201,164,92,.2); }
 #pedia-body details.src-files > summary:hover, #pedia-body details.src-files > summary:focus-visible { color: var(--gold-bright); }
 #pedia-body details.src-files > table { max-height: none; }
+.pill-off { display: inline-block; font-size: 10.5px; padding: 0 6px; border: 1px dashed var(--line); border-radius: 8px; color: var(--ink-dim); }
 .res-ic { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--gold); color: #f8f0d8; box-shadow: 0 0 0 1px #120d06; }
 .lens-entry { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; }
 .lens-entry h4 { margin-top: 14px !important; }

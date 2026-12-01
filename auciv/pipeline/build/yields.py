@@ -347,12 +347,12 @@ AU_YIELDS = [
     {**YIELDS[0], "description": f"Workers in agriculture, forestry and fishing (ANZSIC A). {_AU_WHERE}"},
     {**YIELDS[1], "description": f"Workers in manufacturing, construction and mining (ANZSIC C, E, B). {_AU_WHERE}"},
     {**YIELDS[2], "unit": "aud", "industries": [], "description":
-        "Gross domestic product per year, current prices, A$ (ABS State Accounts 2025-26). States and Australia: "
+        "Gross domestic product per year, current prices, A$ (ABS State Accounts 2025–26). States and Australia: "
         "gross state product and GDP as published. Cities: an estimate (≈). The ABS publishes no GDP for cities, so "
         "each industry's state output is shared among the state's places of work in proportion to Census 2021 jobs "
         "in that industry (Working Population Profile), the value of home ownership by residents (ERP 2025), and "
         "taxes pro rata. This assumes output per worker in an industry is the same across a state, and holds the "
-        "August 2021 job pattern fixed for 2025-26."},
+        "August 2021 job pattern fixed for 2025–26."},
     {**YIELDS[3], "description": "Workers in professional, scientific and technical services and in information "
         f"media and telecommunications (ANZSIC M, J). {_AU_WHERE}"},
     {**YIELDS[4], "description": f"Workers in arts and recreation services (ANZSIC R). {_AU_WHERE}"},

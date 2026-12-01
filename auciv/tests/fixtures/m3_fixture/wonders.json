@@ -1,0 +1,169 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m3_fixture.py). Not real data.",
+ "version": 1,
+ "vintage": {
+  "list": "FIXTURE (fake values): DCCEEW Australia, World Heritage Areas",
+  "boundaries": "FIXTURE"
+ },
+ "sources": [
+  "dcceew_world_heritage"
+ ],
+ "rules": [
+  {
+   "id": "world_heritage",
+   "kind": "natural",
+   "kinds": [
+    "natural",
+    "cultural",
+    "mixed"
+   ],
+   "year": 2026,
+   "text": "FIXTURE (fake values). Every Australian property on the UNESCO World Heritage List, ranked by year of inscription. This fixture holds 3 of them."
+  }
+ ],
+ "national": {
+  "properties": 3,
+  "on_map": 3,
+  "natural": 1,
+  "cultural": 1,
+  "mixed": 1
+ },
+ "motifs": {
+  "reef": "Reef",
+  "bay": "Bay",
+  "rainforest": "Rainforest",
+  "ranges": "Ranges",
+  "sand_island": "Sand island",
+  "fossil": "Fossil beds",
+  "island": "Island",
+  "hall": "Domed hall",
+  "concert_hall": "Concert hall",
+  "gaol": "Stone gaol",
+  "country": "Plain emblem (not depicted)"
+ },
+ "wonders": [
+  {
+   "id": "whc-154",
+   "place_id": "105060",
+   "point_basis": "centroid",
+   "name": "Great Barrier Reef",
+   "short": "Great Barrier Reef",
+   "kind": "natural",
+   "rule": "world_heritage",
+   "rank": 1,
+   "inscribed": 1981,
+   "criteria": [
+    "vii",
+    "viii",
+    "ix",
+    "x"
+   ],
+   "motif": "reef",
+   "description": "FIXTURE (fake values). A short description in our own words goes here.",
+   "first_nations": false,
+   "respect_note": null,
+   "on_map": true,
+   "x": 4112.3,
+   "y": 1320.0,
+   "cell": 4291,
+   "cells": null,
+   "components": null,
+   "county": null,
+   "cbsa": null,
+   "state": "QLD",
+   "states": [
+    "QLD"
+   ],
+   "metrics": {
+    "area_km2": 300000,
+    "buffer_km2": null,
+    "components": 1,
+    "extensions": []
+   },
+   "curated": false,
+   "source": "dcceew_world_heritage",
+   "place_note": null
+  },
+  {
+   "id": "whc-447",
+   "place_id": "105040",
+   "point_basis": "centroid",
+   "name": "Uluṟu-Kata Tjuṯa National Park",
+   "short": "Uluṟu-Kata Tjuṯa",
+   "kind": "mixed",
+   "rule": "world_heritage",
+   "rank": 2,
+   "inscribed": 1987,
+   "criteria": [
+    "v",
+    "vi",
+    "vii",
+    "viii"
+   ],
+   "motif": "country",
+   "description": "FIXTURE (fake values). A short description in our own words goes here.",
+   "first_nations": true,
+   "respect_note": "FIXTURE (fake wording). Shown as a plain emblem out of respect for the Traditional Owners; the place is not depicted. Follow the park's visitor guidance.",
+   "on_map": true,
+   "x": 2363.8,
+   "y": 2007.4,
+   "cell": 6414,
+   "cells": null,
+   "components": null,
+   "county": null,
+   "cbsa": null,
+   "state": "NT",
+   "states": [
+    "NT"
+   ],
+   "metrics": {
+    "area_km2": 1300,
+    "buffer_km2": null,
+    "components": 1,
+    "extensions": []
+   },
+   "curated": false,
+   "source": "dcceew_world_heritage",
+   "place_note": null
+  },
+  {
+   "id": "whc-166",
+   "place_id": "105914",
+   "point_basis": "centroid",
+   "name": "Sydney Opera House",
+   "short": "Sydney Opera House",
+   "kind": "cultural",
+   "rule": "world_heritage",
+   "rank": 3,
+   "inscribed": 2007,
+   "criteria": [
+    "i"
+   ],
+   "motif": "concert_hall",
+   "description": "FIXTURE (fake values). A short description in our own words goes here.",
+   "first_nations": false,
+   "respect_note": "FIXTURE (fake wording). Drawn as a generic shell-roofed hall: the building's image is a registered trade mark.",
+   "on_map": true,
+   "x": 4218.0,
+   "y": 3097.7,
+   "cell": 10056,
+   "cells": null,
+   "components": null,
+   "county": null,
+   "cbsa": "1GSYD",
+   "state": "NSW",
+   "states": [
+    "NSW"
+   ],
+   "metrics": {
+    "area_km2": 6,
+    "buffer_km2": null,
+    "components": 1,
+    "extensions": []
+   },
+   "curated": false,
+   "source": "dcceew_world_heritage",
+   "place_note": null
+  }
+ ]
+}

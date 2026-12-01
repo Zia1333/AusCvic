@@ -2,6 +2,75 @@
 
 ## AU changelog
 
+* 2026-12-01 **AU M3, fact-check and QA fixes** (additive unless marked). resources.json items + `data_note`,
+  + `register` {source, refs, status}; WA (SWIS) station status and MW from **`wem_facilities`** (new source), NEM
+  stations sum every current unit of the AEMO stations matching the GA name (Poatina in, 300 MW); stations outside
+  both markets carry `estimates: ["status", "value"]` + `data_note` (Channel Island, Mica Creek, Cape Preston); Muja C
+  out (no WEM facility). Mines: a name in GA Operating Mines with any status other than operating is out, the 20 km
+  fallback only when the name is absent; one item per site and type. Documented override: Kara (data_note, score capped
+  at its type's median). **LNG `value` null for every plant** (no openly licensed capacity), score 0.5, summary value
+  null; `lng_plants` cites no file. `coverage_note` adds batteries. `value_year` must be a real year (1950–2026; the
+  per-hex years were wrong). districts.json: one pay measure at every level; + `pay.city`, `pay.district`,
+  `pay.national`, `pay.comparable`, `pay.method`; city and national `median_pay` now use the same weighted-median
+  method as the districts (not the JiA "Total" medians). nation `gdp_by_industry` = Σ states. wonders `area_km2` with 2
+  decimals under 1 km². sources: + `wem_facilities`; `abs_state_accounts` used_for + "Economy: …". Checks added for all
+  of these. Fixture: items + `data_note`, `register`.
+
+* 2026-12-01 AU M3 sources.json: the WA LNG profile is cited as the file of `lng_plants` (no separate
+  `wa_lng_profile` id). Shapes unchanged.
+
+* 2026-12-01 **AU M3, vetted sources** (revises the AU M3 entries below; front-end branches from `31375c5`). Changes:
+  * resources.json types: **removed** `offshore_gas` (no current dataset); `bauxite` = bauxite mines only (no alumina
+    refineries); thresholds coal ≥ 400 MW, gas ≥ 300 MW, hydro ≥ 250 MW, wind ≥ 400 MW/hex, solar ≥ 300 MW/hex,
+    battery ≥ 250 MW/hex (NEM only), pumped hydro every operating station (`per` "operating"); `lng` = a curated list.
+    Mineral types are **resource size classes** (GA AIMR 2025), not production: units "Mt|t|kt (resource class)",
+    + type `value_kind` ("capacity"|"resource_class"), + `threshold.per` value **"class"** (coal ≥ 500 Mt black /
+    ≥ 1,000 Mt brown, gold ≥ 100 t, copper ≥ 1 Mt, zinc-lead ≥ 1 Mt; the rest every operating mine); their `summary`
+    values are null (never summed).
+  * resources.json items: **removed** `operator`; + `value_class` (AIMR class string), + `value_text` (display string),
+    + `curated` (bool), + `estimates` (list; `["point"]` for hand-placed LNG points); `score` is always in (0, 1]
+    (resource classes by their place in the class ladder; a null capacity scores 0.5). + top-level `coverage_note`
+    ("GA's dataset predates many recent plants; about half of registered wind and solar capacity is not mapped").
+    Sources: `ga_major_power_stations` + `nemweb_registration` (NEM status and MW by unit end dates),
+    `ga_battery_storage`, `lng_plants` (citing the WA LNG profile), `ga_aimr_2025` + `ga_operating_mines_2025`.
+  * wonders.json: source **`dcceew_world_heritage` only** (UNESCO a manual cross-check); + `place_id` (DCCEEW),
+    + `point_basis` ("centroid"|"interior"|"curated"); criteria as DCCEEW lists them, `kind` derived from them; point =
+    centroid of the largest declared part (interior point if outside); Convict Sites → Port Arthur (curated); marine
+    properties take the nearest land cell at any distance; components = DCCEEW declared rows; areas from DCCEEW;
+    respect notes named per property. 21 properties, 18 on the map.
+  * districts.json: `knowledge` sums 54, 59, 70, 81 (not 69); `port` = 48, `airport` = 49 only; `pay` = Jobs in
+    Australia 2023-24 ≈ median income per job where workers live, + `pay.estimate`, `pay.text`, `pay.year` a
+    **number** (2024); `change` = JiA 2022-23 → 2023-24 jobs, + `change.estimate`, `change.text`; `avg_pay` always
+    null, `median_pay` filled; `sources` + `abs_jobs_in_australia`.
+  * nation.json + `gdp_note`; nation `gdp_by_industry` = the states' GVA summed and scaled.
+  * sources.json `used_for` starts with "Resources:", "Wonders:", "Districts:" or "Economy:" (the browser requests
+    districts.json / wonders.json only when a "Districts:" / "Wonders:" entry exists).
+  * Fixture: city GDP fixed (an extra ×1,000), regenerated to the shapes above.
+
+* 2026-12-01 **AU M3 revision** (revises the AU M3 contract entry below). wonders.json: all **21** current Australian
+  World Heritage properties, Murujuga Cultural Landscape (2025) included without an [R] mark; `pipeline check`
+  requires the full list. districts.json: neutral ids and generic Australian labels in place of the draft names,
+  which echoed a commercial game: `knowledge` Knowledge precinct, `business` Business district, `industrial`
+  Industrial estate, `mine` Mine works, `farm` Farmlands, `port` Port, `arts` Arts precinct, `leisure` Leisure
+  precinct, `airport` Airport, `government` Government precinct, `utilities` Utilities works. Catalog `name` is the
+  map label ("Arts precinct ×2.0"). Badge ids = district ids; badge labels Finance city → Business city, Resort city
+  → Leisure city, Air hub → Airport city; `rule.harbor_needs_water` → `port_needs_water`. Fixture regenerated.
+* 2026-12-01 **AU M3 contract** (resources, wonders, districts, City View Economy/Workforce/Resources), see "AU M3"
+  under "Australian region (AU)". resources.json: 19 AU types in 6 groups (energy: coal, gas, hydro, wind, solar,
+  pumped hydro, battery, LNG plants, offshore gas; minerals: iron ore, coal mines, bauxite/alumina, gold, copper,
+  nickel, zinc-lead, lithium, rare earths, uranium), + top-level `vintage`, `sources`, `ranking`, `groups`; types +
+  `group`, `threshold` {min, unit, per, text}, `sources`; items + `id`, `value_year`, `operator`, `offshore`, `score`,
+  `source`; AU per-hex ranking by `score` (no energy-first rule); `cbsa` = city footprint; offshore items may sit on
+  water cells; states.json `energy` filled. wonders.json written in AU: the UNESCO World Heritage properties only
+  (frozen list of 21, Murujuga 2025 included), `kind` natural|cultural|mixed, + `inscribed`, `criteria`,
+  `motif` (generic; First Nations properties always the non-depictive `country`), `description`,
+  `first_nations`, `respect_note`, `on_map`, `components`, `states`, `source`, `place_note`. districts.json written in
+  AU from Census 2021 place-of-work jobs: `naics` holds ANZSIC codes, + `code_system`, `levels`, `pay`, `change`,
+  per city `median_pay`, `divisions`, `subdivisions`, district `cell`; 11 AU districts (neutral ids, generic labels; no
+  `encampment`); `counties` absent. cities/states/nation: `gdp_by_industry` (19 keys + `dwellings`, ≈, sums to
+  `gdp`), `gdp_estimated` = its keys, `estimates` + `gdp_by_industry`; nation `industries` + `dwellings`.
+  sources.json: proposed ids, final ids [R] from `docs/m3-sources`. Fixture: `tests/fixtures/m3_fixture/`.
+
 * 2026-12-01 world.json (AU) `county`: the hex's main SA2 is chosen within the state giving the hex the most
   residents (owner state only breaks ties or names empty hexes), fixing NSW names on Canberra's hexes and on the
   Gold Coast–Tweed, Albury–Wodonga and Murray border hexes; check added. Shape unchanged.
@@ -779,6 +848,508 @@ household income $1,746/week, rent $375/week; IRSD 1,000); no lens carries `deci
 `geoid`s, rows ascending (= world.json `counties`), `cbsa` consistent with cities.json, every city member present,
 city population sums (FAIL beyond 0.1%), size budgets. world.json AU: `counties` mapped SA2s in ascending order and
 `county` −1 off land.
+
+### AU M3: resources, wonders, districts and the City View Economy, Workforce and Resources tabs
+
+Milestone M3 fills resources.json and writes wonders.json and districts.json for Australia. It also fills the cities.json
+Economy fields and states.json `energy`, and opens all four gated City View tabs: Districts, Economy, Workforce and
+Resources. Advisors stay gated until M4. Ports, airports, freight (infrastructure.json, trade.json) and military
+(military.json, the Encampment district) are also M4, so none of them is written in M3. Every key keeps its US name and
+meaning unless a rule below says otherwise. **(new)** keys are optional for US readers. A hand-made fixture with fake
+values is in `auciv/tests/fixtures/m3_fixture/` (never copy it to `web/data/`). Until the M3 builders land, the M0–M2
+rules stay valid: resources.json has no types, and there is no wonders.json or districts.json.
+
+**Sources (vetted).** `docs/AU_SOURCES.md` "M3" (researcher branch `docs/m3-sources`) lists URLs, licences and
+caveats. Final source ids: `ga_major_power_stations`, `nemweb_registration`, `ga_battery_storage`, `lng_plants` (its file is the WA
+LNG profile), `ga_aimr_2025`, `ga_operating_mines_2025` (resources); `dcceew_world_heritage` (wonders; UNESCO's
+own data is a manual cross-check only, never a pipeline source: its open copy is CC BY-SA); `abs_census_wpp_2021`
+(districts, Workforce), `abs_jobs_in_australia` (district pay and 1-year change), `abs_state_accounts` (Economy).
+Readers always take ids from the data.
+
+#### resources.json (AU M3)
+
+The shape is the US shape ("resources.json" below: `types`, `items`, `summary`), plus the **(new)** keys here. With
+it, `prepareResources` in `web/js/world.js`, the R toggle, the map icons, the state panel `energy` and the City View
+Resources tab keep working unchanged. `category` stays `"energy"` or `"mineral"` (there is no `agri` in AU).
+
+```jsonc
+{
+  "vintage": "GA Major Power Stations 2026 · AEMO MMSDM 2026-10 · GA AIMR 2025 · GA Operating Mines 2025",   // (new)
+  "sources": ["ga_major_power_stations", "…"],                                     // (new) every id the types cite
+  "ranking": {"rule": "score", "text": "Zoomed out, one icon per hex: …"},          // (new) the per-hex rule (below)
+  "coverage_note": "Geoscience Australia's dataset predates many recent plants; …", // (new) shown in the Almanac
+  "groups": [{"id": "power", "name": "Power stations", "category": "energy"}, …],   // (new) legend groups, in order
+  "types": [{
+    "id": "coal_plant", "name": "Coal power station", "category": "energy", "group": "power",   // group: (new)
+    "emoji": "🏭", "icon": "r-coal_plant", "color": "#5a5a5a",
+    "unit": "MW",                                                    // the unit of item `value`
+    "value_kind": "capacity",                                        // (new) "capacity" | "resource_class"
+    "threshold": {"min": 400, "unit": "MW", "per": "site",          // (new) per: "site" | "hex" | "operating" | "class"
+                  "text": "Coal-fired stations of at least 400 MW, operating."},
+    "description": "… states the threshold, the unit, the operating rule and the sources …",
+    "source": "ga_major_power_stations", "sources": ["ga_major_power_stations", "nemweb_registration"]   // sources: (new)
+  }],
+  "items": [{
+    "id": "coal_plant-bayswater",          // (new) stable: "<type>-<slug of name>", unique in the file
+    "type": "coal_plant", "name": "Bayswater", "x": 0.0, "y": 0.0, "cell": 0,
+    "value": 2640,                         // in the type's unit (see value_kind); null where allowed (below)
+    "value_class": null,                   // (new) resource_class types: the AIMR class string, e.g. "100-500"; else null
+    "value_text": "2,640 MW",              // (new) display string: "100–500 t (resource class)", "≈ 7.8 Mt/yr", "–"
+    "value_year": 2026,                    // (new) the year of `value` (capacity: the registration or GA attribute
+                                           // year; resource class: the AIMR status year); null with value null
+    "detail": "4 units, NSW",
+    "state": "NSW", "cbsa": "1035",        // cbsa: the city whose footprint holds the cell (rule below), or null
+    "offshore": false,                     // (new) true: the site is at sea and `cell` may be a water cell
+    "curated": false,                      // (new) true: the site list or position is hand-made (LNG plants)
+    "estimates": [],                       // (new) estimated parts: ["point"] for a hand-placed point, ["status", "value"]
+                                           // for a station outside the market registers, else []
+    "data_note": null,                     // (new) a caveat the tooltip shows (string), or null
+    "register": {"source": "nemweb_registration", "refs": ["BW01", "…"], "status": "current"},
+                                           // (new) where the site's status comes from: the register, its entries
+                                           // (AEMO DUIDs, WEM facility codes, GA Operating Mines names, GA names) and
+                                           // the status found there
+    "score": 1.0,                          // (new) in (0, 1], 3 decimals: see "Score"
+    "source": "ga_major_power_stations"    // (new) the sources.json id of this item's location record
+  }],
+  "summary": {"note": "…", "national": {"coal_plant": {"count": 16, "value": 21000, "unit": "MW"}}, "states": {"NSW": {}}}
+}
+```
+
+**Groups (fixed ids, in this order):** `power` Power stations (energy), `storage` Storage (energy), `gas` Gas and LNG
+(energy), `bulk` Bulk minerals (mineral), `metals` Base and precious metals (mineral), `critical` Critical and energy
+minerals (mineral).
+
+**Sources (vetted, `docs/AU_SOURCES.md` "M3").** `ga_major_power_stations` (GA Electricity Infrastructure: Major Power
+Stations, CC BY 4.0: locations, fuel, technology; WA and NT status and MW), `nemweb_registration` (AEMO MMSDM monthly
+participant registration tables: which NEM units still operate, by unit end date, and their registered capacity;
+licence wording UNVERIFIED), `ga_battery_storage` (GA Battery Storage Facilities, NEM only, CC BY 4.0),
+`lng_plants` (a curated list of the operating LNG export plants; its cited file is the WA Government LNG profile,
+the source of the WA capacities), `ga_aimr_2025` (GA Australia's Identified Mineral Resources 2025: producing mines and their
+resource size class, CC BY 4.0) and `ga_operating_mines_2025` (GA Australian Operating Mines 2025: operating status,
+CC BY 4.0).
+
+**Types (fixed ids, in this order; the order is the tie-break in the ranking).** Ids shared with the US keep the US id
+and icon (`r-<id>`). New icons are `r-lng`, `r-bauxite`, `r-nickel` and `r-lithium`; until they exist, the emoji
+stands in. A type with no qualifying site is **absent** (not empty); readers look types up by id, never by position.
+
+| id | name | group | value_kind | unit | threshold | `per` |
+|---|---|---|---|---|---|---|
+| `coal_plant` | Coal power station | power | capacity | MW | ≥ 400 MW at the station | site |
+| `gas_plant` | Gas power station | power | capacity | MW | ≥ 300 MW at the station | site |
+| `hydro` | Hydro power station | power | capacity | MW | ≥ 250 MW, conventional hydro (not pumped) | site |
+| `wind` | Wind farms | power | capacity | MW | GA wind stations summed per hex ≥ 400 MW | hex |
+| `solar` | Solar farms | power | capacity | MW | GA solar stations summed per hex ≥ 300 MW (no rooftop solar) | hex |
+| `pumped_storage` | Pumped hydro | storage | capacity | MW | every operating pumped-hydro station | operating |
+| `battery` | Battery storage | storage | capacity | MW | GA batteries in service summed per hex ≥ 250 MW (NEM only; MWh in `detail`) | hex |
+| `lng` | LNG export plant | gas | capacity | Mt/yr | every operating LNG export plant (curated list) | operating |
+| `iron` | Iron ore mine | bulk | resource_class | Mt (resource class) | every operating producing mine | operating |
+| `coal_mine` | Coal mine | bulk | resource_class | Mt (resource class) | black coal ≥ 500 Mt class, brown coal ≥ 1,000 Mt class | class |
+| `bauxite` | Bauxite mine | bulk | resource_class | Mt (resource class) | every operating producing mine (no alumina refineries) | operating |
+| `gold` | Gold mine | metals | resource_class | t (resource class) | ≥ 100 t class | class |
+| `copper` | Copper mine | metals | resource_class | Mt (resource class) | ≥ 1 Mt class | class |
+| `nickel` | Nickel mine | metals | resource_class | Mt (resource class) | every operating producing mine | operating |
+| `lead_zinc` | Zinc-lead mine | metals | resource_class | Mt (resource class) | ≥ 1 Mt class | class |
+| `lithium` | Lithium mine | critical | resource_class | kt (resource class) | every operating producing mine | operating |
+| `rare_earths` | Rare-earth mine | critical | resource_class | kt (resource class) | every operating producing mine | operating |
+| `uranium` | Uranium mine | critical | resource_class | kt (resource class) | every operating producing mine | operating |
+
+* **Power stations** (coal, gas, hydro, pumped hydro): the station list and points come from `ga_major_power_stations`;
+  **status and MW come from the market registers**.
+  * NEM (NSW, ACT, Vic, Qld except Mount Isa's grid, SA, Tas): `nemweb_registration`. A GA station is matched to the
+    AEMO stations of the same name (words such as "power station" ignored; an exact name first, else every station
+    whose name holds the GA name's words), and its MW is the registered capacity of **every** current generating unit
+    of those stations (end date on or after the archive month; small "NL" units left out). So Poatina = PTINA110 +
+    PTINA220 (300 MW), and Liddell, Wallerawang C and Torrens Island A are out. A short documented table in the
+    builder handles AEMO splits and merges (Torrens Island A/B and Tallawarra A/B share a station; Murray 1 and 2 are
+    one unit) and pumped hydro (Tumut 3, Wivenhoe, Shoalhaven).
+  * WA's South West Interconnected System (GA points south of 27.5°S): **`wem_facilities`** (AEMO's WEM facility list).
+    Each GA station is tied to its WEM facility codes in a documented table, and its MW is their registered system size.
+    A station with no registered facility is out (Muja C).
+  * **Outside both markets** (the NT, Mount Isa's grid, WA's north-west): GA's status ("Operational") and
+    `generation_capacity_mw`, with `estimates: ["status", "value"]` and a `data_note` saying the status and capacity are
+    GA's (with the GA attribute year) and not confirmed by a market register. Today: Channel Island, Mica Creek, Cape
+    Preston.
+  * `register` names the source, its entries and the status. A short documented exclusion list removes GA rows that
+    are not power stations (an aluminium smelter filed as a gas station).
+* **Wind, solar and batteries** use GA's sets only (no other dataset): wind and solar = GA "Operational" stations with
+  GA's MW; batteries = `ga_battery_storage` rows "In Service" with GA's nameplate MW (NEM only; WA batteries have no
+  coordinates in any open dataset and are not mapped). `value_year` of a per-hex item = the newest GA attribute year of
+  its sites. `coverage_note` (also in `summary.note` and states.json `energy.note`) says, with the figures computed at
+  build time: **"Geoscience Australia's datasets predate many recent plants: about half of registered wind and solar
+  capacity is not mapped, and only 0.6 GW of about 11 GW of batteries registered in the NEM (Oct 2026) is; WA batteries
+  are not mapped."**
+* **LNG plants** (`lng`): a curated list of the operating export plants (about 10: North West Shelf, Pluto, Gorgon,
+  Wheatstone, Prelude FLNG, Ichthys, Darwin LNG, QCLNG, APLNG, GLNG). Positions are hand-placed at the plant's site,
+  `curated: true`, `estimates: ["point"]` (≈ in the UI). **`value` is `null` for every plant**: no capacity is
+  published under an open licence (the WA Government LNG profile allows personal and non-commercial use only), so all
+  score 0.5 and `summary` `value` is `null`. `lng_plants` is a curated source with no cited file. Prelude is
+  `offshore: true`. Offshore gas fields are **not** mapped (no current official dataset).
+* **Mines** (`resource_class`): the sites are GA AIMR 2025 "Producing mine" rows that GA Operating Mines 2025 lists as
+  **"Operating mine"**. The match is by name (the whole AIMR name, then its part before the first comma or bracket:
+  "Newlands, Suttor, Eastern (RCM), Newlands OC" → "Newlands"); a name found there with any other status (care and
+  maintenance) is out. Only when no form of the name is in Operating Mines does the nearest operating mine of the same
+  commodity group within 20 km confirm it. **One item per site and type**: AIMR rows confirmed by the same Operating
+  Mines row, or at the same point (within 50 m), are one item (the larger class is kept; Iron Bridge). Neighbouring
+  mines with their own Operating Mines rows stay separate (Peak Downs, Caval Ridge). `register` names the Operating
+  Mines row.
+* **Documented overrides.** A small table in the builder adds a `data_note` to a site whose published value looks
+  wrong, and caps its `score` at the median score of its type so it cannot become the type's headline site. Today:
+  Kara (Tas., iron ore): "GA AIMR 2025 publishes this size class; it looks anomalous for this mine." The value itself is
+  GA's, unchanged.
+  `value` = the lower bound of the AIMR **resource size class** in the sheet's unit (`value_class` holds the class string;
+  an open "<X" class has `value` null), `value_year` = the AIMR status year. **These are total identified resources,
+  not annual production**, and they are never summed: `summary` `value` is `null` for every resource_class type (as for
+  the US oil and gas plays), and `threshold.per` is `"class"` (the class's lower bound ≥ `min`) or `"operating"`. There
+  is no operator (neither GA file has one).
+* `threshold.per`: `"site"` = one station must pass `min`; `"hex"` = the type's sites are summed per hex first, and the
+  hex passes `min` (one item per hex, named after its largest site); `"operating"` = every operating site, `min` is
+  `null`; `"class"` = the resource class lower bound must be ≥ `min`. A `site` or `hex` item always has a numeric
+  `value` ≥ `min`; `value` may be null only for `operating` and `class` types.
+* **Score** (always > 0, so the zoomed-out overview never picks a valueless item by accident). Capacity types:
+  `value` ÷ the largest `value` of the type; an item with `value` null (every LNG plant) gets 0.5. Resource-class types, including every "all operating" mineral type: (the position of the item's AIMR class in
+  the sheet's ascending class ladder + 1) ÷ the number of classes in that ladder (every class the AIMR sheet uses,
+  deposits included), so the largest class scores 1 and an open "<X" class still scores above 0. `pipeline check`
+  FAILs when an item's score is not in (0, 1].
+* **Counts.** The build prints the number of sites per type and flags any type with fewer than 1 or more than 60
+  sites; `pipeline check` WARNs on the same.
+* **`value_year`** is `null` or a real year between 1950 and 2026 (registration year, GA attribute year or AIMR status
+  year); `pipeline check` FAILs otherwise.
+* **Placement.** `x`, `y` = the site's true position (map km). `cell` = the AU land cell (`owner >= 0`) at that point,
+  else the nearest AU land cell within 3 rings. An `offshore` item's `cell` is the grid cell at its point, which may be
+  water. A site with no cell is left out (and printed). `state` = the state the source files the site under (GA
+  `state`; the AIMR `State`), else the owner of its cell.
+* **`cbsa`** (AU) = the cities.json city whose `footprint` holds the item's `cell` by the 4-of-7 rule. If no footprint
+  does, it is the city whose own `cell` it is, else `null`. The City View Resources tab lists the items whose `cbsa`
+  is the city ("sites in the city footprint"), so its existing reader works unchanged.
+* **Per-hex ranking (zoomed-out display), AU.** One icon per hex: the item with the highest `score` wins; ties go to
+  the earlier type in `types`, then to the larger `value`. There is **no** energy-before-minerals rule in AU. The
+  national overview picks each state's top 2 items of distinct types by `score`; offshore items count in their
+  `state`. `ranking.text` states this rule for the Almanac. Readers that ignore `score` fall back to the US rule.
+* `summary`: as in the US. Capacity types are additive (`value` = the sum of the non-null item values; `lng` adds
+  `"lower_bound": true` **(new)** when any item value is null); resource-class types have `value: null`.
+* **states.json `energy` (AU M3)**: filled from resources.json as in the US (`unit` "MW", `by_type` / `sites` over
+  the MW types present: `coal_plant gas_plant hydro wind solar pumped_storage battery`, `total`, `note`). The note says
+  that only mapped sites above each type's threshold are counted, and repeats the GA coverage note. `null` until
+  resources.json has items.
+
+#### wonders.json (AU M3, eager)
+
+**Rule (user decision): Australia's UNESCO World Heritage properties, and nothing else.** There are no parks by
+visits, no universities and no curated landmarks. The list is **frozen** in the pipeline config and here, like the
+city list: all **21** current Australian properties, including the Murujuga Cultural Landscape (inscribed July 2025,
+47th session). `pipeline check` requires exactly this list. A later inscription is a contract change.
+
+```jsonc
+{
+  "version": 1, "vintage": {"list": "DCCEEW Australia, World Heritage Areas (2026)", "boundaries": "DCCEEW …"},
+  "sources": ["dcceew_world_heritage"],
+  "rules": [{"id": "world_heritage", "kind": "natural", "kinds": ["natural", "cultural", "mixed"], "year": 2026,
+             "text": "Every Australian property on the UNESCO World Heritage List. Ranked by year of inscription. …"}],
+  "national": {"properties": 21, "on_map": 18, "natural": 12, "cultural": 5, "mixed": 4},   // (new keys) counts
+  "motifs": {"reef": "Reef", "country": "Plain emblem (not depicted)", "…": "…"},             // (new) motif → label
+  "wonders": [{
+    "id": "whc-154",                       // "whc-" + UNESCO id_no, from a curated DCCEEW PLACE_ID → id_no table
+    "place_id": "105060",                  // (new) the DCCEEW PLACE_ID
+    "name": "Great Barrier Reef",          // DCCEEW name (component brackets dropped); Parks Australia spelling
+                                           // "Uluṟu-Kata Tjuṯa National Park"
+    "short": "Great Barrier Reef",         // ≤ 24 characters, for plates
+    "kind": "natural",                     // from the criteria: natural only | cultural only | both = "mixed"
+    "rule": "world_heritage", "rank": 1,   // 1-based: year of inscription, then name
+    "inscribed": 1981,                     // (new) year of inscription (first inscription; extensions in metrics)
+    "criteria": ["vii", "viii", "ix", "x"],   // (new) DCCEEW NATURAL + CULTURAL criteria, lower-case roman numerals
+    "motif": "reef",                       // (new) art key, from the motif table below; never null
+    "description": "…",                    // (new) ≤ 200 characters, our own words (not UNESCO's text), factual
+    "first_nations": false,                // (new) true: inscribed for Aboriginal or Torres Strait Islander cultural values
+    "respect_note": null,                  // (new) string or null; required where the table says so
+    "on_map": true,                        // (new) false: off the map (no x/y/cell); listed in the Almanac only
+    "x": 0.0, "y": 0.0, "cell": 0,         // null when on_map is false
+    "point_basis": "centroid",             // (new) "centroid" | "interior" | "curated" (see Placement); null off the map
+    "cells": [0, 1] | null,                // AU land cells whose centre lies inside the boundary (≥ 2), else null
+    "components": [{"name": "…", "x": 0.0, "y": 0.0, "cell": 0, "state": "TAS", "on_map": true}] | null,   // (new) serial properties
+    "county": "…" | null, "cbsa": "…" | null, "state": "QLD", "states": ["QLD"],   // states: (new) every state it spans
+    "metrics": {"area_km2": 348700, "buffer_km2": null, "components": 1, "extensions": []},   // UNESCO figures; null = not published
+    "curated": false,
+    "source": "dcceew_world_heritage",     // (new)
+    "place_note": null                     // (new) optional: why the point or cell differs from the publisher's
+  }]
+}
+```
+
+* **Source.** Everything comes from `dcceew_world_heritage` ("Australia, World Heritage Areas", CC BY 4.0): the
+  "Declared property" rows (buffer-zone rows only for `buffer_km2`), grouped by `PLACE_ID`. The first `INSCRIBED`
+  year is `inscribed`, later ones are `metrics.extensions`. DCCEEW criteria can differ from UNESCO's current ones for a
+  few properties (Kakadu, Convict Sites, Uluṟu); the Almanac says the criteria are as DCCEEW lists them.
+* **Placement.** The point is the area centroid of the property's **largest declared polygon part**
+  (`point_basis: "centroid"`). If that centroid falls outside the part, it is an interior point of the part: the
+  midpoint of the widest horizontal chord through the centroid's latitude (`"interior"`). **Australian Convict Sites**
+  is a documented exception: the centroid of its Port Arthur Historic Site component (`"curated"`; `place_note` says
+  so). `cell` = the AU land cell at the point, else the nearest AU land cell at any distance (marine properties: the
+  reef, Ningaloo, Shark Bay), with x/y kept true. Lord Howe Island Group, Heard and McDonald Islands and Macquarie
+  Island are off the map (`on_map: false`, null `x`, `y`, `cell`, `cells`, `county`, `cbsa`, `point_basis`): 21
+  properties, **18 drawn**. Off-map properties stay in the file (Almanac, later the Culture advisor); the map layer
+  skips null cells. `county` = world.json `counties[county[cell]].geoid`; `cbsa` = as for resources (footprint rule).
+* **Components.** A property with more than one declared row has `components`, one per row (serial properties name
+  them in brackets: Convict Sites 11, Fossil Mammal Sites 2; Gondwana is split by state), each placed by the same
+  point rule on its own polygon; the Norfolk Island component and the off-map properties' parts have `on_map: false`.
+  `states` = every state of its declared rows (not `EXT`), largest area first; `state` = the first.
+* `cells` = AU land cells whose centre lies inside a declared polygon, when there are at least 2, else `null`. Sea
+  hexes are never in `cells`.
+* `metrics.area_km2` = Σ declared `HECTARES` ÷ 100 and `buffer_km2` = Σ buffer-zone `HECTARES` ÷ 100 (null if none),
+  1 decimal, or 2 decimals under 1 km² (Sydney Opera House 0.04); `components` = the number of declared rows; `extensions` = the later `INSCRIBED` years.
+* `rank` = 1..21 by (`inscribed`, `name`). There are no visit counts (no national World Heritage visits data); the
+  rule text says the order is by inscription.
+* **Art motifs and respect (fixed).** Every motif is **original and generic**: a kind of landscape or building, never
+  a portrait of a named landform, rock art, ceremony or object. For `first_nations: true` the motif is always
+  **`country`**: a plain, non-depictive emblem (the wonder plinth with a neutral horizon band). It must not draw the
+  place itself (no Uluṟu, no escarpment, no rock art, no ancestral remains). It also must not imitate Aboriginal or
+  Torres Strait Islander art styles: no dot work, concentric circles, cross-hatching (rarrk), x-ray figures or rock-art
+  figures. No motif may show a feature that Traditional Owners ask visitors not to photograph or climb (for example
+  Wollumbin in the Gondwana Rainforests, or the Three Sisters as a portrait). The Sydney Opera House motif is a generic
+  shell-roofed hall, not a logo or a likeness: its image is a registered trade mark.
+* `respect_note` (shown with the wonder's tooltip and Almanac entry) is **required** for every `first_nations: true`
+  property and for the rows marked below. It acknowledges the Traditional Owners **as the managing agency names
+  them** (taken from the source, never guessed; else "the Traditional Owners"). It says the place is shown as a plain
+  emblem out of respect, and points to the park's own visitor guidance. It never says "discovered". Other properties
+  may carry a note acknowledging Traditional Owners where the source names them. The required notes say at least:
+  Uluṟu-Kata Tjuṯa: shown as an emblem only; Parks Australia marks sensitive sites "no filming, photography or
+  painting". Kakadu: no rock art is copied. Murujuga: no petroglyph motifs. Willandra Lakes: human remains are never
+  depicted. Tasmanian Wilderness: no cave art. Budj Bim: no Gunditjmara designs. Gondwana: Wollumbin is not drawn.
+  Sydney Opera House: generic hall (trade mark). Convict Sites: forced labour, and colonisation on Aboriginal land.
+
+| Property (UNESCO name may differ) | inscribed | kind | on map | motif | `first_nations` | `respect_note` |
+|---|---|---|---|---|---|---|
+| Great Barrier Reef | 1981 | natural | yes | `reef` | false | optional |
+| Kakadu National Park | 1981 | mixed | yes | `country` | true | required |
+| Willandra Lakes Region | 1981 | mixed | yes | `country` | true | required (ancestral remains: never depicted) |
+| Lord Howe Island Group | 1982 | natural | **no** | `island` | false | optional |
+| Tasmanian Wilderness | 1982 | mixed | yes | `country` | true | required |
+| Gondwana Rainforests of Australia | 1986 | natural | yes | `rainforest` | false | required (Wollumbin) |
+| Uluṟu-Kata Tjuṯa National Park | 1987 | mixed | yes | `country` | true | required |
+| Wet Tropics of Queensland | 1988 | natural | yes | `rainforest` | false | optional |
+| Shark Bay, Western Australia | 1991 | natural | yes | `bay` | false | optional |
+| K'gari (Fraser Island) | 1992 | natural | yes | `sand_island` | false | optional |
+| Australian Fossil Mammal Sites (Riversleigh / Naracoorte) | 1994 | natural | yes | `fossil` | false | optional |
+| Heard and McDonald Islands | 1997 | natural | **no** | `island` | false | optional |
+| Macquarie Island | 1997 | natural | **no** | `island` | false | optional |
+| Greater Blue Mountains Area | 2000 | natural | yes | `ranges` | false | optional |
+| Purnululu National Park | 2003 | natural | yes | `ranges` | false | optional (generic ranges, not the domes) |
+| Royal Exhibition Building and Carlton Gardens | 2004 | cultural | yes | `hall` | false | optional |
+| Sydney Opera House | 2007 | cultural | yes | `concert_hall` | false | required (trade mark: generic hall only) |
+| Australian Convict Sites | 2010 | cultural | yes (1 component off map) | `gaol` | false | required (forced labour, and colonisation on Aboriginal land) |
+| Ningaloo Coast | 2011 | natural | yes | `reef` | false | optional |
+| Budj Bim Cultural Landscape | 2019 | cultural | yes | `country` | true | required |
+| Murujuga Cultural Landscape | 2025 | cultural | yes | `country` | true | required |
+
+Motif keys (`motifs` in the file gives the labels): `reef`, `bay`, `rainforest`, `ranges`, `sand_island`, `fossil`,
+`island`, `hall` (the existing "Domed hall"), `concert_hall`, `gaol`, `country`. Names, years and kinds come from
+`dcceew_world_heritage`; the table is the expected result and `pipeline check` requires it (UNESCO's list was used
+once, by hand, to cross-check names, years, categories and the id_no table).
+
+#### districts.json (AU M3, lazy)
+
+This is real industry specialisation from **Census 2021 jobs by place of work** (`abs_census_wpp_2021`, by SA2,
+summed over the city's `counties`), presented as districts. The shape is the US shape (see "districts.json" below),
+with these AU rules. To keep the reader unchanged, the US key **`naics` holds ANZSIC 2006 codes** (like `fips` holds
+STE codes), and `us_emp` holds Australia's jobs.
+
+```jsonc
+{
+  "version": 1, "vintage": "Census 2021, place of work · Jobs in Australia 2023-24", "year": 2021,
+  "sources": ["abs_census_wpp_2021", "abs_jobs_in_australia"],
+  "code_system": "ANZSIC 2006",                     // (new) what `naics` keys hold
+  "levels": ["division", "subdivision"],            // (new) levels present
+  "rule": {"min_lq": 1.25, "min_jobs": 1000, "min_share": 0.01, "specialty_lq": 3.0, "specialty_jobs": 2000,
+           "specialty_share": 0.01, "specialty_floor": 500, "max_per_city": 5, "top_min_jobs": 500, "lq_min_jobs": 20,
+           "port_needs_water": true, "badge_lq": 6.0, "badge_share": 0.03, "text": "…"},
+  "pay": {"stat": "median", "what": "median employee income per job", "basis": "where workers live",
+          "year": 2024,                                  // number: the year the financial year ends (2023–24 → 2024)
+          "estimate": true, "source": "abs_jobs_in_australia", "method": "…",
+          "city": {"measure": "jia_2023_24_median_per_job_weighted", "text": "…", "basis": "where workers live",
+                   "year": 2024, "estimate": true, "applies_to": "cities[id].median_pay"},   // (new) per level
+          "district": {"measure": "…", "…": "…"}, "national": {"measure": "…", "…": "…"},  // (new)
+          "comparable": ["city", "district", "national"],   // (new) levels sharing one measure (compare them)
+          "text": "median income per job, where workers live, 2023–24"} | null,   // (new) null = no pay anywhere
+  "change": {"years": [2023, 2024], "what": "employee jobs, where workers live", "estimate": true,
+             "source": "abs_jobs_in_australia",
+             "text": "change in employee jobs, 2022–23 to 2023–24, where workers live"} | null,   // (new) oty_pct
+  "catalog": [{"id": "knowledge", "name": "Knowledge precinct", "icon": "d-knowledge", "color": "#4a7bd0",
+               "naics": ["54", "59", "70", "81"],                 // ANZSIC subdivisions summed for the score
+               "sub": {"81": "Universities & TAFE", "70": "Computer services", "59": "Data & web services",
+                       "54": "Publishing (incl. software)"},
+               "badge": {"id": "knowledge", "label": "Knowledge city", "labels": {"81": "University town", "70": "Tech city"}},
+               "description": "…", "caveat": null}],
+  "industries": {"06": {"title": "Coal Mining", "level": "subdivision", "division": "mining", "us_emp": 49000},
+                 "B": {"title": "Mining", "level": "division", "division": "mining", "us_emp": 270000}},
+  "national": {"emp": 12000000, "avg_pay": null, "median_pay": 65000},
+  "cities": {"1GSYD": {
+    "emp": 2400000, "avg_pay": null, "median_pay": 70000,          // median_pay: (new)
+    "counties": [312, 312],                                        // [member SA2s with place-of-work jobs, member SA2s]
+    "divisions": {"mining": [12000, 0.21], "…": [0, null]},        // (new) the 19 cities.json jobs keys: [jobs, LQ]
+    "subdivisions": {"06": [1500, 0.05], "…": [0, null]},          // (new) every ANZSIC subdivision: [jobs, LQ]
+    "top": [{"naics": "62", "emp": 95000, "lq": 2.1, "avg_pay": null, "median_pay": 98000, "oty_pct": null,
+             "suppressed": 0, "lower_bound": false}],
+    "districts": [{"id": "business", "lq": 2.0, "emp": 150000, "share": 0.062, "avg_pay": null, "median_pay": 95000,
+                   "sub": "62", "sub_lq": 2.1, "sub_emp": 95000, "sub_lower_bound": false, "via": "broad",
+                   "strength": 75000, "suppressed": 0, "lower_bound": false,
+                   "cell": 1234 | null}],                          // cell: (new) see "District hexes"
+    "badge": {"id": "business", "label": "Business city", "district": "business", "basis": "census",
+              "text": "Finance: 2.1× the national share of jobs"} | null
+  } | null}
+}
+```
+
+* **Jobs** = Census 2021 employed persons 15+ by **place of work** (POW SA2), summed over the city's member SA2s
+  (cities.json `counties`). As in the M1 GDP apportionment, pseudo POW rows (x9499, x9799) and industry "inadequately
+  described" / "not stated" are in no industry **and not in `emp`**. `national.emp` and `industries[].us_emp` are
+  the same sums over every non-pseudo POW SA2 in Australia, so LQ = (city jobs in k ÷ city `emp`) ÷ (national jobs in
+  k ÷ `national.emp`). LQ has 2 decimals and is `null` when the city has fewer than `lq_min_jobs` (20) jobs in k,
+  because Census perturbation makes such cells noise. Jobs are whole numbers; a real 0 stays 0.
+* **Levels.** Divisions use the 19 cities.json `jobs` keys (`divisions`). Subdivisions use the 2-digit ANZSIC codes
+  01–96 as strings (`subdivisions`, every subdivision the source has). `industries` titles every division
+  (letter key) and subdivision (2-digit key) and gives its `division` (the jobs key). Group or class codes (3 or 4
+  digits) are not available by place of work in the DataPack and are not used. Each W09 subdivision column maps to one
+  code (e.g. `Min_Coal_min_P` → 06, `ProSTS_CSD_RS_P` → 70); the "nfd" (not further defined) columns count in their
+  division only.
+* `suppressed` is always 0 and `lower_bound` always false: the Census perturbs rather than withholds. The keys are
+  kept for the reader. `counties` = [member SA2s with any POW jobs, member SA2s].
+* **Pay** (`abs_jobs_in_australia`, Jobs in Australia 2023–24, **Table 3.1**). One measure for every level:
+  the median employee income per job for each ANZSIC subdivision in each SA4 (every job held in the year, **including
+  part-time, casual and short-term jobs**, by the job holder's home address), averaged with the city's Census 2021
+  place-of-work jobs in each subdivision and SA4 as weights. A district or `top` row averages its own subdivisions; a
+  city's `median_pay` averages **all** its subdivisions; `national.median_pay` averages Australia's subdivision medians
+  by Australia's jobs. (The Table 3.1 "Total" medians, about A$33,500 for Australia, are not used: they mix in every
+  short job and are not comparable with the industry figures.) A weighted average of medians is not a median, so every
+  figure is ≈. `pay.city`, `pay.district`, `pay.national` **(new)** describe each level (`measure` id, `text`,
+  `basis`, `year`, `estimate`, `applies_to`); levels with the same `measure` are listed in `pay.comparable`, and only
+  those may be shown side by side. `pay.text` (and each level's `text`): "≈ median employee income per job, all jobs
+  including part-time, casual and short-term, averaged over industries by Census jobs, where workers live, 2023–24".
+  `avg_pay` is always `null` in AU. Values are `null` where JiA suppresses every SA4 cell (`np`). Never derived from
+  Census income bands.
+* **1-year change** (`abs_jobs_in_australia` 2022-23 and 2023-24 Table 3.1). `oty_pct` = the city's ≈ JiA jobs in the
+  subdivision (or district) in 2023-24 ÷ 2022-23 − 1, 3 decimals, where the city's jobs in an SA4 are the SA4's JiA jobs
+  × the city's share of that SA4's Census place-of-work jobs in the subdivision. Same residence basis and ≈;
+  `change.text` says so. `null` where either year is suppressed.
+* **`top`**: up to 8 subdivisions by LQ with at least `top_min_jobs` (500) jobs, strongest first.
+
+**District catalog (AU, fixed ids in this order).** Ids are neutral and stable; `name` is a plain Australian term and
+is also the map label on a hex ("Arts precinct ×2.0"). No district id or name copies a commercial game's district names
+(the US file's names are not reused in AU). There is no military district (M4). `icon` = `"d-" + id`.
+
+| id | name (map label) | summed ANZSIC subdivisions | specialities (`sub`) | badge label · `labels` |
+|---|---|---|---|---|
+| `knowledge` | Knowledge precinct | 54, 59, 70, 81 | 81 Universities & TAFE, 70 Computer services, 59 Data & web services, 54 Publishing (incl. software) | Knowledge city · 81 University town, 70 Tech city |
+| `business` | Business district | 62, 63, 64 | 62 Banking & finance, 63 Insurance & super, 64 Finance services | Business city |
+| `industrial` | Industrial estate | 11–25 | 11 Food processing, 17 Fuel refining, 18 Chemicals, 21 Metals, 23 Transport equipment, 24 Machinery | Factory town · 21 Smelter town, 11 Food-processing town |
+| `mine` | Mine works | 06, 07, 08, 09, 10 | 06 Coal mining, 07 Oil & gas, 08 Metal ore mining, 10 Mining services | Mining town · 06 Coal town, 07 Gas town |
+| `farm` | Farmlands | 01, 02, 03, 04, 05 | 01 Farming, 02 Aquaculture, 03 Forestry, 04 Fishing | Farm town |
+| `port` | Port | 48 | 48 Shipping (port operations sit with airport services in 52 and are left out) | Port city |
+| `arts` | Arts precinct | 55, 56, 89, 90 | 55 Film & sound, 56 Broadcasting, 89 Museums & heritage, 90 Creative & performing arts | Arts city |
+| `leisure` | Leisure precinct | 44, 91, 92 | 44 Hotels & resorts, 91 Sport & recreation, 92 Gambling | Leisure city |
+| `airport` | Airport | 49 | 49 Air transport | Airport city |
+| `government` | Government precinct | 75, 77 | 75 Public administration, 77 Public order & safety | Government town |
+| `utilities` | Utilities works | 26, 27, 28, 29 | 26 Electricity, 27 Gas supply, 28 Water, 29 Waste | Utility town |
+
+`badge.id` (catalog and city rows) = the district id.
+
+* **Rule** (`rule.text`, the US rule with AU numbers). A district appears when the summed LQ is ≥ 1.25 and it has
+  ≥ 1,000 jobs or ≥ 1% of the city's jobs (`via: "broad"`). It also appears when one of its specialities has LQ ≥ 3
+  with ≥ 2,000 jobs or ≥ 1% of the city's jobs, and never fewer than 500 (`via: "specialty"`). Districts are ranked by
+  `strength` (jobs above the national norm, emp − emp ÷ LQ, the larger of the district's and its qualifying
+  speciality's), up to 5. A Port needs a footprint hex (`rule.port_needs_water`) that is water, next to water, or crossed by a world.json
+  river. 76 Defence is in no district (military is M4).
+* **Badge (city specialty)** is the US rule. It goes to the strongest district, unless a listed district has LQ ≥ 6
+  and ≥ 3% of the city's jobs; then the strongest such district wins. The label is the speciality's nickname from
+  `labels` when that speciality has LQ ≥ 3, else the generic label. The Government precinct is labelled **"Capital
+  city"** in 8ACTE (cities.json `capital`) and **"Seat of government"** in the other GCCSAs. `basis` is always
+  `"census"` (there is no IPEDS rule and no `withheld`). The badge is `null` when no district passes (the UI says
+  "Diversified"). One vocabulary: Knowledge city, University town, Tech city, Business city, Factory town, Smelter
+  town, Food-processing town, Mining town, Coal town, Gas town, Farm town, Port city, Arts city, Leisure city, Airport
+  city, Government town, Seat of government, Capital city, Utility town.
+* **District hexes** (`districts[].cell`, **(new)**, user decision "district types on hexes"): the footprint hex
+  holding the most of the district's POW jobs. Each member SA2's jobs in the district's subdivisions are placed at
+  that SA2's counties.json `cell`. Ties go to the hex nearest the city's `cell`, and two districts never share a hex
+  (the weaker takes its next-best hex). The value is `null` when no footprint hex other than the city's own holds
+  any. The City View then places the district schematically as today (`placeDistricts`). The rule text says these
+  are where the jobs are counted, by SA2.
+* `counties` (the US per-county district table) is **absent** in AU: SA2 cells by subdivision are too small to read.
+* Every cities.json id has a row; `null` only if no member SA2 has POW jobs (none expected).
+* **Size:** ≤ 400 kB uncompressed (50 cities × ~105 industries); `check` WARNs above it.
+
+#### cities.json, states.json, nation.json additions (AU M3): Economy, Workforce
+
+* **`gdp_by_industry`** (cities, states and nation.json `nation`): `{key: aud}` over the 19 cities.json `jobs` keys
+  plus **`dwellings`** (ownership of dwellings, an ABS GVA industry with no jobs). It is the M1 apportionment kept
+  per industry and scaled to GDP prices:
+
+  ```
+  city:  gdp_by_industry[k] = Σ_parts  GVA(s, k) × jobs_pow(part, k) / jobs_pow(s, k) × GSP(s) / Σ GVA(s, ·)
+         gdp_by_industry["dwellings"] = Σ_parts GVA(s, dwellings) × ERP2025(part) / ERP2025(s) × GSP(s) / Σ GVA(s, ·)
+  state / nation: GVA(k) × GSP / Σ GVA(·)        // published GVA, scaled the same way, so shares equal the GVA shares
+  ```
+
+  The nation's values are the **sums of the eight states' values** (`nation[k] = Σ states[k]`); they add up to the
+  nation's GDP because the states' GSP do.
+  Each value is rounded to the nearest A$1 million. Σ `gdp_by_industry` = `gdp` within A$1 million × the number of
+  keys (`check` FAILs otherwise). An industry with no place-of-work jobs in the city is a real `0`; the value is `null`
+  only if the state's GVA for it is not published (then `gdp` stays as in M1). The Economy tab's ×AU compares each
+  share with `nation.gdp_by_industry`.
+* **`gdp_estimated`** = every key with a non-null value (all are apportioned or scaled), on cities, states and the
+  nation. The reader then prints ≈ on every row. **`gdp_undisclosed`** stays `null` (the ABS withholds no division).
+* **`estimates`**: cities add `"gdp_by_industry"` (8ACTE: `["gdp_by_industry"]`, as its industry split is scaled).
+  States: `["gdp_outside_cities", "gdp_by_industry"]`. Nation: `["gdp_by_industry"]`. The UI prefixes ≈ to the
+  Economy rows and the gold yield description names the method. `AU_ESTIMATE_PATHS` gains `gdp_by_industry`.
+* nation.json `industries` gains **`dwellings`: "Ownership of Dwellings"** (a label only; it is never a `jobs` key).
+* nation.json `gdp_note` **(new)**: the Almanac / Economy footnote: "≈ Each city's GDP by industry shares its state's
+  output among its jobs, so ×Australia here largely mirrors the Workforce tab; it is not an independent measure."
+* **Workforce tab**: reads cities.json **`jobs`** (Census 2021, by place of **residence**, unchanged since M1)
+  against nation.json `nation.jobs`, i.e. "where the city's employed residents work". The place-of-work view of the
+  same 19 keys is districts.json `cities[id].divisions`. The tab may show it as a second column labelled "jobs
+  located in the city". No new cities.json key is needed.
+* **Districts tab**: districts.json (above). **Resources tab**: resources.json items with `cbsa` = the city.
+  **Economy tab**: `gdp`, `gdp_by_industry` (≈), ranks (as M1).
+
+#### sources.json (AU M3)
+
+Shape unchanged. It adds every source the M3 build used: `ga_major_power_stations`, `nemweb_registration`,
+`wem_facilities` (AEMO's WEM facility list, licence UNVERIFIED as for NEMWEB),
+`ga_battery_storage`, `lng_plants`, `ga_aimr_2025`, `ga_operating_mines_2025`,
+`dcceew_world_heritage`, `abs_jobs_in_australia` (and `abs_census_wpp_2021`, `abs_state_accounts` gain files;
+`abs_state_accounts` adds the use "Economy: ≈ GDP by industry …"). `lng_plants` cites no file (a curated list,
+publisher "auciv (curated)"; `pipeline check` does not WARN on it). Each
+entry's `used_for` names what it covers and **starts with the file's area and a colon**: "Resources: …",
+"Wonders: …", "Districts: …", "Economy: …". The browser decides whether to request districts.json and wonders.json from
+this: some sources.json entry's `used_for` must start exactly with **"Districts:"** (`abs_census_wpp_2021`, and
+`abs_jobs_in_australia`) and with **"Wonders:"** (`dcceew_world_heritage`) once those files are written. A source whose
+licence wording could not be confirmed says so in its `license` text ("UNVERIFIED", e.g. `nemweb_registration`). Every
+`types[].source`, `types[].sources`, item `source`, wonders `sources`/`source` and districts `sources` id is a
+sources.json id.
+
+#### Checks (pipeline/check.py, region `au`, active once the M3 data exists)
+
+* resources.json (once `types` is non-empty): type ids ⊆ the table and in table order; `group` and `category` as in
+  the table; `value_kind` as in the table; `threshold` shape (`per` in site/hex/operating/class, `min` a number unless
+  `operating`); every item's `score` in (0, 1]; resource-class `summary` values null (and a capacity type's whose items
+  have no value); a WARN for a type with fewer than 1 or more than 60 sites; `value_year` null or 1950–2026; **one item
+  per site and type** (no two items of a type at the same point or with the same `register` entries); every mine's
+  `register` is an operating mine in GA Operating Mines 2025; every station's status comes from `nemweb_registration`
+  (NSW, ACT, Vic, SA, Tas: always) or `wem_facilities`, unless it carries `estimates: ["status", …]` and a
+  `data_note`; with the cached registers present, every NEM unit is current, every WEM facility registered and every
+  mine operating; every item has
+  `id` (unique), `value_class`, `value_text`, `curated`, `estimates`, `data_note`, `register`, `offshore` and `source`; `value` ≥ `threshold.min` for
+  site/hex types and non-null there; a non-offshore item is on an AU land cell; `cbsa` follows the footprint rule;
+  the summary as in the US; states.json `energy` agrees with the items.
+* wonders.json (when present): ids `whc-<digits>`, exactly the 21 properties of the frozen list; `kind` in natural/cultural/mixed;
+  `criteria` roman numerals i–x; `motif` from the motif keys; `first_nations` ⇒ `motif` "country" and a
+  `respect_note`; the required notes present; `on_map` false ⇔ null `x`/`y`/`cell`; on-map cells are AU land;
+  `rank` = 1..N by (inscribed, name); `description` ≤ 200 characters; `national` counts agree (21, 18 on the map);
+  `point_basis` in centroid/interior/curated on the map, null off it.
+* districts.json (when present): catalog ids and names = the AU table in order; `code_system`; every city
+  id has a row; `divisions` has exactly the 19 jobs keys; LQs recompute from jobs within 0.01; `null` LQ only under
+  `lq_min_jobs`; ≤ 5 districts ranked by strength; `badge.district` in `districts` and `badge.id` = it; badge labels from the vocabulary;
+  `cell` null or in the city's footprint, never shared; `pay`/`change` null ⇔ the pay / `oty_pct` fields all null;
+  the size budget.
+* cities/states/nation (once `gdp_by_industry` is non-null): the 20 keys; the sum equals `gdp`; `gdp_estimated` =
+  the non-null keys; `estimates` as above.
 
 ## cities.json
 

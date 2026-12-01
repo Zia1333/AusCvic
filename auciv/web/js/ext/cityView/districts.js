@@ -1,5 +1,6 @@
-// City View "Districts": the metro's real industry specialisation (districts.json, BLS QCEW) as strategy-game
-// districts, plus the Encampment tier from military.json (installations + armed-forces residents).
+// City View "Districts": the city's real industry specialisation (districts.json) as strategy-game districts. US:
+// BLS QCEW jobs, plus the Encampment tier from military.json (installations + armed-forces residents). AU (DATA_CONTRACTS.md
+// "AU M3"): Census 2021 jobs by place of work, by ANZSIC subdivision (the file's `naics` keys hold ANZSIC codes).
 //
 //   cityDistricts(ddata, mil, id) → [district]   the metro's districts, strongest first, each with what the dock and
 //                                                the map plaques need ({id, name, short, color, icon, lq, emp, …})
@@ -10,21 +11,72 @@ import { esc, int, pct } from "../../format.js";
 import { compact, money } from "./fmt.js";
 import { icon } from "../../ui/icon.js";
 import { hasIcon } from "../../icons.js";
-import { L } from "../../app/locale.js";
+import { L, fyDash, gdpYearLabel } from "../../app/locale.js";
 
 // Icons the district catalog names (d-*) are not drawn yet; until they are, a near icon from the set stands in,
-// and canvas plaques without any icon get the letter in `mark`.
+// and canvas plaques without any icon get the letter in `mark`. AU ids (knowledge … utilities) borrow the shared
+// district glyphs by meaning.
 const FALLBACK = {
   campus: ["y-science", "🎓"], commercial_hub: ["i-finance", "💰"], industrial_zone: ["i-manufacturing", "🏭"],
   harbor: ["i-transportation", "⚓"], theater_square: ["i-arts", "🎭"], entertainment_complex: ["i-accommodation", "🎡"],
   aerodrome: ["i-transportation", "✈️"], government_plaza: ["i-public_admin", "🏛"], encampment: [null, "⛺"],
   aqueduct: ["i-utilities", "💧"],
+  // AU M3 district ids (DATA_CONTRACTS "AU M3" catalog; icons are "d-" + id, these stand in if one is missing)
+  knowledge: ["y-science", "🎓"], business: ["i-finance", "💰"], industrial: ["i-manufacturing", "🏭"], mine: ["i-mining", "⛏️"],
+  farm: ["y-food", "🌾"], port: ["i-transportation", "⚓"], arts: ["i-arts", "🎭"], leisure: ["i-accommodation", "🎡"],
+  airport: ["i-transportation", "✈️"], government: ["i-public_admin", "🏛"], utilities: ["i-utilities", "💧"],
 };
+// Map-plaque labels. AU: the catalog `name` is the map label ("Arts precinct ×2.0"), so these only stand in when
+// a file lacks it.
 const SHORT = {
   campus: "Campus", commercial_hub: "Commerce", industrial_zone: "Industry", harbor: "Harbor", theater_square: "Theater",
   entertainment_complex: "Leisure", aerodrome: "Aerodrome", government_plaza: "Gov. plaza", encampment: "Encampment",
   aqueduct: "Aqueduct",
+  // AU M3: the catalog `name` is the map label; these are only the fallback when a catalog row lacks one.
+  knowledge: "Knowledge precinct", business: "Business district", industrial: "Industrial estate", mine: "Mine works",
+  farm: "Farmlands", port: "Port", arts: "Arts precinct", leisure: "Leisure precinct", airport: "Airport",
+  government: "Government precinct", utilities: "Utilities works",
 };
+const au = () => L().region === "au";
+// The code system of the file's `naics` keys: "ANZSIC" in AU (districts.json `code_system` "ANZSIC 2006").
+const codeName = (ddata) => (ddata?.code_system ? String(ddata.code_system).replace(/\s+\d{4}$/, "") : au() ? "ANZSIC" : "NAICS");
+// Pay: AU files say which statistic (`pay.stat`, median) the pay fields hold; US files have the average.
+const payOf = (o) => (o == null ? null : o.median_pay ?? o.avg_pay ?? null);
+// AU pay and 1-year change (ABS Jobs in Australia) are job-weighted averages of medians counted where workers live,
+// so they are estimates: ≈ (DATA_CONTRACTS.md "AU M3" `pay`, `change`). US figures are QCEW averages, no mark.
+const payAp = (ddata) => (au() && ddata?.pay && ddata.pay.estimate !== false ? "≈" : "");
+/**
+ * The pay measure behind one figure. City, district and national pay may be different measures (e.g. all-jobs
+ * medians for the city), so each figure takes its own descriptor from the data: a record's `pay` object or
+ * `pay_text`, else a level entry `pay[level]` (level: "city" | "district" | "national"), else districts.json `pay`.
+ * Returns {text, estimate} or null. Never worded here: the text is the data's (`text`, else built from its fields).
+ */
+function payDesc(ddata, rec, level) {
+  const base = ddata?.pay || null;
+  let d = base && base[level] && typeof base[level] === "object" ? { ...base, ...base[level] } : base;
+  if (rec?.pay && typeof rec.pay === "object") d = { ...(d || {}), ...rec.pay };
+  else if (typeof rec?.pay_text === "string" && rec.pay_text) d = { ...(d || {}), text: rec.pay_text };
+  if (!d) return null;
+  // A national figure is ≈ only when its own level descriptor (pay.national) says so.
+  const estimate = level === "national" ? !!(base?.[level]?.estimate ?? rec?.pay?.estimate) : d.estimate !== false;
+  return { text: payBasisText(d), estimate: au() && estimate };
+}
+const payFig = (v, desc) => `${desc?.estimate ? "≈" : ""}${money(v)}`;
+// Two levels' pay figures may stand side by side only when districts.json `pay.comparable` lists both (one measure).
+// US files have no `pay`: their averages always compare.
+const comparable = (ddata, a, b) => !au() || (Array.isArray(ddata?.pay?.comparable) && ddata.pay.comparable.includes(a) && ddata.pay.comparable.includes(b));
+// A text that already starts with ≈ is not marked again.
+const bare = (t) => String(t || "").replace(/^≈\s*/, "");
+const chgAp = (ddata) => (au() && ddata?.change && ddata.change.estimate !== false ? "≈" : "");
+const fyText = (y) => (y == null ? "" : typeof y === "number" ? gdpYearLabel(y) : fyDash(String(y)));
+/** "median income per job, where workers live, 2023–24": districts.json `pay` (its own `text` when it has one). */
+export function payBasisText(pay) {
+  if (!pay) return "";
+  if (pay.text) return fyDash(pay.text);
+  const where = /residence|live/i.test(pay.basis || "") ? "where workers live" : /work/i.test(pay.basis || "") ? "where the jobs are" : pay.basis || "";
+  return [[pay.stat, pay.what].filter(Boolean).join(" "), where, fyText(pay.year)].filter(Boolean).join(", ");
+}
+const payLabel = (ddata) => (ddata?.pay?.stat === "median" || (au() && ddata?.pay?.stat !== "mean") ? "Median pay" : "Avg pay");
 const TIER = { garrison: "Garrison", fortress: "Fortress" };
 
 const catCache = new WeakMap();
@@ -56,14 +108,17 @@ export function cityDistricts(ddata, mil, id) {
   const row = ddata?.cities?.[id] || null;
   const mc = mil?.cities?.[id] || null;
   const out = [];
+  // AU (districts.json `code_system`, DATA_CONTRACTS "AU M3"): the map label is the catalog name with the district's
+  // own LQ ("Arts precinct ×2.0"), and the plaque stands on the district's `cell` when it has one (model.js).
+  const au = !!ddata?.code_system;
   for (const d of row?.districts || []) {
     const c = cat.get(d.id) || {};
-    const spec = d.via === "specialty" && d.sub;
+    const spec = !au && d.via === "specialty" && d.sub;
     out.push({
       ...d, name: c.name || d.id, color: c.color || "#5a6a7a", icon: iconFor(d.id, c), emoji: FALLBACK[d.id]?.[1] || "◆",
       cat: c, subName: d.sub ? c.sub?.[d.sub] || ddata.industries?.[d.sub]?.title || d.sub : null,
       // The map plaque: a speciality-qualified district is labelled by that speciality (its own LQ is the reason).
-      short: spec ? c.sub?.[d.sub] || SHORT[d.id] : SHORT[d.id] || c.name || d.id,
+      short: au ? c.name || SHORT[d.id] || d.id : spec ? c.sub?.[d.sub] || SHORT[d.id] : SHORT[d.id] || c.name || d.id,
       mapLq: spec ? d.sub_lq : d.lq,
       military: d.id === "encampment" ? mc : null,
     });
@@ -94,7 +149,8 @@ export function badgeOf(ddata, id) {
 export function badgeHtml(m, ddata) {
   const b = badgeOf(ddata, m.city.id);
   if (!b) return "";
-  return `<span class="cv-type${b.district ? "" : " plain"}" style="--tc:${esc(b.color)}" title="City type: ${esc(b.text || b.label)} (BLS QCEW ${esc(String(ddata.year || ""))})">
+  const basis = au() ? esc(ddata.vintage || `Census ${ddata.year || ""}, place of work`) : `BLS QCEW ${esc(String(ddata.year || ""))}`;
+  return `<span class="cv-type${b.district ? "" : " plain"}" style="--tc:${esc(b.color)}" title="City type: ${esc(b.text || b.label)} (${basis})">
     <span class="cv-type-ic">${icon(b.icon, b.emoji || "◆", { size: 13 })}</span>${esc(b.label)}</span>`;
 }
 
@@ -114,13 +170,20 @@ function districtCard(d, row, ddata, mil) {
   const supTip = lb ? ` BLS withheld part of this in ${d.suppressed} member count${d.suppressed === 1 ? "y" : "ies"}, so it is a lower bound.` : "";
   const facts = [];
   if (d.emp != null) {
-    facts.push(`<div><span>Jobs</span><b>${ge(lb)}${compact(d.emp)}</b><small>${d.share != null ? `${pct(d.share, 1)} of the metro` : ""}</small></div>`);
+    facts.push(`<div><span>Jobs</span><b>${ge(lb)}${compact(d.emp)}</b><small>${d.share != null ? `${pct(d.share, 1)} of the ${L().cityNoun}` : ""}</small></div>`);
   }
-  if (d.avg_pay != null) {
-    facts.push(`<div><span>Avg pay</span><b>${money(d.avg_pay)}</b><small>${row?.avg_pay != null ? `metro ${money(row.avg_pay)}` : ""}</small></div>`);
+  if (payOf(d) != null) {
+    const dd = payDesc(ddata, d, "district"), cd = payDesc(ddata, row, "city");
+    // The city's figure is a comparator only when the data says it is the same measure (AU: never assumed from one
+    // shared `pay`, since city medians cover all jobs; the city figure stands in the lead with its own text).
+    const same = payOf(row) != null && comparable(ddata, "district", "city");
+    facts.push(`<div${dd?.text ? ` title="${esc(dd.text)}${dd.estimate ? " (an estimate)" : ""}"` : ""}><span>${payLabel(ddata)}</span><b>${payFig(payOf(d), dd)}</b>${
+      same ? `<small>${L().cityNoun} ${payFig(payOf(row), cd)}</small>` : ""}${
+      // The measure's text stands in the lead (city pay) when the levels compare; a different measure shows its own here.
+      dd?.text && !same ? `<small class="cv-pay-basis">${esc(bare(dd.text))}</small>` : ""}</div>`);
   }
   if (d.strength != null) {
-    facts.push(`<div title="Jobs above the national norm: jobs − jobs ÷ LQ (how districts are ranked)"><span>Above norm</span><b>${ge(lb)}${compact(Math.max(0, d.strength))}</b><small>jobs</small></div>`);
+    facts.push(`<div title="Jobs above the ${esc(L().adj)} norm: jobs − jobs ÷ LQ (how districts are ranked)"><span>Above norm</span><b>${ge(lb)}${compact(Math.max(0, d.strength))}</b><small>jobs</small></div>`);
   }
   let spec = "";
   if (d.sub && d.subName) {
@@ -146,7 +209,7 @@ function districtCard(d, row, ddata, mil) {
   return `<div class="cv-dc" style="--dc:${esc(d.color)}" title="${esc(c.description || "")}${esc(supTip)}">
     <div class="cv-dc-h"><span class="cv-dc-hex">${icon(d.icon, d.emoji, { size: 18 })}</span>
       <div class="cv-dc-t"><b>${title}</b><small>${esc(c.description || "")}</small></div>
-      ${d.lq != null ? lqTag(d.lq, lb, `Location quotient: the metro's share of jobs in these industries is ${d.lq.toFixed(2)}× the national share.${supTip}`) : ""}</div>
+      ${d.lq != null ? lqTag(d.lq, lb, `Location quotient: the ${L().cityNoun}'s share of jobs in these industries is ${d.lq.toFixed(2)}× the national share.${supTip}`) : ""}</div>
     ${facts.length ? `<div class="cv-dc-f">${facts.join("")}</div>` : ""}
     ${spec}${milHtml}${caveat}
   </div>`;
@@ -156,26 +219,41 @@ function topTable(row, ddata) {
   const top = row?.top || [];
   if (!top.length) return "";
   const max = Math.max(...top.map((t) => t.lq || 0), 1);
+  const code = codeName(ddata);
+  // Columns with no value in any row (AU: no vetted pay or annual series yet) are left out, not shown as dashes.
+  const hasPay = top.some((t) => payOf(t) != null);
+  const hasOty = top.some((t) => t.oty_pct != null);
+  const cols = 3 + (hasPay ? 1 : 0) + (hasOty ? 1 : 0);
+  const topPay = hasPay ? payDesc(ddata, null, "district") : null;
+  const chgText = hasOty && ddata.change ? (ddata.change.text ? fyDash(ddata.change.text) : "") : "";
+  const cmpTip = `Location quotient: the ${L().cityNoun}'s share of jobs in the industry ÷ ${au() ? "Australia's" : "the national"} share`;
   return `<h4 class="cv-h4">Most specialised industries <span class="muted">by location quotient</span></h4>
-  <div class="cv-top" role="table" aria-label="Most specialised industries">
-    <div class="cv-top-r cv-top-hd" role="row"><span role="columnheader">Industry</span><span role="columnheader">Jobs</span><span role="columnheader">×${esc(L().cmp)}</span><span role="columnheader">Pay</span><span role="columnheader">1 yr</span></div>
+  <div class="cv-top cv-top-c${cols}" role="table" aria-label="Most specialised industries">
+    <div class="cv-top-r cv-top-hd" role="row"><span role="columnheader">Industry</span><span role="columnheader">Jobs</span><span role="columnheader" title="${esc(cmpTip)}">×${esc(L().cmp)}</span>${
+      hasPay ? `<span role="columnheader"${topPay?.text ? ` title="${esc(topPay.text)}"` : ""}>${payLabel(ddata) === "Median pay" ? "Median pay" : "Pay"}</span>` : ""}${hasOty ? `<span role="columnheader">1 yr</span>` : ""}</div>
     ${top.map((t) => {
-      const title = ddata.industries?.[t.naics]?.title || `NAICS ${t.naics}`;
+      const title = ddata.industries?.[t.naics]?.title || `${code} ${t.naics}`;
       const lb = !!t.lower_bound;
-      return `<div class="cv-top-r" role="row" title="${esc(title)} (NAICS ${esc(t.naics)})${lb ? `. Lower bound: BLS withheld it in ${t.suppressed} member count${t.suppressed === 1 ? "y" : "ies"}.` : ""}">
+      return `<div class="cv-top-r" role="row" title="${esc(title)} (${esc(code)} ${esc(t.naics)})${lb ? `. Lower bound: BLS withheld it in ${t.suppressed} member count${t.suppressed === 1 ? "y" : "ies"}.` : ""}">
         <span role="cell" class="cv-top-n">${esc(title)}<i style="width:${((Math.log(1 + (t.lq || 0)) / Math.log(1 + max)) * 100).toFixed(1)}%"></i></span>
         <span role="cell">${ge(lb)}${compact(t.emp)}</span>
-        <span role="cell"><b>${t.lq != null ? `${ge(lb)}${t.lq.toFixed(1)}` : "–"}</b></span>
-        <span role="cell">${money(t.avg_pay)}</span>
-        <span role="cell" class="${t.oty_pct == null ? "" : t.oty_pct >= 0 ? "good" : "bad"}">${signed(t.oty_pct)}</span></div>`;
+        <span role="cell"><b>${t.lq != null ? `${ge(lb)}${t.lq.toFixed(1)}` : "–"}</b></span>${
+        hasPay ? `<span role="cell">${payOf(t) != null ? payFig(payOf(t), payDesc(ddata, t, "district")) : "–"}</span>` : ""}${
+        hasOty ? `<span role="cell" class="${t.oty_pct == null ? "" : t.oty_pct >= 0 ? "good" : "bad"}">${t.oty_pct != null ? chgAp(ddata) : ""}${signed(t.oty_pct)}</span>` : ""}</div>`;
     }).join("")}
-  </div>`;
+  </div>${topPay?.text || chgText ? `<p class="cv-note cv-pay-basis">${topPay?.text ? `${esc(payLabel(ddata))}: ${topPay.estimate ? "≈ " : ""}${esc(bare(topPay.text))}.` : ""}${
+    chgText ? ` 1 yr: ${chgAp(ddata) ? "≈ " : ""}${esc(chgText)}.` : ""}</p>` : ""}`;
 }
 
 /** The Districts section body. ddata: districts.json (undefined while loading, null when missing). */
 export function districtsHtml(m, ddata, mil) {
   if (ddata === undefined) return `<p class="muted cv-note">Loading districts…</p>`;
-  if (!ddata) return `<p class="muted cv-note">District data is not available.</p>`;
+  if (!ddata) {
+    return au()
+      ? `<p class="muted cv-note">Districts are not in this data build yet: they need the Census jobs counted by place of work.</p>`
+      : `<p class="muted cv-note">District data is not available.</p>`;
+  }
+  if (au()) return auDistrictsHtml(m, ddata);
   const id = m.city.id;
   const row = ddata.cities?.[id] || null;
   const list = cityDistricts(ddata, mil, id);
@@ -204,4 +282,53 @@ export function districtsHtml(m, ddata, mil) {
     </details>
     <p class="cv-note">${esc(ddata.vintage || "BLS QCEW")}, all ownerships (federal and state only for the Government plaza and Encampment). ×N = location quotient; ≥ = a lower bound (BLS withheld a county's figure).${
       mil && list.some((d) => d.military) ? ` Encampment tier: ${esc(typeof mil.vintage === "object" ? [mil.vintage.installations, mil.vintage.acs].filter(Boolean).join("; ") : mil.vintage || "")}.` : ""}</p>`;
+}
+
+// AU (DATA_CONTRACTS.md "AU M3"): Census 2021 jobs by place of work, summed over the city's SA2 areas. Pay and the
+// 1-year change come from a separate source when one is vetted (`pay`, `change`), else they are left out.
+function auDistrictsHtml(m, ddata) {
+  const id = m.city.id;
+  const row = ddata.cities?.[id] || null;
+  const list = cityDistricts(ddata, null, id);
+  const b = badgeOf(ddata, id);
+  const nat = ddata.national || {};
+  const rule = ddata.rule || {};
+  const pay = ddata.pay || null;
+  const srcTitle = (sid) => (m.sources || []).find((x) => x.id === sid)?.title || "";
+  let lead;
+  if (!row) {
+    lead = `<p class="cv-lead">No jobs are counted at a place of work in ${esc(m.city.name)}'s SA2 areas, so it has no districts.</p>`;
+  } else {
+    const cnt = Array.isArray(row.counties) ? ` in ${int(row.counties[0])} of its ${int(row.counties[1])} SA2 areas` : "";
+    const rp = payOf(row), np = payOf(nat);
+    const cd = payDesc(ddata, row, "city"), nd = payDesc(ddata, nat, "national");
+    lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ${esc(b.text || "")}. ` : ""}${
+      int(row.emp)} jobs are counted at a workplace${esc(cnt)}${rp != null ? `; ${payLabel(ddata).toLowerCase()} ${payFig(rp, cd)}${cd?.text ? ` <small class="cv-pay-basis">(${esc(bare(cd.text))})</small>` : ""}${
+        np != null && comparable(ddata, "city", "national") ? `; ${esc(L().short)} ${payFig(np, nd)}` : ""}` : ""}.</p>`;
+  }
+  const cards = list.length
+    ? `<div class="cv-dcs">${list.map((d) => districtCard(d, row, ddata, null)).join("")}</div>`
+    : row ? `<p class="muted cv-note">No district passes the rule here: the city's jobs are spread much like Australia's.</p>` : "";
+  const payNote = pay
+    ? ` Pay${pay.source && srcTitle(pay.source) ? ` from ${esc(fyDash(srcTitle(pay.source)))}` : ""}: each figure is labelled with the measure it is${
+      pay.estimate !== false ? "; ≈ marks an estimate (a job-weighted average of medians)" : ""}.`
+    : "";
+  const chg = ddata.change;
+  // The 1-year change is labelled under the industries table (change.text); without a text, say what it is here.
+  const chgNote = chg && !chg.text && chg.years ? ` 1 yr = change in ${esc(chg.what || "jobs")}, ${esc(chg.years.map(fyText).join(" to "))}${chg.estimate !== false ? " (≈)" : ""}.` : "";
+  return `${lead}
+    ${cards}
+    ${topTable(row, ddata)}
+    <div class="cv-schematic">
+      <p><b>◆ On the map</b> each district stands on the city hex where most of its jobs are counted (each SA2's jobs at
+      its hex). A district with no such hex of its own stands beside the city.</p>
+    </div>
+    <details class="cv-more cv-rule"><summary>How districts are chosen</summary>
+      <p>${esc(rule.text || "")}</p>
+      <p>Jobs are the Census count of employed people at their place of work, by ${esc(codeName(ddata))} industry. Jobs
+      whose workplace or industry was not stated are left out. The ABS randomly adjusts small counts, so a location
+      quotient is shown only from ${int(rule.lq_min_jobs ?? 20)} jobs.</p>
+    </details>
+    <p class="cv-note">${esc(ddata.vintage || "")}${ddata.code_system ? `, ${esc(ddata.code_system)} industries` : ""}. ×N = location quotient: the
+      ${L().cityNoun}'s share of jobs in an industry ÷ Australia's share.${payNote}${chgNote}</p>`;
 }
