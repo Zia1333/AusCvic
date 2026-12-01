@@ -77,8 +77,10 @@ function auPort(p, m) {
   ];
   const tp = p.throughput ?? p.tons;
   const rank = p.rank != null ? `#${esc(p.rank)} by cargo throughput · ` : "";
+  const t = infra.thresholds?.ports?.text || infra.rules?.ports;
   if (tp == null) {
-    lines.push(muted("Cargo tonnage by port is not openly published, so ports are not sized or ranked by it."));
+    // the file's own rule text may already say so
+    if (!/not openly published/i.test(t || "")) lines.push(muted("Cargo tonnage by port is not openly published, so ports are not sized or ranked by it."));
   } else {
     lines.push(!p.unit || p.unit === "t"
       ? `${rank}<b>${tonnes(tp)}</b> ${muted("(metric tonnes)")}`
@@ -94,7 +96,6 @@ function auPort(p, m) {
   if (p.teu != null) lines.push(`Containers <b>${num(p.teu)}</b> TEU ${muted("(twenty-foot equivalent units)")}`);
   const ap = approxLine(p);
   if (ap) lines.push(ap);
-  const t = infra.thresholds?.ports?.text || infra.rules?.ports;
   if (t) lines.push(muted(esc(t)));
   return lines.join("<br>");
 }
@@ -102,7 +103,9 @@ function auPort(p, m) {
 function auAirport(a, m) {
   const infra = m.data.infrastructure || {};
   const hub = infra.hubs?.[a.hub];
-  const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b> ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
+  // AU ids are IATA codes, or "x-<slug>" for an airport without one (not shown)
+  const code = /^[A-Z0-9]{3}$/.test(String(a.id)) ? `${esc(a.id)} · ` : "";
+  const lines = [`<b>${code}${esc(a.name)}</b> ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
   if (hub) lines.push(esc(hub));
   else if (a.hub == null) {
     const min = infra.thresholds?.airports?.min;
@@ -118,7 +121,7 @@ function auAirport(a, m) {
     }
     lines.push(`<b>${num(a.passengers)}</b> ${paxWord} in ${esc(fy(a.period, a.year))}${ch}`);
   }
-  if (a.passengers_intl != null) lines.push(`International ${num(a.passengers_intl)}`);
+  if (a.passengers_intl != null) lines.push(`${num(a.passengers_intl)} international`);
   if (a.movements != null) lines.push(`${num(a.movements)} aircraft movements`);
   if (a.freight_t != null) lines.push(`International air freight ${tonnes(a.freight_t)}`);
   const ap = approxLine(a);
@@ -155,7 +158,7 @@ function auRoute(rt, m) {
   ];
   if (modes && !pax) lines.push(modes);
   if (r.commodity) lines.push(`Commodity: ${esc(r.commodity)}`);
-  lines.push(muted(t.directed ? "One direction, origin to destination." : "Both directions summed."));
+  if (!pax) lines.push(muted(t.directed ? "One direction, origin to destination." : "Both directions summed."));
   if (pax && t.rule) lines.push(muted(esc(t.rule)));
   if (t.path_note) lines.push(muted(esc(t.path_note)));
   return lines.join("<br>");
