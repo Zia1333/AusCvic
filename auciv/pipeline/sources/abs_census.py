@@ -7,6 +7,7 @@ The interims keep the persons columns of the tables the M1 builder reads, per ge
 from __future__ import annotations
 
 from ..core.source import Source, SourceInfo
+from ._anzsic import CODES as SUB_CODES, W09_COLUMN
 from ._abs_m1_urls import DATAPACK
 from ._abs_util import datapack_columns, datapack_tables
 
@@ -101,10 +102,12 @@ class AbsCensusWpp2021(Source):
         publisher="Australian Bureau of Statistics",
         homepage=CENSUS_HOME,
         license=CENSUS_LICENCE,
-        description="2021 Census employed persons by industry of employment (ANZSIC divisions), counted at their place "
-        "of work, for every SA2 (table W09). Used only to share each state's output among its places of work for the "
-        "≈ city GDP estimate.",
-        used_for=["≈ City GDP (Gold)"],
+        description="2021 Census employed persons by industry of employment (ANZSIC divisions and their 86 "
+        "subdivisions), counted at their place of work, for every SA2 (table W09). Shares each state's output among "
+        "its places of work for the ≈ city GDP estimate, and gives each city's jobs by industry where the work is "
+        "done for the districts.",
+        used_for=["Districts: jobs by place of work, ANZSIC divisions and subdivisions, location quotients",
+                  "Economy: ≈ GDP by industry (shares of each state's output)", "≈ City GDP (Gold)"],
     )
 
     def fetch(self, force=False):
@@ -113,7 +116,7 @@ class AbsCensusWpp2021(Source):
     def process(self):
         data = datapack_tables(self.raw_dir / WPP_FILE, WPP_TABLES)
         cols = [f"{d}_Tot_P" for d in WPP_DIVISIONS]
-        sa2 = {}
+        sa2, sub = {}, {}
         for code, rec in data.items():
             missing = [c for c in cols if c not in rec]
             if missing:
@@ -122,6 +125,10 @@ class AbsCensusWpp2021(Source):
             if total is None:
                 raise ValueError(f"W09 row {code} lacks Tot_P")
             sa2[code] = [int(rec[c]) for c in cols] + [int(total)]
-        print(f"    {len(sa2)} place-of-work SA2 rows")
+            sub_missing = [c for c in W09_COLUMN.values() if c not in rec]
+            if sub_missing:
+                raise ValueError(f"W09 row {code} lacks subdivision columns {sub_missing[:3]}")
+            sub[code] = [int(rec[W09_COLUMN[k]]) for k in SUB_CODES]
+        print(f"    {len(sa2)} place-of-work SA2 rows, {len(SUB_CODES)} subdivisions")
         return {"vintage": "Census 2021 (WPP DataPack, SA2, table W09)", "_files": [WPP_FILE],
-                "divisions": WPP_DIVISIONS, "sa2": sa2}
+                "divisions": WPP_DIVISIONS, "sa2": sa2, "subdivisions": SUB_CODES, "sub_sa2": sub}

@@ -1,0 +1,256 @@
+"""Australian energy sites for resources.json (AU M3): GA power stations and batteries, AEMO NEM registration, LNG.
+
+See docs/AU_SOURCES.md "M3" (ga_major_power_stations, ga_battery_storage, nemweb_registration, lng_plants) and
+docs/DATA_CONTRACTS.md "AU M3" (resources.json). Locations always come from Geoscience Australia (or, for the LNG
+plants, a curated hand-placed list); AEMO's registration tables say which NEM generating units still operate and
+their registered capacity, but have no coordinates.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import xml.etree.ElementTree as ET
+import zipfile
+
+from ..core.source import Source, SourceInfo
+
+GA_LICENCE = "CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))"
+GA_POWER_URL = ("https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/1/query"
+                "?where=1%3D1&outFields=*&outSR=4326&f=geojson")
+GA_BATTERY_URL = ("https://services.ga.gov.au/gis/rest/services/BatteryStorageFacilities/MapServer/0/query"
+                  "?where=1%3D1&outFields=*&outSR=4326&f=geojson")
+GA_POWER_FILE, GA_BATTERY_FILE = "major_power_stations.geojson", "battery_storage.geojson"
+
+# The newest MMSDM month when M3 was built (vetted 2026-12-01); pinned so a rebuild is reproducible.
+NEM_MONTH = (2026, 10)
+NEM_TABLES = ["DUDETAILSUMMARY", "DUDETAIL", "GENUNITS", "DUALLOC", "STATION"]
+
+
+def nem_url(table: str) -> str:
+    y, m = NEM_MONTH
+    return (f"https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/{y}/MMSDM_{y}_{m:02d}/"
+            f"MMSDM_Historical_Data_SQLLoader/DATA/PUBLIC_ARCHIVE%23{table}%23FILE01%23{y}{m:02d}010000.zip")
+
+
+def _features(path) -> list[dict]:
+    doc = json.loads(path.read_text())
+    if doc.get("type") != "FeatureCollection":
+        raise ValueError(f"{path.name}: not a GeoJSON FeatureCollection ({str(doc)[:120]})")
+    return doc["features"]
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+class GaMajorPowerStations(Source):
+    info = SourceInfo(
+        id="ga_major_power_stations",
+        title="Electricity Infrastructure: Major Power Stations",
+        publisher="Geoscience Australia",
+        homepage="https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/1",
+        license=GA_LICENCE,
+        description="Points of Australia's major power stations with fuel, technology, status and generation capacity "
+        "(MW). Attributes range from 2005 to 2026; wind and solar are incomplete for recent plants (about half of "
+        "registered wind and solar capacity is not mapped), and some closed stations are still marked operational, so "
+        "NEM stations take their status and capacity from AEMO's registration tables. Not a substitute for "
+        "Dial Before You Dig.",
+        used_for=["Resources: coal, gas, hydro and pumped-hydro power stations, wind and solar farms (locations; WA "
+                  "and NT status and MW)"],
+    )
+
+    def fetch(self, force=False):
+        self.download(GA_POWER_URL, GA_POWER_FILE, force=force)
+
+    def process(self):
+        rows = []
+        for f in _features(self.raw_dir / GA_POWER_FILE):
+            p, g = f["properties"], f.get("geometry") or {}
+            lon, lat = (g.get("coordinates") or [p.get("longitude"), p.get("latitude")])[:2]
+            rows.append({k: p.get(k) for k in ("feature_name", "status", "primary_fuel_type",
+                                                "primary_fuel_type_descriptor", "technology_type", "number_of_units",
+                                                "state", "attribute_source_date")}
+                        | {"mw": _num(p.get("generation_capacity_mw")), "lon": _num(lon), "lat": _num(lat)})
+        if len(rows) < 300:
+            raise ValueError(f"only {len(rows)} power stations (expected about 430)")
+        print(f"    {len(rows)} stations")
+        return {"vintage": "GA Major Power Stations (2026)", "_files": [GA_POWER_FILE], "stations": rows}
+
+
+class GaBatteryStorage(Source):
+    info = SourceInfo(
+        id="ga_battery_storage",
+        title="Battery Storage Facilities",
+        publisher="Geoscience Australia",
+        homepage="https://services.ga.gov.au/gis/rest/services/BatteryStorageFacilities/MapServer/0",
+        license=GA_LICENCE,
+        description="Grid batteries in the National Electricity Market (no WA or NT) with nameplate MW, storage MWh and "
+        "unit status, from AEMO's National Generation Inventory of July 2024; locations checked against imagery. "
+        "Batteries commissioned since are not in it.",
+        used_for=["Resources: battery storage (NEM)"],
+    )
+
+    def fetch(self, force=False):
+        self.download(GA_BATTERY_URL, GA_BATTERY_FILE, force=force)
+
+    def process(self):
+        rows = []
+        for f in _features(self.raw_dir / GA_BATTERY_FILE):
+            p = f["properties"]
+            rows.append({"name": p.get("site_name"), "region": p.get("region"), "status": p.get("unitstatus"),
+                         "duid": p.get("duid"), "mw": _num(p.get("nameplatecapacity_mw")),
+                         "mwh": _num(p.get("storagecapacity_mwh")), "lat": _num(p.get("latitude")),
+                         "lon": _num(p.get("longitude"))})
+        print(f"    {len(rows)} battery rows")
+        return {"vintage": "GA Battery Storage Facilities (AEMO inventory, July 2024)", "_files": [GA_BATTERY_FILE],
+                "batteries": rows}
+
+
+def read_mms(data: bytes) -> list[dict]:
+    """An AEMO MMS 'C/I/D' CSV (inside its zip) → list of row dicts (I rows are headers, D rows data)."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        text = z.read(z.namelist()[0]).decode("utf-8", "replace")
+    header, out = None, []
+    for row in csv.reader(io.StringIO(text)):
+        if row and row[0] == "I":
+            header = row[4:]
+        elif row and row[0] == "D" and header:
+            out.append(dict(zip(header, row[4:])))
+    return out
+
+
+class NemwebRegistration(Source):
+    info = SourceInfo(
+        id="nemweb_registration",
+        title="MMSDM monthly archive: participant registration tables (NEM)",
+        publisher="Australian Energy Market Operator (AEMO)",
+        homepage="https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/",
+        license="AEMO copyright; AEMO's copyright permissions are reported to allow use for any purpose with "
+        "attribution (UNVERIFIED: the permissions page could not be opened). Source: AEMO, MMSDM participant "
+        "registration data.",
+        description="Dispatchable units of the National Electricity Market with their start and end dates, region, "
+        "station, energy source and registered capacity (tables DUDETAILSUMMARY, DUDETAIL, GENUNITS, DUALLOC, STATION). "
+        "A unit operates when its registration has not ended; no coordinates.",
+        used_for=["Resources: which NEM power stations operate, and their registered MW"],
+    )
+
+    def fetch(self, force=False):
+        for t in NEM_TABLES:
+            self.download(nem_url(t), f"{t}.zip", force=force, expect_binary=True)
+
+    def process(self):
+        y, m = NEM_MONTH
+        cutoff = f"{y}/{m:02d}/01"
+        t = {name: read_mms((self.raw_dir / f"{name}.zip").read_bytes()) for name in NEM_TABLES}
+        last = {}
+        for r in t["DUDETAILSUMMARY"]:
+            if r["DUID"] not in last or r["START_DATE"] > last[r["DUID"]]["START_DATE"]:
+                last[r["DUID"]] = r
+        cap = {}
+        for r in t["DUDETAIL"]:
+            k = (r["EFFECTIVEDATE"], int(r["VERSIONNO"] or 0))
+            if r["DUID"] not in cap or k > cap[r["DUID"]][0]:
+                cap[r["DUID"]] = (k, r)
+        src = {g["GENSETID"]: g["CO2E_ENERGY_SOURCE"] for g in t["GENUNITS"] if g.get("CO2E_ENERGY_SOURCE")}
+        dsrc: dict[str, set] = {}
+        for a in t["DUALLOC"]:
+            if a["GENSETID"] in src:
+                dsrc.setdefault(a["DUID"], set()).add(src[a["GENSETID"]])
+        names = {r["STATIONID"]: r["STATIONNAME"] for r in t["STATION"]}
+        units = {}
+        for d, r in last.items():
+            c = cap.get(d, (None, {}))[1]
+            units[d] = {"station": r["STATIONID"], "station_name": names.get(r["STATIONID"], r["STATIONID"]),
+                        "region": r["REGIONID"], "dispatch": r["DISPATCHTYPE"], "start": r["START_DATE"][:10],
+                        "end": r["END_DATE"][:10], "current": r["END_DATE"][:10] >= cutoff,
+                        "registered_mw": _num(c.get("REGISTEREDCAPACITY")), "max_mw": _num(c.get("MAXCAPACITY")),
+                        "sources": sorted(dsrc.get(d, []))}
+        n = sum(u["current"] for u in units.values())
+        print(f"    {len(units)} units, {n} current at {cutoff}")
+        return {"vintage": f"AEMO MMSDM {y}-{m:02d}", "_files": [f"{x}.zip" for x in NEM_TABLES],
+                "month": f"{y}-{m:02d}", "units": units}
+
+
+# --- LNG export plants (curated) --------------------------------------------------------------------------------
+
+WA_LNG_URL = "https://www.wa.gov.au/system/files/2026-08/walngprofilejuly2026.docx"
+WA_LNG_FILE = "walngprofilejuly2026.docx"
+# The operating export plants (AU_SOURCES "lng_plants"), hand-placed at the plant's site from the gazetteer locality
+# (≈, never surveyed). `wa`: the project name in the WA LNG profile's capacity table (null: not a WA plant).
+LNG_PLANTS = [
+    {"name": "North West Shelf (Karratha Gas Plant)", "state": "WA", "lon": 116.775, "lat": -20.595, "wa": "North West Shelf",
+     "detail": "Withnell Bay, Burrup Peninsula"},
+    {"name": "Pluto LNG", "state": "WA", "lon": 116.770, "lat": -20.625, "wa": "Pluto", "detail": "Burrup Peninsula"},
+    {"name": "Gorgon LNG", "state": "WA", "lon": 115.400, "lat": -20.790, "wa": "Gorgon", "detail": "Barrow Island"},
+    {"name": "Wheatstone LNG", "state": "WA", "lon": 115.030, "lat": -21.690, "wa": "Wheatstone",
+     "detail": "Ashburton North, near Onslow"},
+    {"name": "Prelude FLNG", "state": "WA", "lon": 123.310, "lat": -13.790, "wa": "Prelude",
+     "detail": "Floating LNG vessel, Browse Basin", "offshore": True},
+    {"name": "Ichthys LNG", "state": "NT", "lon": 130.870, "lat": -12.545, "wa": None, "detail": "Bladin Point, Darwin"},
+    {"name": "Darwin LNG", "state": "NT", "lon": 130.880, "lat": -12.520, "wa": None, "detail": "Wickham Point, Darwin"},
+    {"name": "Queensland Curtis LNG", "state": "QLD", "lon": 151.150, "lat": -23.770, "wa": None,
+     "detail": "Curtis Island, Gladstone"},
+    {"name": "Australia Pacific LNG", "state": "QLD", "lon": 151.120, "lat": -23.740, "wa": None,
+     "detail": "Curtis Island, Gladstone"},
+    {"name": "Gladstone LNG", "state": "QLD", "lon": 151.160, "lat": -23.795, "wa": None,
+     "detail": "Curtis Island, Gladstone"},
+]
+
+
+def wa_capacities(docx: bytes) -> dict[str, float]:
+    """The WA LNG profile's project table → {project name (first words of the Project cell): Mtpa}."""
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(io.BytesIO(docx)) as z:
+        doc = ET.fromstring(z.read("word/document.xml"))
+    out = {}
+    for tbl in doc.iter(W + "tbl"):
+        rows = [["".join(x.text or "" for x in tc.iter(W + "t")) for tc in tr.iter(W + "tc")] for tr in tbl.iter(W + "tr")]
+        if not rows or not any("Capacity" in c for c in rows[0]):
+            continue
+        col = next(i for i, c in enumerate(rows[0]) if "Capacity" in c)
+        for r in rows[1:]:
+            if len(r) > col:
+                try:
+                    out[r[0]] = float(r[col])
+                except ValueError:
+                    pass
+    return out
+
+
+class LngPlants(Source):
+    info = SourceInfo(
+        id="lng_plants",
+        title="LNG export plants (curated list; WA capacities from the Western Australia LNG profile, July 2026)",
+        publisher="auciv (curated); Government of Western Australia (capacities)",
+        homepage="https://www.wa.gov.au/government/publications/western-australia-lng-profile",
+        license="Curated list by auciv; WA Government content is generally CC BY 4.0 (licence of the profile "
+        "UNVERIFIED)",
+        description="The operating LNG export plants in Australia, a hand-made list (no open national dataset with "
+        "coordinates exists). Positions are hand-placed at each plant's site from the locality and are approximate (≈). "
+        "Nameplate capacity (million tonnes a year) is taken from the WA Government's LNG profile for the WA plants; "
+        "the Northern Territory and Queensland plants have no vetted capacity (null).",
+        used_for=["Resources: LNG export plants (curated, positions ≈; WA capacities)"],
+    )
+
+    def fetch(self, force=False):
+        self.download(WA_LNG_URL, WA_LNG_FILE, force=force, expect_binary=True)
+
+    def process(self):
+        caps = wa_capacities((self.raw_dir / WA_LNG_FILE).read_bytes())
+        plants = []
+        for p in LNG_PLANTS:
+            mt = None
+            if p["wa"]:
+                hits = [v for k, v in caps.items() if k.startswith(p["wa"])]
+                if len(hits) != 1:
+                    raise ValueError(f"WA LNG profile: no single capacity row for {p['wa']!r} (have {sorted(caps)})")
+                mt = hits[0]
+            plants.append({**p, "mtpa": mt, "offshore": bool(p.get("offshore"))})
+        print(f"    {len(plants)} plants; WA capacities {[(p['wa'], p['mtpa']) for p in plants if p['wa']]}")
+        return {"vintage": "Curated list (2026-12); WA LNG profile, July 2026", "_files": [WA_LNG_FILE],
+                "plants": plants}
