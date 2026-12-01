@@ -208,8 +208,9 @@ export function buildModel(app, city) {
 }
 
 /**
- * Put the metro's districts on the map (schematic positions): the first ones on the free footprint hexes nearest
- * the city, the rest in a row inside the city's own hex. list = [{id, short, mapLq, color, icon, …}] (districts.js
+ * Put the metro's districts on the map. A district with a `cell` (AU districts.json: the footprint hex holding most of
+ * its jobs) stands on that hex. The others go schematically on the free footprint hexes nearest the city, and what
+ * is left in a row inside the city's own hex. list = [{id, short, mapLq, color, icon, cell?, …}] (districts.js
  * cityDistricts). Sets m.districts, m.placed and m.inCity; the map layer reads them on its next frame.
  */
 export function placeDistricts(m, list) {
@@ -217,20 +218,20 @@ export function placeDistricts(m, list) {
   m.districts = ds;
   m.placed = [];
   m.inCity = [];
-  // AU M3: a district's own hex (districts.json `cell`: the footprint hex with most of its place-of-work jobs) wins;
-  // the others take the free hexes nearest the city, as before.
-  const own = new Map();
+  const taken = new Set();
+  const own = (d) => Number.isInteger(d.cell) && m.mask?.has(d.cell) && d.cell !== m.city.cell && !taken.has(d.cell);
+  const rest = [];
   for (const d of ds) {
-    if (d.cell != null && m.mask.has(d.cell) && d.cell !== m.city.cell && !own.has(d.cell)) own.set(d.cell, d);
+    if (own(d)) {
+      taken.add(d.cell);
+      m.placed.push({ ...d, dataCell: true });
+    } else rest.push(d);
   }
-  const taken = new Set(own.keys());
   const free = m.free.filter((c) => !taken.has(c));
-  let k = 0;
-  for (const d of ds) {
-    if (own.get(d.cell) === d) m.placed.push({ ...d });
-    else if (k < free.length) m.placed.push({ ...d, cell: free[k++] });
+  rest.forEach((d, k) => {
+    if (k < free.length) m.placed.push({ ...d, cell: free[k] });
     else m.inCity.push(d);
-  }
+  });
 }
 
 /** Population series [{year, value}] from pop_series (null years dropped). */

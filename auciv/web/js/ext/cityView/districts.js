@@ -21,10 +21,10 @@ const FALLBACK = {
   harbor: ["i-transportation", "⚓"], theater_square: ["i-arts", "🎭"], entertainment_complex: ["i-accommodation", "🎡"],
   aerodrome: ["i-transportation", "✈️"], government_plaza: ["i-public_admin", "🏛"], encampment: [null, "⛺"],
   aqueduct: ["i-utilities", "💧"],
-  knowledge: ["d-campus", "🎓"], business: ["d-commercial-hub", "💼"], industrial: ["d-industrial-zone", "🏭"],
-  mine: ["i-mining", "⛏"], farm: ["i-agriculture", "🌾"], port: ["d-harbor", "⚓"], arts: ["d-theater-square", "🎭"],
-  leisure: ["d-entertainment-complex", "🎡"], airport: ["d-aerodrome", "✈️"], government: ["i-public_admin", "🏛"],
-  utilities: ["i-utilities", "💧"],
+  // AU M3 district ids (DATA_CONTRACTS "AU M3" catalog; icons are "d-" + id, these stand in if one is missing)
+  knowledge: ["y-science", "🎓"], business: ["i-finance", "💰"], industrial: ["i-manufacturing", "🏭"], mine: ["i-mining", "⛏️"],
+  farm: ["y-food", "🌾"], port: ["i-transportation", "⚓"], arts: ["i-arts", "🎭"], leisure: ["i-accommodation", "🎡"],
+  airport: ["i-transportation", "✈️"], government: ["i-public_admin", "🏛"], utilities: ["i-utilities", "💧"],
 };
 // Map-plaque labels. AU: the catalog `name` is the map label ("Arts precinct ×2.0"), so these only stand in when
 // a file lacks it.
@@ -32,6 +32,7 @@ const SHORT = {
   campus: "Campus", commercial_hub: "Commerce", industrial_zone: "Industry", harbor: "Harbor", theater_square: "Theater",
   entertainment_complex: "Leisure", aerodrome: "Aerodrome", government_plaza: "Gov. plaza", encampment: "Encampment",
   aqueduct: "Aqueduct",
+  // AU M3: the catalog `name` is the map label; these are only the fallback when a catalog row lacks one.
   knowledge: "Knowledge precinct", business: "Business district", industrial: "Industrial estate", mine: "Mine works",
   farm: "Farmlands", port: "Port", arts: "Arts precinct", leisure: "Leisure precinct", airport: "Airport",
   government: "Government precinct", utilities: "Utilities works",
@@ -73,14 +74,17 @@ export function cityDistricts(ddata, mil, id) {
   const row = ddata?.cities?.[id] || null;
   const mc = mil?.cities?.[id] || null;
   const out = [];
+  // AU (districts.json `code_system`, DATA_CONTRACTS "AU M3"): the map label is the catalog name with the district's
+  // own LQ ("Arts precinct ×2.0"), and the plaque stands on the district's `cell` when it has one (model.js).
+  const au = !!ddata?.code_system;
   for (const d of row?.districts || []) {
     const c = cat.get(d.id) || {};
-    const spec = d.via === "specialty" && d.sub;
+    const spec = !au && d.via === "specialty" && d.sub;
     out.push({
       ...d, name: c.name || d.id, color: c.color || "#5a6a7a", icon: iconFor(d.id, c), emoji: FALLBACK[d.id]?.[1] || "◆",
       cat: c, subName: d.sub ? c.sub?.[d.sub] || ddata.industries?.[d.sub]?.title || d.sub : null,
       // The map plaque: a speciality-qualified district is labelled by that speciality (its own LQ is the reason).
-      short: spec ? c.sub?.[d.sub] || SHORT[d.id] : (au() && c.name) || SHORT[d.id] || c.name || d.id,
+      short: au ? c.name || SHORT[d.id] || d.id : spec ? c.sub?.[d.sub] || SHORT[d.id] : SHORT[d.id] || c.name || d.id,
       mapLq: spec ? d.sub_lq : d.lq,
       military: d.id === "encampment" ? mc : null,
     });

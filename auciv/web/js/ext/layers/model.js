@@ -6,13 +6,14 @@
 //   model fields: net, ports, airports, installations, ranges (cell sets), parks (cell sets), wonders, routes, data
 //   each site item: {kind, data, cell, x, y (km, where it is drawn), size(Rpx) → css px, minRpx, prio}
 //   visibleSites(model, layerId, Rpx) → items drawn at this zoom (decluttered, cached per zoom bucket)
-//   wonderMotif(wonder) → the sprite motif for a wonders.json row (WONDER_MOTIF_BY_ID, else a generic one by kind)
+//   wonderMotif(wonder) → the sprite motif for a wonders.json row (`country` for First Nations properties, else the
+//                         row's `motif`, else WONDER_MOTIF_BY_ID, else a generic one by kind)
 //
 // Sites whose true hex is a city tile (or a big metro's spill tile, or the hexes its banner covers) are drawn on the
 // nearest free hex one ring out, leaning toward their true point; item.cell stays the true hex and item.drawCell is
 // where the glyph stands (item.nudged = true). Tooltips always describe the true site.
 import { prepareNetwork, prepareRoutes, portTier, airportTier } from "../../render/art/improvements.js";
-import { prepareCellSet, fortKind, isAirfieldName } from "../../render/art/sites.js";
+import { prepareCellSet, fortKind, isAirfieldName, MOTIF_LABELS } from "../../render/art/sites.js";
 import { metroSpill } from "../../render/art/city.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,6 +41,10 @@ export const WONDER_MOTIF_BY_ID = {
 const UNI_MOTIFS = ["hall", "redhall", "spire"];
 
 export function wonderMotif(x) {
+  // AU M3: a First Nations property is always the plain `country` emblem (respect rule), whatever else the row says.
+  if (x?.first_nations === true) return "country";
+  // The row's own motif (AU wonders.json `motif`) wins when the art has it.
+  if (x?.motif && Object.hasOwn(MOTIF_LABELS, x.motif)) return x.motif;
   const m = WONDER_MOTIF_BY_ID[x?.id];
   if (m) return m;
   if (x?.kind === "university") return UNI_MOTIFS[hashStr(x.id) % 3];
@@ -99,11 +104,12 @@ export function createModel(w) {
       m.ranges = (data?.ranges || []).filter((r) => Array.isArray(r.cells) && r.cells.length).map((r) => ({ range: r, ...prepareCellSet(w, r.cells) }));
       m.rangeById = new Map(m.ranges.map((r) => [r.range.id, r]));
     } else if (name === "wonders") {
-      m.wonders = (data?.wonders || []).filter(okCell(w)).map((x, k) => ({
+      // Off-map properties (AU `on_map: false`: Lord Howe, Heard and McDonald, Macquarie) have no cell and are skipped.
+      m.wonders = (data?.wonders || []).filter((x) => x?.on_map !== false).filter(okCell(w)).map((x, k) => ({
         kind: "wonder", data: x, cell: x.cell, wkind: x.kind, prio: (x.rank || 99) * 4 + k * 0.01, minRpx: SITE_RULES.wonder.minRpx(),
         pref: 90, variant: hashStr(x.id) % 3, motif: wonderMotif(x),
       }));
-      m.parks = (data?.wonders || []).filter((x) => x.kind === "natural" && Array.isArray(x.cells) && x.cells.length > 1)
+      m.parks = (data?.wonders || []).filter((x) => (x.kind === "natural" || x.kind === "mixed") && x.on_map !== false && Array.isArray(x.cells) && x.cells.length > 1)
         .map((x) => ({ wonder: x, ...prepareCellSet(w, x.cells) }));
     } else if (name === "trade") {
       m.routes = data ? prepareRoutes(w, data) : [];
