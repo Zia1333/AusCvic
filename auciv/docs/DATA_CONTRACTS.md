@@ -15,7 +15,8 @@
   hazard type), unit "DRFA activations since Sept 2017", `national` null; SA2 point = ABS `SA2_PT`; G02 medians of 0
   → null; unscored SEIFA SA2s null; check adds finite domains, published national values, `deciles` shape. Fixture
   regenerated (`irsd` source id, `deciles`, counties `irsd`/`irsd_decile`). `commute` icon **`l-transit`**; ramps
-  run low value → high value (`irsd`: more disadvantaged at `ramp[0]`).
+  run low value → high value (`irsd`: more disadvantaged at `ramp[0]`). **Then dropped again: no lens key
+  `deciles`** (a hex mixes SA2s, so a hex decile is not defined); the SA2 decile stays in counties.json.
 
 * 2026-12-01 **AU M2 contract** (lenses, small areas, tooltips, Almanac), see "AU M2" under "Australian region (AU)".
   lenses.json: AU lens set of 15 (+ `home`, `disasters` if their sources are vetted) with fixed ids, groups,
@@ -620,9 +621,6 @@ History by LGA, CC BY 2.5 AU), `dea_land_cover` (via world.json `pct`). Earlier 
     "note": null,                                  // legend caveat, required for the lenses marked below
     "estimate": false,                             // (new) true: the UI prefixes ≈ to the hex value (density only)
     "national": {"value": 38.0, "label": "Australia", "basis": "published"},   // (new) "vs Australia"; or null
-    "deciles": [880.5, "… 9 ascending scores"],    // (new, irsd only, optional) ABS national decile cut points:
-                                                   // the lowest SA2 score of deciles 2..10 (Table 2 col G); a value v
-                                                   // is in decile 1 + (number of cut points ≤ v)
     "values": [number|null]                        // per cell, null on non-AU cells
   }],
   "residents": {                                   // (new) estimated residents per hex, for the tooltip
@@ -662,7 +660,7 @@ The AU lens set (ids are a contract with the front end, which may link to them; 
 | `veterans` | people | Veterans | pct · linear | share of people 15+ who previously served in the ADF | neutral | abs_census_gcp_2021 | G22 previously served, not currently serving ÷ (persons 15+ − service not stated); current members not counted | required: first asked in 2021; people 15+ (US: civilians 18+); includes brief and Reserves-only service |
 | `income` | prosperity | Income | usd · linear | median household income, $ / year | good | abs_census_gcp_2021 | median total household income $/week × 52 (as cities `median_income`) | |
 | `rent` | prosperity | Median weekly rent | usd · log | median weekly rent, $ | neutral | abs_census_gcp_2021 | G02 median weekly rent as published (0 → null); stands in for Home value | required: Census 2021 rents, a housing-cost stand-in: no free SA2 home-value data exists; public and community housing rents lower some medians |
-| `irsd` | prosperity | Disadvantage (SEIFA IRSD) | index · linear | IRSD score: higher = less disadvantaged | good | abs_seifa_2021_sa2 | SEIFA 2021 IRSD score (`Table 2` col D); + `deciles` (col G); stands in for Poverty | required: higher score = less disadvantaged; an area index, not a poverty rate; hexes average SA2 scores |
+| `irsd` | prosperity | Disadvantage (SEIFA IRSD) | index · linear | IRSD score: higher = less disadvantaged | good | abs_seifa_2021_sa2 | SEIFA 2021 IRSD score (`Table 2` col D); no hex decile (a hex mixes SA2s); stands in for Poverty | required: higher score = less disadvantaged; an area index, not a poverty rate; hexes average SA2 scores |
 | `bachelors` | knowledge | Degrees | pct · linear | adults 25+ with a bachelor degree or higher | good | abs_census_gcp_2021 | (bachelor + postgraduate) ÷ persons 25+ (as citizens `education.bachelors_plus`) | |
 | `commute` | life | Public transport | pct · linear | share of people who travelled to work by public transport | neutral | abs_census_gcp_2021 | G62 train, bus, ferry or tram as one method, or two/three methods including a train or bus ÷ (persons − worked at home − did not go to work − method not stated). The Census has no travel time, so this replaces minutes | required: Census day 10 Aug 2021, Sydney and Melbourne in lockdown |
 | `homeownership` | life | Homeowners | pct · linear | occupied private dwellings owned by their residents | neutral | abs_census_gcp_2021 | (owned outright + with a mortgage) ÷ occupied private dwellings with tenure stated | |
@@ -698,8 +696,8 @@ Religions, other religious groups) #9a9aa8. `other_christian` = Christianity tot
 **"≈ 12,000 residents · ≈ 7.4 /km²"** from `residents.values[cell]` and the `density` lens value. Both always carry ≈
 (spread by area share). Residents print as 2 significant figures (nearest 10 under 1,000); 0 prints "no residents
 (ERP 0)". The SA2 line is `world.json counties[county[cell]].name` (the SA2 at the hex centre). With a lens active
-the lens line adds ≈ when the lens has `estimate: true` and "· Australia X" from `national`; for `irsd` it may add
-"decile N" from `deciles`.
+the lens line adds ≈ when the lens has `estimate: true` and "· Australia X" from `national`. Hexes show no
+IRSD decile (a hex mixes SA2s); the SA2 decile is only in counties.json `irsd_decile`.
 
 **counties.json (AU M2, lazy).** One row per mapped SA2, in world.json `counties` order (ascending SA2 code), same
 column-oriented shape as the US file. The first 9 columns, exactly and in this order, then the
@@ -745,7 +743,7 @@ lenses are not mentioned. The Sources page lists sources.json as is. No other Al
 format, scale and higher_is as in the table; the required `note`s; `national` shape (category: a valid index);
 `estimate` true only on `density`; the domain is finite and equals the percentile rule (except fixed domains);
 `national` within a small tolerance of the published Australia figure where one exists (QuickStats medians: age 38,
-household income $1,746/week, rent $375/week; IRSD 1,000); `deciles` 9 ascending numbers; the categories of
+household income $1,746/week, rent $375/week; IRSD 1,000); no lens carries `deciles`; the categories of
 `faith_tradition` are the ids above in order; `residents` shape (ints ≥ 0, null off AU land) and its total within
 0.5% of Σ counties.json `population`; groups not empty. counties.json: the AU columns in order, 9-digit non-pseudo
 `geoid`s, rows ascending (= world.json `counties`), `cbsa` consistent with cities.json, every city member present,

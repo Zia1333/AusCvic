@@ -120,7 +120,7 @@ def main() -> None:
                     "national": national, "values": values})
         return out
 
-    deciles = [880, 920, 950, 975, 1000, 1020, 1040, 1060, 1085]  # fake cut points
+    deciles = [880, 920, 950, 975, 1000, 1020, 1040, 1060, 1085]  # fake SA2 decile cut points (counties.json)
     cats = [{"id": i, "name": nm, "color": col, "description": ds} for i, nm, col, ds in FAITH_CATEGORIES]
     lenses_doc = {
         "_fixture": FIXTURE,
@@ -160,7 +160,6 @@ def main() -> None:
         },
     }
 
-    next(l for l in lenses_doc["lenses"] if l["id"] == "irsd")["deciles"] = deciles
     lenses = lenses_doc
     fields = [
         ("geoid", "SA2 code", "text", None, "abs_sa2_2021", "ASGS 2021 SA2 code (9 digits)."),

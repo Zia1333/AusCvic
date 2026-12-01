@@ -772,10 +772,7 @@ def check_au_m2_lenses(r: Report, doc: dict, ctx: dict | None, size: int | None 
         if not (isinstance(dom, list) and len(dom) == 2 and all(is_num(v) and math.isfinite(v) for v in dom)):
             r.fail(f"{what}: domain must be two finite numbers, got {dom!r}")
         if "deciles" in l:
-            dc = l["deciles"]
-            if lid != "irsd" or not (isinstance(dc, list) and len(dc) == 9 and all(is_num(v) for v in dc)
-                                     and dc == sorted(dc)):
-                r.fail(f"{what}: deciles (irsd only) must be 9 ascending numbers")
+            r.fail(f"{what}: no hex deciles (a hex mixes SA2s; the SA2 decile is counties.json irsd_decile)")
         if lid == "faith_tradition" and [c.get("id") for c in l.get("categories") or [] if isinstance(c, dict)] != AU_FAITH_CATEGORIES:
             r.fail(f"{what}: categories must be {AU_FAITH_CATEGORIES} in order")
         vals = l.get("values")

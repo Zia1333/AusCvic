@@ -96,8 +96,7 @@ class M2FixtureTest(unittest.TestCase):
         self.assertTrue(self.broken(lambda d: by(d, "irsd").update(source="abs_seifa_2021")))
         self.assertTrue(self.broken(lambda d: by(d, "irsd").update(national={"value": 990, "label": "Australia",
                                                                              "basis": "definition"})))
-        self.assertTrue(self.broken(lambda d: by(d, "irsd")["deciles"].reverse()))
-        self.assertTrue(self.broken(lambda d: by(d, "bachelors").update(deciles=[1] * 9)))
+        self.assertTrue(self.broken(lambda d: by(d, "irsd").update(deciles=[1] * 9)))
         self.assertTrue(self.broken(lambda d: d["residents"]["values"].__setitem__(0, 5)))  # cell 0 is not land
 
     def test_dropped_lens_is_fine(self):
