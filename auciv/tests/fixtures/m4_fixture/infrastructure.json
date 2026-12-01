@@ -1,0 +1,284 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m4_fixture.py). Not real data.",
+ "version": 1,
+ "vintage": {
+  "ports": "FIXTURE port throughput 2024–25",
+  "airports": "FIXTURE airport traffic 2024–25",
+  "roads": "none (not built in the fixture)",
+  "rail": "none (not built in the fixture)"
+ },
+ "sources": [
+  "bitre_ports",
+  "bitre_airport_traffic",
+  "ga_gazetteer"
+ ],
+ "rules": {
+  "ports": "FIXTURE (fake values). Ports handling at least 1 million tonnes a year.",
+  "airports": "FIXTURE (fake values). Airports with at least 100,000 revenue passengers a year. The size class (major, large, medium, regional) is derived from passengers, not an official designation.",
+  "roads": "FIXTURE (fake values). No roads in the fixture.",
+  "rail": "FIXTURE (fake values). No rail in the fixture.",
+  "points": "FIXTURE (fake values). Official coordinates where published, else the gazetteer point (≈)."
+ },
+ "thresholds": {
+  "ports": {
+   "min": 1000000,
+   "unit": "t",
+   "measure": "throughput",
+   "text": "FIXTURE (fake values). Ports handling at least 1 million tonnes in 2024–25."
+  },
+  "airports": {
+   "min": 100000,
+   "unit": "passengers",
+   "measure": "passengers",
+   "text": "FIXTURE (fake values). Airports with at least 100,000 revenue passengers in 2024–25."
+  }
+ },
+ "units": {
+  "throughput": "mass tonnes loaded and discharged",
+  "teu": "twenty-foot equivalent units",
+  "passengers": "revenue passengers, domestic and international, arriving and departing",
+  "movements": "aircraft movements (landings and take-offs)",
+  "freight_t": "tonnes of international air freight, inbound and outbound"
+ },
+ "road_classes": [
+  {
+   "id": "highway",
+   "name": "Highway"
+  },
+  {
+   "id": "major",
+   "name": "Major road"
+  }
+ ],
+ "rail_tiers": [
+  {
+   "id": "main",
+   "name": "Main line"
+  },
+  {
+   "id": "secondary",
+   "name": "Secondary line"
+  }
+ ],
+ "hubs": {
+  "L": "Major airport (10 million+ passengers)",
+  "M": "Large airport (2–10 million)",
+  "S": "Medium airport (0.5–2 million)",
+  "N": "Regional airport (under 0.5 million)"
+ },
+ "roads": [],
+ "rail": [],
+ "ports": [
+  {
+   "id": "port-port-hedland",
+   "name": "FIXTURE Port Hedland",
+   "type": "coastal",
+   "rank": 1,
+   "throughput": 500000000,
+   "unit": "t",
+   "tons": 500000000,
+   "imports": 50000000,
+   "exports": 400000000,
+   "domestic": null,
+   "foreign": null,
+   "teu": null,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 1070.6,
+   "y": 1516.7,
+   "cell": 4826,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "510021267",
+   "cbsa": null,
+   "state": "WA",
+   "source": "bitre_ports"
+  },
+  {
+   "id": "port-port-of-newcastle",
+   "name": "FIXTURE Port of Newcastle",
+   "type": "coastal",
+   "rank": 2,
+   "throughput": 150000000,
+   "unit": "t",
+   "tons": 150000000,
+   "imports": 15000000,
+   "exports": 120000000,
+   "domestic": null,
+   "foreign": null,
+   "teu": null,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 4285.5,
+   "y": 3002.0,
+   "cell": 9698,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "111011208",
+   "cbsa": "1025",
+   "state": "NSW",
+   "source": "bitre_ports"
+  },
+  {
+   "id": "port-port-of-melbourne",
+   "name": "FIXTURE Port of Melbourne",
+   "type": "coastal",
+   "rank": 3,
+   "throughput": 100000000,
+   "unit": "t",
+   "tons": 100000000,
+   "imports": 10000000,
+   "exports": 80000000,
+   "domestic": null,
+   "foreign": null,
+   "teu": 3000000,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 3599.9,
+   "y": 3465.9,
+   "cell": 11123,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "210051445",
+   "cbsa": "2GMEL",
+   "state": "VIC",
+   "source": "bitre_ports"
+  },
+  {
+   "id": "port-port-of-brisbane",
+   "name": "FIXTURE Port of Brisbane",
+   "type": "coastal",
+   "rank": 4,
+   "throughput": 40000000,
+   "unit": "t",
+   "tons": 40000000,
+   "imports": 4000000,
+   "exports": 32000000,
+   "domestic": null,
+   "foreign": null,
+   "teu": 1500000,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 4515.3,
+   "y": 2408.4,
+   "cell": 7784,
+   "point_basis": "gazetteer",
+   "estimates": [
+    "point"
+   ],
+   "county": "314021389",
+   "cbsa": "3GBRI",
+   "state": "QLD",
+   "source": "bitre_ports"
+  }
+ ],
+ "airports": [
+  {
+   "id": "SYD",
+   "name": "FIXTURE Sydney Airport",
+   "city": "Sydney",
+   "hub": "L",
+   "passengers": 40000000,
+   "passengers_prev": 38000000,
+   "movements": 300000,
+   "freight_t": 400000,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 4213.3,
+   "y": 3107.5,
+   "cell": 10056,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "119031374",
+   "cbsa": "1GSYD",
+   "state": "NSW",
+   "source": "bitre_airport_traffic"
+  },
+  {
+   "id": "MEL",
+   "name": "FIXTURE Melbourne Airport",
+   "city": "Melbourne",
+   "hub": "L",
+   "passengers": 35000000,
+   "passengers_prev": 33250000,
+   "movements": 250000,
+   "freight_t": 300000,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 3594.7,
+   "y": 3446.5,
+   "cell": 11123,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "210051445",
+   "cbsa": "2GMEL",
+   "state": "VIC",
+   "source": "bitre_airport_traffic"
+  },
+  {
+   "id": "PER",
+   "name": "FIXTURE Perth Airport",
+   "city": "Perth",
+   "hub": "L",
+   "passengers": 15000000,
+   "passengers_prev": 14250000,
+   "movements": null,
+   "freight_t": 100000,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 965.1,
+   "y": 2844.5,
+   "cell": 9142,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "506041133",
+   "cbsa": "5GPER",
+   "state": "WA",
+   "source": "bitre_airport_traffic"
+  },
+  {
+   "id": "DRW",
+   "name": "FIXTURE Darwin Airport",
+   "city": "Darwin",
+   "hub": "M",
+   "passengers": 2000000,
+   "passengers_prev": 1900000,
+   "movements": 40000,
+   "freight_t": null,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 2336.3,
+   "y": 570.3,
+   "cell": 1854,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "701021021",
+   "cbsa": "7GDAR",
+   "state": "NT",
+   "source": "bitre_airport_traffic"
+  },
+  {
+   "id": "ASP",
+   "name": "FIXTURE Alice Springs Airport",
+   "city": "Alice Springs",
+   "hub": "S",
+   "passengers": 500000,
+   "passengers_prev": 475000,
+   "movements": null,
+   "freight_t": null,
+   "year": 2025,
+   "period": "2024-25",
+   "x": 2651.4,
+   "y": 1837.5,
+   "cell": 5941,
+   "point_basis": "gazetteer",
+   "estimates": [
+    "point"
+   ],
+   "county": "702011046",
+   "cbsa": "7001",
+   "state": "NT",
+   "source": "bitre_airport_traffic"
+  }
+ ]
+}
