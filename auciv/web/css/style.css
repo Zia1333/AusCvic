@@ -505,6 +505,9 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
     box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 8px 24px rgba(0,0,0,.45);
   }
   #topbar.menu-open .tb-buttons { display: flex; }
+  /* The bar is its own stacking context (z-index 10): while its menu is open it rises above the map overlays
+     (the City View's map legend is z-index 11), so the menu is never painted over. */
+  #topbar.menu-open { z-index: 42; }
   .tb-buttons .btn, .tb-buttons .btn-ext { justify-content: flex-start; gap: 10px; min-height: 42px; padding: 6px 12px; font-size: 15px; }
   .tb-buttons .btn .lbl, .tb-buttons .btn-ext .lbl { display: inline; }
   .tb-buttons .btn[data-menu-label]::after { content: attr(data-menu-label); }
@@ -576,7 +579,8 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   .yield-tile .val { font-size: 13px; }
 
   .modal-card { grid-template-columns: 1fr; grid-template-rows: auto 1fr; width: 100vw; height: 100%; height: 100dvh; border-radius: 0; }
-  #pedia-nav { display: flex; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 8px 44px 8px 0; }
+  /* The tab strip stops short of the ✕ (a scroller's own padding does not keep its visible edge clear). */
+  #pedia-nav { display: flex; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 8px 0; margin-right: 44px; }
   #pedia-nav .hd { display: none; }
   .modal-card .close { background: #1c2836; top: 7px; right: 8px; }
   #pedia-nav button { width: auto; white-space: nowrap; padding: 6px 12px; }
