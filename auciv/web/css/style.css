@@ -220,8 +220,7 @@ kbd {
 .tooltip b { color: var(--gold-bright); font-family: var(--serif); }
 .tooltip .muted { color: var(--ink-dim); }
 .tooltip svg.icon { vertical-align: -2px !important; }
-.tooltip .tt-lens { display: inline-flex; align-items: center; gap: 4px; }
-.tooltip .tt-lens svg.icon, .tooltip .tt-lens .emoji { vertical-align: baseline !important; }
+.tooltip .tt-ic { margin-right: 4px; }
 
 /* ---------- city / state panel ---------- */
 #city-panel {

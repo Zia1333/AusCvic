@@ -63,8 +63,8 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
       const nat = v != null && nationalText(lens) ? `<span class="muted">${esc(nationalText(lens, ": "))}</span>` : "";
       // SEIFA deciles, when the lens carries them per hex (optional `deciles` array, 1 = most disadvantaged).
       const dec = Array.isArray(lens.deciles) && Number.isFinite(lens.deciles[i]) ? ` <span class="muted">· decile ${lens.deciles[i]} of 10</span>` : "";
-      // Icon and name in one inline box (the gap is CSS), so the svg never adds a second space before the name.
-      lines.push(`<span class="tt-lens">${glyph(lens, 13)}${esc(lens.name)}</span>: <b>${esc(lensValueText(lens, v))}</b>${dec}`);
+      // No literal space after the icon (its gap is CSS margin), so there is never a double space before the name.
+      lines.push(`<span class="tt-ic">${glyph(lens, 13)}</span>${esc(lens.name)}: <b>${esc(lensValueText(lens, v))}</b>${dec}`);
       if (nat) lines.push(nat);
     }
   } else if (o === FOREIGN) {
