@@ -25,6 +25,19 @@ const PROFILES = {
     searchPlaceholder: (hasCities) => (hasCities ? "Search cities & states" : "Search states"),
     // Optional data files (docs/DATA_CONTRACTS.md, "Optional map-layer files") the region's build does not write.
     absentData: [],
+    // Cities and their wording (panels, City View, reports).
+    cityKind: (c) => (c?.metro === false ? "Micropolitan area" : "Metropolitan area"),
+    citiesNoun: "metro and micro areas", // "#3 of 412 metro and micro areas"
+    citiesShort: "Metros", // leaderboard tab
+    smallAreas: "counties", // a city's member areas (cities.json `counties`)
+    smallArea: "County",
+    popSource: "Census population estimates (July 1, today's metro borders). They differ slightly from the ACS count above.",
+    // Stat-row labels. scope: "city" | "state" | "nation"; o: the record (for its kind).
+    homeValueLabel: () => "Median home value",
+    incomeLabel: "Median household income",
+    rentLabel: "Median gross rent / mo",
+    rentBurdenLabel: "Rent ÷ income",
+    rentBurdenTip: "Median gross rent × 12 ÷ median household income.",
   },
   [REGION.AU]: {
     region: REGION.AU,
@@ -44,7 +57,23 @@ const PROFILES = {
     searchPlaceholder: (hasCities) => (hasCities ? "Search cities & states" : "Search states & territories"),
     // DATA_CONTRACTS.md "Other files in AU (M0)": counties.json and every optional map-layer file are not written in
     // AU, so the app does not request them (no 404s). Drop a name here when the AU pipeline starts writing it.
-    absentData: ["counties", "citizens", "districts", "infrastructure", "trade", "military", "wonders", "disasters"],
+    // citizens.json is written from M1 (DATA_CONTRACTS.md "AU M1").
+    absentData: ["counties", "districts", "infrastructure", "trade", "military", "wonders", "disasters"],
+    // Cities: the 8 Greater Capital City Statistical Areas and Significant Urban Areas (cities.json `kind`).
+    cityKind: (c) => (c?.kind === "gccsa" ? "Greater Capital City" : c?.kind === "sua" ? "Significant Urban Area" : "City"),
+    citiesNoun: "cities",
+    citiesShort: "Cities",
+    smallAreas: "SA2 areas", // cities.json `counties` holds ABS SA2 codes in AU
+    smallArea: "SA2",
+    popSource: "ABS Estimated Resident Population (30 June, on the 2021 ASGS borders). Census counts (the citizen mix, jobs and incomes) are from Census night 2021, so they differ from these.",
+    // home_value: the capitals' ABS median established-house price; states' ABS mean dwelling price; other cities
+    // null ("–"). Mortgage repayments are a different measure and never shown under this label.
+    homeValueLabel: (scope, o) => (scope === "state" || scope === "nation" ? "Mean dwelling price"
+      : o?.kind === "gccsa" ? "Median house price (established)" : "Median house price"),
+    incomeLabel: "Median household income / yr",
+    rentLabel: "Median rent / month",
+    rentBurdenLabel: "Renters paying more than 30% of income",
+    rentBurdenTip: "ABS Census 2021: renting households whose rent is more than 30% of household income.",
   },
 };
 
@@ -97,3 +126,30 @@ export const landCover = (k) => PCT_COVER[current.region]?.[k] || null;
 /** The source id the land-cover shares come from (sources.json), and the bare-ground wording for "other". */
 export const landSource = () => (current.region === REGION.AU ? "dea_land_cover" : "nlcd");
 export const landOtherLabel = () => (current.region === REGION.AU ? "Other (bare ground, rock, sand and dry lake beds)" : "Other (barren rock, sand, ice)");
+
+// --- dates ------------------------------------------------------------------------------------------------------------
+// AU GDP is by financial year: gdp_year is the year it ends (2026 → "2025–26", DATA_CONTRACTS.md "AU M1"). The US
+// keeps calendar years.
+export function gdpYearLabel(y) {
+  if (!Number.isFinite(+y) || y === null || y === "") return "";
+  return current.region === REGION.AU ? `${+y - 1}–${String(+y % 100).padStart(2, "0")}` : String(y);
+}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-10" → "Oct 2026" (any other text is returned as it is). */
+export function monthLabel(period) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(period || ""));
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${MONTHS[+m[2] - 1]} ${m[1]}` : String(period || "");
+}
+/** A Labour Force rate's label from `unemployment_latest`: "Oct 2026 (trend)". */
+export const labourForceLabel = (ul) =>
+  `${monthLabel(ul?.period) || "latest"}${ul?.basis ? ` (${String(ul.basis).toLowerCase()})` : ""}`;
+
+/** A city's official name for a header under its kind: AU "Greater Sydney · GCCSA" (the ABS name without the
+ * "(Greater Capital City Statistical Area)" suffix the kind heading already says); US: cities.json `full`. */
+export function cityOfficial(c) {
+  const full = String(c?.full || "");
+  if (current.region !== REGION.AU) return full;
+  const base = full.replace(/\s*\((Greater Capital City Statistical Area|Significant Urban Area)\)\s*$/i, "").trim();
+  const tag = c?.kind === "gccsa" ? "GCCSA" : c?.kind === "sua" ? "SUA" : "";
+  return base ? `${base}${tag ? ` · ${tag}` : ""}` : full;
+}

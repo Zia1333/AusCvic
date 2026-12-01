@@ -157,7 +157,7 @@ export function mount(ctx) {
   const fHost = document.createElement("div");
   let fLevel = "states";
   if (fBody) {
-    segmented(fBody, { label: "Areas", value: fLevel, options: [{ value: "states", label: "States" }, { value: "metros", label: "Metros" }], onChange: (v) => { fLevel = v; drawFood(); } });
+    segmented(fBody, { label: "Areas", value: fLevel, options: [{ value: "states", label: au ? L().statesLabel : "States" }, { value: "metros", label: L().citiesShort }], onChange: (v) => { fLevel = v; drawFood(); } });
     fBody.appendChild(fHost);
   }
   function drawFood() {
@@ -170,14 +170,14 @@ export function mount(ctx) {
       onHover: (r) => link.hover(r ? rowsHighlight(lv, [r.row]) : null),
       onClick: (r) => lv.focus(r.row),
     });
-    if (fLevel === "metros") fHost.insertAdjacentHTML("beforeend", `<p class="adv-note">Metros of 100K+ people.</p>`);
+    if (fLevel === "metros") fHost.insertAdjacentHTML("beforeend", `<p class="adv-note">${au ? "Cities" : "Metros"} of 100K+ people.</p>`);
   }
   if (fBody) drawFood();
 
   if (au) {
     // Caveats from world.json itself (tables.notes.cover and the cropland rule), so they follow the build.
     const cropRule = (w.raw.tables?.cover || []).find((t) => t.key === "cropland")?.rule;
-    el.insertAdjacentHTML("beforeend", sourcesHtml(data, [landSource()], [
+    el.insertAdjacentHTML("beforeend", sourcesHtml(data, [landSource(), ...(hasFood ? app.data.sources.filter((x) => /census of population and housing/i.test(x.title || "") && !/place of work|working population/i.test(`${x.title || ""} ${x.used_for || ""}`)).map((x) => x.id) : [])], [
       w.raw.tables?.notes?.cover, cropRule && `Cropland: ${cropRule}`,
     ].filter(Boolean).map(esc)));
   } else {

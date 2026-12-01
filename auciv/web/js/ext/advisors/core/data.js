@@ -7,7 +7,7 @@
 //   field = {key, label, format, unit, higher_is, source, description, lens?, group, derived?}
 import { fin, ratio } from "./util.js";
 import { frameBox } from "./frame.js";
-import { landKeys, landLabel, landColor, landSource, landOtherLabel } from "../../../app/locale.js";
+import { landKeys, landLabel, landColor, landSource, landOtherLabel, L } from "../../../app/locale.js";
 
 const COUNTY_LENS = {
   density: "density", income: "income", home_value: "home", poverty: "poverty", median_age: "age", foreign_born: "foreign_born",
@@ -190,7 +190,7 @@ export function buildData(app) {
   const landFields = LAND_KEYS.map((k) => F(`land_${k}`, landLabel(k), "pct", { unit: "share of land", source: landSrc, group: "Land", description: `Share of the land in ${landLabel(k).toLowerCase()} (${landSrcName}, mean over the area's hexes).`, lens: k === "forest" ? "forest" : k === "developed" ? "developed" : null }));
   const energyField = F("energy_mw", "Mapped power", "mw", { unit: "MW of mapped sites", source: "eia_860m", group: "Energy", description: "Capacity of the power sites mapped as resources (each type above its size threshold): not the total generating capacity." });
   const states_ = makeLevel({
-    id: "states", label: "States", noun: "state",
+    id: "states", label: L().region === "au" ? L().statesLabel : "States", noun: L().region === "au" ? L().stateNoun : "state",
     rows: stateRows,
     fields: [F("name", "State", "text", { group: "Name" }), ...econFields("acs_1yr"), ...rollupFields(), F("land_km2", "Land area", "km2", { unit: "km²", source: "census_gazetteer", group: "Land", derived: true }), ...landFields, energyField],
     highlight: (rows) => ({ states: new Set(rows.map((r) => r.ref)) }),
@@ -209,7 +209,7 @@ export function buildData(app) {
   }));
   const metroByCity = new Map(metroRows.map((r) => [r.ref, r]));
   const metros = makeLevel({
-    id: "metros", label: "Metros", noun: "metro",
+    id: "metros", label: L().citiesShort, noun: L().region === "au" ? "city" : "metro",
     rows: metroRows,
     fields: [F("name", "Metro", "text", { group: "Name" }), F("states", "States", "text", { group: "Name" }), F("kind", "Type", "text", { group: "Name", description: "Metropolitan (50,000+ urban core) or micropolitan area (OMB)." }), ...econFields("acs_1yr"), ...rollupFields(), F("land_km2", "Land area", "km2", { unit: "km²", source: "census_gazetteer", group: "Land", derived: true }), energyField],
     highlight: (rows, o = {}) => {

@@ -16,8 +16,10 @@ export function renderTopbar(nation) {
   el.innerHTML = items.join("");
   // When the bar is too narrow for every yield (narrow desktops and phones), the row scrolls on its own; a fade on
   // the right edge shows there is more.
-  const check = () => el.classList.toggle("clipped", el.scrollWidth > el.clientWidth + 1);
+  // The fade goes once the row is scrolled to its end (the last stat is then whole).
+  const check = () => el.classList.toggle("clipped", el.scrollWidth > el.clientWidth + 1 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
   if (typeof ResizeObserver === "function") new ResizeObserver(check).observe(el);
+  el.addEventListener("scroll", check, { passive: true });
   check();
   installMoreMenu(document.getElementById("topbar"));
   document.getElementById("turn").innerHTML = `Turn <b>${esc(nation.year ?? "")}</b> · ${esc(nation.vintage || "")}`;

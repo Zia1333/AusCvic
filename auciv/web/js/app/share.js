@@ -252,6 +252,8 @@ export function initShare(opts) {
     if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false);
   });
   window.addEventListener("resize", () => !pop.hidden && position());
+  // A link pasted or Back/Forward also changes the view the popover was opened on.
+  for (const ev of ["hashchange", "popstate"]) window.addEventListener(ev, () => close(false));
 
   pop.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-act]");

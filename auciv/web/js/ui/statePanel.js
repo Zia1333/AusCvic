@@ -68,8 +68,12 @@ export function openStatePanel(idx, ctx) {
   const rankNote = loc.region === "au"
     ? `Ranks are among the ${count} ${loc.statesNoun} (1 = largest).`
     : `Ranks are among the ${count} mapped states + DC (1 = largest).`;
+  // AU: the Labour Force rate is credited when the panel shows it (states.json unemployment_latest.source, an id).
+  const lf = loc.region === "au" && st.unemployment_latest?.source
+    ? (ctx.sources || []).find((s) => s.id === st.unemployment_latest.source) : null;
   const foot = hasStats
-    ? `Source: ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}. ${rankNote}`
+    ? `Source: ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}${lf ? `; latest unemployment: ${esc(lf.title)}` : ""}. ${rankNote}${
+      loc.region === "au" ? ` Census figures are for ${esc(String(nation.census_year || 2021))}; population is the ERP.` : ""}`
     : `Statistics: ${esc(nation.vintage || "not in this data build")}.${src ? ` Land cover: ${esc(src.vintage || src.title)}.` : ""}`;
 
   showPanel({
@@ -81,9 +85,9 @@ export function openStatePanel(idx, ctx) {
     headExtra: hasPop ? popLine(st, growthSpan(st, n)) : "",
     sections: [
       hasYields
-        ? { title: `Yields · rank among ${esc(loc.statesNoun)}`, html: `<div class="yield-grid">${yieldGrid(nation, st.yields, st.ranks, count)}</div>` }
+        ? { title: `Yields · rank among ${esc(loc.statesNoun)}`, html: `<div class="yield-grid">${yieldGrid(nation, st.yields, st.ranks, count, st, loc.region === "au" ? loc.statesNoun : undefined)}</div>` }
         : st.yields && { title: "Yields", html: `<div class="yield-grid">${yieldGrid(nation, st.yields, null, count)}</div><p class="muted">${pending}</p>` },
-      hasHousing && { title: "Amenities &amp; Housing", html: amenities(st, n) + gdpRow(st) },
+      hasHousing && { title: "Amenities &amp; Housing", html: amenities(st, n, "state") + gdpRow(st) },
       hasJobs && { title: "Top industries · where people work", html: industries(st, nation, 8) },
       !hasStats && !st.yields && { title: "Statistics", html: `<p class="muted">Population, yields, housing and industries: ${pending}</p>` },
       landHtml && { title: "Land cover", html: landHtml },
