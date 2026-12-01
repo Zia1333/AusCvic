@@ -50,7 +50,7 @@ export const CATEGORY_COLOR = {
 const AU_COLOR = {
   workforce: {
     managers: "#2c3e66", professionals: "#2f7f86", technicians_trades: "#e8792b", community_personal: "#9a3a3a",
-    clerical_admin: "#3f7a4a", sales: "#c4587a", machinery_drivers: "#44658f", labourers: "#a08048",
+    clerical_admin: "#3f7a4a", sales: "#c4587a", machinery_drivers: "#6a4c9c", labourers: "#a08048",
   },
   age: { child: "#7cc4e8", young: "#5fae6a", midlife: "#c08a4a", elder: "#a8a4b8" },
   commute: { drove_alone: "#c0503a", carpool: "#d0a040", transit: "#3a8ad0", walk: "#5fae6a", other: "#9a6ac4", home: "#7f8c99" },

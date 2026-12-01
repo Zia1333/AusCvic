@@ -108,7 +108,7 @@ const PHRASE_AU = {
   nativity: {
     australia: ["was born in Australia", "were born in Australia"],
     english_speaking: ["was born in a main English-speaking country (UK, NZ, Ireland, USA, Canada, South Africa)", "were born in a main English-speaking country (UK, NZ, Ireland, USA, Canada, South Africa)"],
-    other_overseas: ["was born in another country overseas", "were born in another country overseas"],
+    other_overseas: ["was born overseas, outside the main English-speaking countries", "were born overseas, outside the main English-speaking countries"],
   },
 };
 const SHORT_AU = {
@@ -118,6 +118,12 @@ const SHORT_AU = {
   education: { no_qualification: "None", certificate: "Certificate", diploma: "Diploma", bachelors: "Bachelor", postgraduate: "Postgraduate" },
   nativity: { australia: "Australia", english_speaking: "English-speaking countries", other_overseas: "Other overseas" },
 };
+// AU names for a category when it is the standout (the file's label can read wider than the category: other_overseas
+// is not "born in another country", which would include the English-speaking countries).
+const STANDOUT_AU = {
+  nativity: { australia: "Born in Australia", english_speaking: "Born in a main English-speaking country", other_overseas: "Born in a non-English-speaking country" },
+};
+const standoutLabel = (row, k, fallback) => (au() && STANDOUT_AU[row]?.[k]) || fallback || k;
 const phrase = (row, k) => (au() && PHRASE_AU[row]?.[k]) || PHRASE[row]?.[k];
 const short = (row, k, fallback) => (au() && SHORT_AU[row]?.[k]) || SHORT[row]?.[k] || fallback || k;
 
@@ -210,7 +216,7 @@ export function citizensHtml(m, data) {
   const topRow = topRow0 && rowDef(topRow0);
   const great = top && topRow ? `<div class="cv-great" style="--fc:${esc(categoryColor(top.row, top.key))}">
       <span class="cv-great-fig" data-great="${esc(top.row)}|${esc(top.key)}" aria-hidden="true"></span>
-      <div><small>Standout citizens</small><b>${esc(label[top.row]?.[top.key] || top.key)}</b>
+      <div><small>Standout citizens</small><b>${esc(standoutLabel(top.row, top.key, label[top.row]?.[top.key]))}</b>
       <span>${pct(top.share, 1)} of ${esc(topRow.noun[1])} here, ${pct(top.national, 1)} nationally: ${top.ratio.toFixed(1)}× the ${adj()} share.</span></div></div>` : "";
 
   const rows = ROWS.map(rowDef).map((rd) => {
