@@ -30,6 +30,17 @@ def financial_year(d) -> str:
     return f"{d.year - 1}–{d.year % 100:02d}"
 
 
+def chain_volume(series: dict) -> dict[str, float]:
+    """{FY end year: $m} of an annual chain volume series (dates are the June ending each financial year)."""
+    return {str(d.year): v for d, v in series["values"] if v is not None}
+
+
+def quarter_text(q: str) -> str:
+    """ "2026-Q3" (machine) → "September Quarter 2026" (the ABS's own wording, for vintages)."""
+    y, n = q.split("-Q")
+    return f"{['March', 'June', 'September', 'December'][int(n) - 1]} Quarter {y}"
+
+
 def quarter(d) -> str:
     return f"{d.year}-Q{(d.month - 1) // 3 + 1}"
 
@@ -78,11 +89,13 @@ class AbsStateAccounts(Source):
         homepage="https://www.abs.gov.au/statistics/economy/national-accounts/australian-national-accounts-state-accounts/2025-26-financial-year",
         license=ABS_LICENCE,
         description="Gross state product and industry gross value added by ANZSIC division, current prices, financial "
-        "year 2025–26 (cat. 5220.0, released 18 November 2026; the latest year is revised in later releases). States' "
+        "year 2025–26 (cat. 5220.0, released 18 November 2026; the latest year is revised in later releases), and GSP "
+        "and GDP in chain volume measures (real) for every year from 1989–90. States' "
         "Gold is the published GSP; cities' Gold is an estimate that shares each industry's state output by Census "
         "2021 jobs at the place of work.",
         used_for=["Gold (GDP): states and Australia", "≈ City GDP",
-                  "Economy: ≈ GDP by industry (each state's gross value added by industry)"],
+                  "Economy: ≈ GDP by industry (each state's gross value added by industry)",
+                  "Economy: real growth over time (GSP and GDP chain volume measures, every year from 1989–90)"],
     )
 
     def fetch(self, force=False):
@@ -100,8 +113,13 @@ class AbsStateAccounts(Source):
                 raise ValueError(f"{a}: GSP {s['gsp']} in its workbook vs {gsp} in 5220001")
         fy = financial_year(d)
         print(f"    {fy}: Australia GDP {gdp:,.0f} $m; states sum {sum(s['gsp'] for s in states.values()):,.0f} $m")
-        return {"vintage": f"State Accounts {fy} (current prices)", "_files": [GSP_FILE, *STATE_FILES.values()],
-                "year": fy, "year_end": d.year, "gdp_aus": gdp, "states": states}
+        cvm = {"AUS": chain_volume(find_series(allstates, r"^Australia ; Gross domestic product: Chain volume measures ;$"))}
+        for name, abbr in STATE_NAMES.items():
+            cvm[abbr] = chain_volume(find_series(allstates, rf"^{name} ; Gross state product: Chain volume measures ;$"))
+        print(f"    chain volume GSP/GDP: {min(cvm['AUS'])}–{max(cvm['AUS'])} (FY end years)")
+        return {"vintage": f"State Accounts {fy} (current prices; chain volume measures)",
+                "_files": [GSP_FILE, *STATE_FILES.values()],
+                "year": fy, "year_end": d.year, "gdp_aus": gdp, "states": states, "cvm": cvm}
 
 
 class AbsLabourForce(Source):
@@ -171,5 +189,5 @@ class AbsDwellingPrices(Source):
             raise ValueError(f"dwelling price series end in different quarters: {sorted(when)}")
         q = quarter(when.pop())
         print(f"    {q}: mean {mean}; capital median houses {median}")
-        return {"vintage": f"Total Value of Dwellings, {q}", "_files": DW_FILES, "period": q, "mean": mean,
+        return {"vintage": f"Total Value of Dwellings, {quarter_text(q)}", "_files": DW_FILES, "period": q, "mean": mean,
                 "median_house": median}

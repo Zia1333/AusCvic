@@ -45,6 +45,7 @@
    "estimates": [
     "point"
    ],
+   "locality": "FIXTURE locality 1",
    "county": "318021582",
    "cbsa": "3017",
    "state": "QLD",
@@ -65,6 +66,7 @@
    "estimates": [
     "point"
    ],
+   "locality": "FIXTURE locality 2",
    "county": "507051313",
    "cbsa": "5GPER",
    "state": "WA",
@@ -85,6 +87,7 @@
    "estimates": [
     "point"
    ],
+   "locality": "FIXTURE locality 3",
    "county": "310041304",
    "cbsa": "3GBRI",
    "state": "QLD",
@@ -105,6 +108,7 @@
    "estimates": [
     "point"
    ],
+   "locality": "FIXTURE locality 4",
    "county": "801041046",
    "cbsa": null,
    "state": "ACT",

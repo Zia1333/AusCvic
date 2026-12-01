@@ -1,0 +1,11 @@
+# Documented point overrides for airports that BITRE lists but Geoscience Australia's 2012 terminal file lacks, where a
+# locality point would put the airport in the wrong hex (docs/DATA_CONTRACTS.md "AU M4" › Airport points).
+# Moranbah: its ABS locality (SAL) covers 3,047 km² and its centroid lies 25.6 km from the airfield. The point below
+# is the area centroid of the "Moranbah Aerodrome" polygon (pfi 113008000000038, operational, civil) in the
+# Queensland Government's "Airport areas" layer (Transport features - Queensland series, CC BY 4.0,
+# https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Transportation/OtherTransport/MapServer/175),
+# computed by auciv on 2026-12-01. Attribution: © State of Queensland (Department of Natural Resources and Mines,
+# Manufacturing and Regional and Rural Development) 2026, CC BY 4.0.
+# Olympic Dam needs none: 282 of its locality's 284 km², and all of Roxby Downs, lie in one hex (8347).
+bitre_name,lon,lat,reference
+MORANBAH,148.07536,-22.05960,Queensland Government Airport areas: Moranbah Aerodrome (polygon centroid)

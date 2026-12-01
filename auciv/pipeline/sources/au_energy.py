@@ -14,6 +14,7 @@ import json
 import zipfile
 
 from ..core.source import Source, SourceInfo
+from ..core.text import day_text
 from ..core.text import month_name
 
 GA_LICENCE = "CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))"
@@ -47,6 +48,12 @@ def _num(v):
     except (TypeError, ValueError):
         return None
 
+
+# AEMO's copyright permissions page, read in a browser on 2026-12-01 (scripts cannot open it), quoted verbatim.
+AEMO_LICENCE = ("AEMO copyright. \"AEMO confirms its general permission for anyone to use AEMO Material for any purpose, "
+                "but only with accurate and appropriate attribution of the relevant AEMO Material and AEMO as its "
+                "author.\" (https://aemo.com.au/privacy-and-legal-notices/copyright-permissions, read 1 Dec 2026). "
+                "Source: Australian Energy Market Operator (AEMO), {dataset}, accessed 2026-12-01.")
 
 class GaMajorPowerStations(Source):
     info = SourceInfo(
@@ -130,9 +137,7 @@ class NemwebRegistration(Source):
         title="MMSDM monthly archive: participant registration tables (NEM)",
         publisher="Australian Energy Market Operator (AEMO)",
         homepage="https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/",
-        license="AEMO copyright; AEMO's copyright permissions are reported to allow use for any purpose with "
-        "attribution (UNVERIFIED: the permissions page could not be opened). Source: AEMO, MMSDM participant "
-        "registration data.",
+        license=AEMO_LICENCE.format(dataset="MMSDM monthly archive, participant registration tables (NEM)"),
         description="Dispatchable units of the National Electricity Market with their start and end dates, region, "
         "station, energy source and registered capacity (tables DUDETAILSUMMARY, DUDETAIL, GENUNITS, DUALLOC, STATION). "
         "A unit operates when its registration has not ended; no coordinates.",
@@ -189,8 +194,7 @@ class WemFacilities(Source):
         title="Wholesale Electricity Market (WA): registered facilities",
         publisher="Australian Energy Market Operator (AEMO), WA",
         homepage="https://data.wa.aemo.com.au/#facilities",
-        license="AEMO copyright; AEMO's copyright permissions are reported to allow use for any purpose with "
-        "attribution (UNVERIFIED: the permissions page could not be opened). Source: AEMO, WEM facilities.",
+        license=AEMO_LICENCE.format(dataset="Wholesale Electricity Market (WA) registered facilities"),
         description="The generating, storage and load facilities registered in Western Australia's Wholesale "
         "Electricity Market (South West Interconnected System), with participant and system size (MW). A station is "
         "operating when one of its facilities is registered; no coordinates or fuel.",
@@ -212,7 +216,8 @@ class WemFacilities(Source):
         if len(fac) < 100:
             raise ValueError(f"only {len(fac)} WEM facilities (expected about 180)")
         print(f"    {len(fac)} facilities (extracted {extracted})")
-        return {"vintage": f"AEMO WEM facilities (extracted {extracted})", "_files": [WEM_FILE],
+        return {"vintage": f"AEMO WEM facilities (extracted {day_text(extracted) if extracted else 'date unknown'})",
+                "_files": [WEM_FILE],
                 "extracted": extracted, "facilities": fac}
 
 
@@ -249,8 +254,9 @@ class LngPlants(Source):
         homepage="https://www.ga.gov.au/digital-publication/aecr2026",
         license="Curated by auciv from public knowledge of the plants' locations; no third-party data is reproduced",
         description="The operating LNG export plants in Australia, a hand-made list: no open national dataset of LNG "
-        "plants with coordinates exists. Positions are hand-placed at each plant's site from the locality and are "
-        "approximate (≈). No capacity is given: none is published under an open licence.",
+        "plants with coordinates exists. A curated list with no file: it lives in the pipeline code "
+        "(pipeline/sources/au_energy.py), so no download is cited. Every position is approximate (≈), hand-placed "
+        "at the plant's site from the locality. No capacity is given: none is published under an open licence.",
         used_for=["Resources: LNG export plants (curated, positions ≈, no capacities)"],
     )
 
@@ -261,4 +267,4 @@ class LngPlants(Source):
         plants = [{**{k: v for k, v in p.items() if k != "wa"}, "mtpa": None, "offshore": bool(p.get("offshore"))}
                   for p in LNG_PLANTS]
         print(f"    {len(plants)} plants (curated)")
-        return {"vintage": "Curated list (Dec 2026)", "_files": [], "plants": plants}
+        return {"vintage": "Curated list, Dec 2026 (no file; positions ≈)", "_files": [], "plants": plants}

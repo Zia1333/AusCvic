@@ -237,9 +237,12 @@ def military():
     items = []
     for name, comp, lon, lat, st in BASES:
         s = site(name, lon, lat, st, "locality", "defence_bases")
+        fields = {k: v for k, v in s.items() if k != "name"}
+        fields = {**{k: fields[k] for k in ("x", "y", "cell", "point_basis", "estimates")},
+                  "locality": f"FIXTURE locality {len(items) + 1}",
+                  **{k: fields[k] for k in ("county", "cbsa", "state", "source")}}
         items.append({"id": slug(name), "name": name, "component": comp, "joint": comp == "joint",
-                      "status": "act", "tier": "major", **{k: v for k, v in s.items() if k != "name"},
-                      "ref": DIRECTORY})
+                      "status": "act", "tier": "major", **fields, "ref": DIRECTORY})
     return {
         "_fixture": FIXTURE,
         "version": 1,
