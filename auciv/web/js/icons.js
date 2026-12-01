@@ -487,15 +487,16 @@ const RAW = {
         'M9.2 3.9h1.2v16.2H9.2Z' + 'M12.4 3.9h1.2v16.2h-1.2Z' + 'M15.6 3.9h1.2v16.2h-1.2Z'),
     ],
   },
-  // Iron ore (STYLE_AU 5.2): an open pit seen in section, its benches stepping down in terraces, with one ore lump
-  // on the rim. Original drawing; not a train, not a steel beam.
+  // Iron ore (STYLE_AU 5.2): an open pit seen in section, three thick benches stepping down in terraces, the pit
+  // itself left dark and the ground behind in the second tone, with one ore lump on the rim. Original drawing; not a
+  // train, not a steel beam.
   'r-iron': {
     bg: '#a5482a',
     paths: [
-      T(poly([[5.4, 9.6], [18.6, 9.6], [18.6, 12.4], [15.8, 12.4], [15.8, 15.2], [13.2, 15.2], [13.2, 17.6], [10.8, 17.6], [10.8, 15.2], [8.2, 15.2], [8.2, 12.4], [5.4, 12.4]])),
-      F(poly([[1.4, 9.6], [5.4, 9.6], [5.4, 12.4], [8.2, 12.4], [8.2, 15.2], [10.8, 15.2], [10.8, 17.6], [13.2, 17.6], [13.2, 15.2], [15.8, 15.2], [15.8, 12.4], [18.6, 12.4], [18.6, 9.6], [22.6, 9.6], [22.6, 21.6], [1.4, 21.6]])),
-      F(poly([[3, 8.4], [4.2, 5.6], [7, 4.6], [9, 6.2], [8.6, 8.4]])),
-      D('M2.4 19.4h19.2', 0.9),
+      T(poly([[1.4, 7.6], [4.4, 7.6], [4.4, 11], [7.4, 11], [7.4, 14.4], [10.2, 14.4], [10.2, 17.8], [13.8, 17.8], [13.8, 14.4],
+        [16.6, 14.4], [16.6, 11], [19.6, 11], [19.6, 7.6], [22.6, 7.6], [22.6, 21.6], [1.4, 21.6]])),
+      S('M1.2 7.6h3.2v3.4h3v3.4h2.8v3.4h3.6v-3.4h2.8V11h3V7.6h3.2', 2.8),
+      F(poly([[5.6, 6.4], [6.6, 3.4], [9.6, 2.4], [11.6, 4.2], [11, 6.4]])),
     ],
   },
   'r-platinum': {
@@ -536,14 +537,15 @@ const RAW = {
       D('M5.2 12.6a3.8 3.8 0 0 1 2.6-1.8M15 15a2.8 2.8 0 0 1 1.8-1.3M12.6 5.4a2.4 2.4 0 0 1 1.6-1.2', 1),
     ],
   },
-  // Nickel: a refined cathode sheet hanging from its bar (not a coin: coins mean the Gold yield).
+  // Nickel: a stack of three refined nickel briquettes (rounded squares), two below and one on top. Not a coin (coins
+  // mean the Gold yield) and not round pebbles (bauxite).
   'r-nickel': {
     bg: '#4f6a5e',
     paths: [
-      T('M7 3.4h1.6v4.4H7Z' + 'M15.4 3.4H17v4.4h-1.6Z'),
-      F(rrect(1.8, 1.6, 20.4, 2.6, 1)),
-      F(rrect(4.4, 7.4, 15.2, 14.8, 1.2)),
-      D(circle(8.4, 12, 0.9) + circle(12.6, 10.8, 0.9) + circle(15.8, 14.2, 0.9) + circle(9.6, 17.4, 0.9) + circle(14, 18.6, 0.9), 0.9),
+      F(rrect(2.4, 13, 8.8, 8.4, 2.4)),
+      F(rrect(12.8, 13, 8.8, 8.4, 2.4)),
+      F(rrect(7.6, 3.4, 8.8, 8.4, 2.4)),
+      D('M4.6 15.4a2 2 0 0 1 1.8-1.2M15 15.4a2 2 0 0 1 1.8-1.2M9.8 5.8a2 2 0 0 1 1.8-1.2', 1),
     ],
   },
   // Lithium: a battery outline holding three hexagonal crystals (spodumene); not the battery-storage glyph.
@@ -567,20 +569,16 @@ const RAW = {
       S('M13.6 17.6v-6.8M13.6 13a2.5 2.5 0 0 1 5 0v4.6', 2.2),
     ],
   },
+  // Uranium (STYLE_AU 5.2): an ore lump with three small orbit arcs around it. No hazard trefoil.
   'r-uranium': {
-    bg: '#3a6b1f',
+    bg: '#9aa63a',
     paths: [
-      T(circle(12, 12, 11) + circle(12, 12, 10.2)),
-      F(circle(12, 12, 2)),
-      ...[0, 120, 240].map((a) => {
-        const r1 = 3.4, r2 = 10.2, h = 30;
-        const p = (r, d) => {
-          const t = ((a - 90 + d) * Math.PI) / 180;
-          return [12 + Math.cos(t) * r, 12 + Math.sin(t) * r];
-        };
-        const [ax, ay] = p(r1, -h), [bx, by] = p(r2, -h), [cx2, cy2] = p(r2, h), [dx, dy] = p(r1, h);
-        return F(`M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}A${r2} ${r2} 0 0 1 ${f(cx2)} ${f(cy2)}L${f(dx)} ${f(dy)}A${r1} ${r1} 0 0 0 ${f(ax)} ${f(ay)}Z`);
-      }),
+      F(poly([[6.6, 15.4], [7.8, 10.4], [11.4, 8.2], [15.8, 9.2], [17.6, 13.2], [16.2, 17.8], [11.6, 19.2], [8, 18.4]])),
+      S('M3.6 10.2A9.4 9.4 0 0 1 9.4 3.2', 1.6),
+      S('M18.4 4.8A9.4 9.4 0 0 1 21.4 12.6', 1.6),
+      S('M17.4 20.6A9.4 9.4 0 0 1 6.4 20.4', 1.6),
+      F(circle(9.4, 3.2, 1.3) + circle(21.4, 12.6, 1.3) + circle(6.4, 20.4, 1.3)),
+      D('M9.6 11.2l2.4 2.8 3.4-1.6M12 14l-.6 3.4', 1),
     ],
   },
   'r-oil': {
