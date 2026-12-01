@@ -179,8 +179,9 @@ export function countiesTable(m, data) {
     const n = (c.counties || []).length;
     return `<p class="muted cv-note">${esc(c.name)} is made of ${n} ABS Statistical Area Level 2 (SA2) area${n === 1 ? "" : "s"}${
       c.kind === "gccsa" ? ", the whole Greater Capital City Statistical Area" : c.kind === "sua" ? ", the whole Significant Urban Area" : ""}. The table of
-      each area's people, density and income comes in a later milestone, with the small-area lenses.</p>`;
+      each area's people, density and income is not in this data build yet: it comes with the small-area (SA2) data.</p>`;
   }
+  if (L().region === "au") return sa2Table(m, data);
   if (!data || !Array.isArray(data.rows)) return `<p class="muted cv-note">County table not available.</p>`;
   const col = Object.fromEntries(data.columns.map((k, j) => [k, j]));
   const want = new Set(c.counties || []);
@@ -197,6 +198,32 @@ export function countiesTable(m, data) {
       <span role="cell">${money(r[col.income])}</span></div>`).join("")}
     ${rows.length > show.length ? `<p class="muted cv-note">and ${rows.length - show.length} more.</p>` : ""}
     <p class="cv-note">ACS 5-year county estimates${vint}.</p>
+  </div>`;
+}
+
+// AU (DATA_CONTRACTS.md "AU M2"): the city's member SA2s from counties.json, biggest first, as the reference's member
+// county table (people, density, income). The first 8 show; the rest open with "Show all".
+const SA2_SHOWN = 8;
+function sa2Table(m, data) {
+  const c = m.city;
+  const col = Object.fromEntries(data.columns.map((k, j) => [k, j]));
+  const want = new Set(c.counties || []);
+  const rows = data.rows.filter((r) => want.has(r[col.geoid])).sort((a, b) => (b[col.population] || 0) - (a[col.population] || 0));
+  if (!rows.length) return `<p class="muted cv-note">None of ${esc(c.name)}'s ${want.size} SA2 areas is in the small-area table.</p>`;
+  const maxPop = rows[0][col.population] || 1;
+  const dens = (v) => (v == null || !Number.isFinite(v) ? "–" : v >= 10 ? int(v) : v.toFixed(1));
+  const row = (r, k) => `<div class="cv-cr" role="row"${k >= SA2_SHOWN ? " data-ct-more hidden" : ""}>
+      <span role="cell" class="cv-cn" title="SA2 ${esc(r[col.geoid])}">${esc(r[col.name])}${bar((r[col.population] || 0) / maxPop, "var(--sc, #c9a45c)")}</span>
+      <span role="cell">${r[col.population] != null ? compact(r[col.population]) : "–"}</span><span role="cell">${dens(r[col.density])}</span>
+      <span role="cell">${money(r[col.income])}</span></div>`;
+  const more = rows.length - Math.min(SA2_SHOWN, rows.length);
+  const missing = want.size - rows.length;
+  return `<div class="cv-ctable cv-ctable-au" role="table" aria-label="Member SA2 areas of ${esc(c.name)}">
+    <div class="cv-cr cv-cr-h" role="row"><span role="columnheader">SA2</span><span role="columnheader">People</span><span role="columnheader" title="People per km² (area includes inland water)">/km²</span><span role="columnheader" title="Median household income per year">Income</span></div>
+    ${rows.map(row).join("")}
+    ${more ? `<button type="button" class="cv-more" data-ct-all aria-expanded="false">Show all ${rows.length}</button>` : ""}
+    ${missing > 0 ? `<p class="muted cv-note">${missing} of the city's ${want.size} SA2 areas are not in the small-area table.</p>` : ""}
+    <p class="cv-note">ABS Statistical Areas Level 2 (SA2)${data.vintage ? `: ${esc(fyDash(data.vintage))}` : ""}. People are the estimated resident population; income is the Census median household income per year.</p>
   </div>`;
 }
 
@@ -479,6 +506,14 @@ export function render(el, m, h) {
   // Member counties arrive with counties.json (loaded once, on demand).
   const host = el.querySelector("[data-counties]");
   Promise.resolve(h.loadCounties()).then((data) => {
-    if (host.isConnected) host.innerHTML = countiesTable(m, data);
-  }, () => { if (host.isConnected) host.innerHTML = `<p class="muted cv-note">County table not available.</p>`; });
+    if (!host.isConnected) return;
+    host.innerHTML = countiesTable(m, data);
+    const all = host.querySelector("[data-ct-all]");
+    if (all) all.onclick = () => {
+      const open = all.getAttribute("aria-expanded") !== "true";
+      host.querySelectorAll("[data-ct-more]").forEach((r) => (r.hidden = !open));
+      all.setAttribute("aria-expanded", String(open));
+      all.textContent = open ? "Show fewer" : `Show all ${host.querySelectorAll(".cv-cr:not(.cv-cr-h)").length}`;
+    };
+  }, () => { if (host.isConnected) host.innerHTML = `<p class="muted cv-note">${L().region === "au" ? "The SA2 table" : "County table"} not available.</p>`; });
 }

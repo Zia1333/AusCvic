@@ -147,6 +147,11 @@
 .cv-cr { display: grid; grid-template-columns: 1fr 52px 48px 56px; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px dashed rgba(201,164,92,.14); font-variant-numeric: tabular-nums; }
 .cv-cr > span:not(:first-child) { text-align: right; }
 .cv-cr-h { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); border-bottom: 1px solid rgba(201,164,92,.3); }
+.cv-ctable-au .cv-cr { grid-template-columns: 1fr 48px 52px 62px; }
+.cv-ctable-au .cv-cr[hidden] { display: none; }
+.cv-more { margin: 6px 0 2px; padding: 3px 10px; font-size: 11px; color: var(--gold-bright); background: rgba(0,0,0,.25);
+  border: 1px solid rgba(201,164,92,.35); border-radius: 3px; cursor: pointer; }
+.cv-more:hover, .cv-more:focus-visible { border-color: var(--gold); }
 .cv-cn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-cn small { color: var(--ink-dim); }
 .cv-cn .cv-bar { margin-top: 3px; height: 3px; }
