@@ -978,9 +978,19 @@ async function main() {
       state.showResources = !state.showResources;
       sync();
       requestDraw();
+      url.schedule();
     };
     sync();
   }
+  // #res=1 / res=0: resources on or off round-trip in shared links (R, the button and app.setShowResources all go
+  // through resBtn). Left out of the hash when the build has no resources; absent = the default (on).
+  url.register("res", {
+    get: () => (hasResources ? (state.showResources ? "1" : "0") : null),
+    set(v) {
+      if (!hasResources || (v !== "1" && v !== "0")) return;
+      if ((v === "1") !== state.showResources) resBtn?.click();
+    },
+  });
   const mmBtn = document.getElementById("btn-minimap");
   if (mmBtn) {
     mmBtn.innerHTML = icon("terrain", "🗺️", { size: 18 });
