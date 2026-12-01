@@ -95,6 +95,11 @@
 }
 .cv-tabs button:hover { color: var(--gold-bright); border-color: rgba(201,164,92,.3); }
 .cv-tabs button.on { color: var(--gold-bright); background: linear-gradient(180deg, rgba(201,164,92,.22), rgba(201,164,92,.06)); border-color: rgba(201,164,92,.55); }
+/* a tab whose data comes in a later milestone: shown, dimmed, not a link */
+.cv-tabs button.later { opacity: .45; cursor: help; }
+.cv-tabs button.later:hover { color: var(--ink-dim); border-color: transparent; }
+.cv-tabs button.later small { font-size: 8px; letter-spacing: .06em; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; line-height: 1.4; }
+.cv-later-note { margin: 8px 18px 0; padding: 6px 9px; font-size: 12px; color: var(--ink-dim); border: 1px dashed rgba(201,164,92,.4); border-radius: 4px; }
 
 /* sections */
 .cv-sec { padding: 12px 18px 6px; }
@@ -426,5 +431,6 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
 /* Narrow phones: icon tabs, with the active one still spelled out, so the strip always fits. */
 @media (max-width: 480px) {
   .cv-tabs button { flex: 1 1 auto; padding: 5px 4px; }
+  .cv-tabs button.later small { display: none; }
   .cv-tabs button:not(.on) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }

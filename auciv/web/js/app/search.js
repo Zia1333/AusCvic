@@ -1,6 +1,7 @@
 // Top-bar search over cities and states: prefix matches first, then word-prefix, then substring; ties by population.
 import { esc, popShort } from "../format.js";
 import { icon } from "../ui/icon.js";
+import { L } from "./locale.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const MAX = 8;
@@ -25,7 +26,8 @@ export function initSearch(opts) {
   const entries = [];
   for (const c of opts.cities || []) {
     entries.push({ kind: "city", city: c, name: c.name, n: norm(c.name), full: norm(c.full), pop: c.population || 0,
-      sub: c.full || "", label: c.name });
+      // AU: a short sub-label ("Greater Capital City · NSW"); the official name still matches the query.
+      sub: L().region === "au" ? [L().cityKind(c), (c.states || []).join("–")].filter(Boolean).join(" · ") : c.full || "", label: c.name });
   }
   (opts.states || []).forEach((s, index) => {
     if (!s) return;
