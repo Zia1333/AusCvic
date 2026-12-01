@@ -187,6 +187,12 @@ def covered_cells(g: Grid, polys_km) -> list[int]:
 # ---------------------------------------------------------------- build
 
 
+def km2(hectares: float) -> float:
+    """Hectares → km², 1 decimal, or 2 decimals under 1 km² (the Opera House is 0.04 km², never 0.0)."""
+    v = hectares / 100
+    return round(v, 2) if v < 1 else round(v, 1)
+
+
 def criteria(row) -> list[str]:
     vals = [v.strip() for f in ("natural", "cultural") for v in (row.get(f) or "").split(",") if v.strip()]
     return sorted(set(vals), key=ROMAN.index)
@@ -256,8 +262,8 @@ def build() -> None:
             "point_basis": basis, "cells": cells if len(cells) >= 2 else None, "components": comps,
             "county": g.sa2_of(cell) if on_map else None, "cbsa": city_of(cell) if on_map else None,
             "state": states[0] if states else None, "states": states,
-            "metrics": {"area_km2": round(sum(r["hectares"] or 0 for r in dec) / 100, 1),
-                        "buffer_km2": round(sum(buf) / 100, 1) if buf else None, "components": len(dec),
+            "metrics": {"area_km2": km2(sum(r["hectares"] or 0 for r in dec)),
+                        "buffer_km2": km2(sum(buf)) if buf else None, "components": len(dec),
                         "extensions": years[1:]},
             "curated": False, "source": "dcceew_world_heritage", "place_note": place_note,
         })

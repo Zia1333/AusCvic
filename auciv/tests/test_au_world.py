@@ -397,7 +397,7 @@ class RegionFlagTest(unittest.TestCase):
                 "abs_sa2_2021", "abs_seifa_2021_sa2", "abs_state_accounts", "abs_ste_2021", "dcceew_world_heritage",
                 "dea_land_cover", "etopo_au", "ga_aimr_2025", "ga_battery_storage", "ga_major_power_stations",
                 "ga_operating_mines_2025", "lng_plants", "natural_earth_au", "nema_drfa_activations",
-                "nemweb_registration", "rdh_rent_affordability"])
+                "nemweb_registration", "rdh_rent_affordability", "wem_facilities"])
             for name in ("au_resources", "au_wonders", "au_districts"):
                 self.assertIn(name, au)
             self.assertIn("au_m1", au)

@@ -335,8 +335,8 @@ def build() -> None:
 
     # nation
     nat = order_econ(econ_row(gcp["aus"]["AUS"], erp["aus"], round(acc["gdp_aus"]) * 1_000_000))
-    nat_ind = {k: sum(state_industries(s)[k] for s in acc["states"].values()) for k in GDP_KEYS}
-    nat.update(economy_fields(split_to_total(nat_ind, nat["gdp"]), []))
+    # Australia = Σ of the states' rows (AU M3, contract): it still adds up to GDP, since the states' GSP add up to it
+    nat.update(economy_fields({k: sum(s["gdp_by_industry"][k] for s in states) for k in GDP_KEYS}, []))
     nat.update(gdp_year=gdp_year, home_value=dw["mean"]["AUS"],
                home_value_basis=basis("mean", dw["period"]), rent_burden=raid(rdh, "aus", ["AUS"]),
                unemployment_latest={"rate": lf["nation_sa"], "period": lf["period"], "basis": "Seasonally Adjusted",

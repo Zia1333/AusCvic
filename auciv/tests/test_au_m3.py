@@ -68,27 +68,32 @@ class EnergyTest(unittest.TestCase):
                         ["C", "END"]])
         self.assertEqual(au_energy.read_mms(data), [{"DUID": "LD01", "END_DATE": "2023/05/01"}])
 
-    def test_nem_station(self):
+    def test_nem_units(self):
+        gas = {"dispatch": "GENERATOR", "sources": ["Natural Gas (Pipeline)"], "region": "SA1",
+               "station_name": "TORRENS ISLAND POWER STATION"}
         units = {
-            "TORRA1": {"station": "TORRIS", "dispatch": "GENERATOR", "sources": ["Natural Gas (Pipeline)"],
-                       "current": False, "registered_mw": 120},
-            "TORRB1": {"station": "TORRIS", "dispatch": "GENERATOR", "sources": ["Natural Gas (Pipeline)"],
-                       "current": True, "registered_mw": 200},
-            "TORNL1": {"station": "TORRIS", "dispatch": "GENERATOR", "sources": ["Natural Gas (Pipeline)"],
-                       "current": True, "registered_mw": 9},
+            "TORRA1": {**gas, "station": "TORRIS", "current": False, "registered_mw": 120},
+            "TORRB1": {**gas, "station": "TORRIS", "current": True, "registered_mw": 200},
+            "TORNL1": {**gas, "station": "TORRIS", "current": True, "registered_mw": 9},
         }
-        self.assertEqual(au_resources.nem_station(units, "TORRIS", r"^TORRA\d$", ("gas",)), (0.0, 0, 1))
-        self.assertEqual(au_resources.nem_station(units, "TORRIS", r"^TORR", ("gas",)), (200.0, 1, 2))  # NL left out
+        self.assertEqual(au_resources.nem_units(units, ("TORRIS",), r"^TORRA\d$", ("gas",)), (0.0, [], 1))
+        self.assertEqual(au_resources.nem_units(units, ("TORRIS",), None, ("gas",)), (200.0, ["TORRB1"], 2))  # no NL
 
-    def test_wa_capacities(self):
-        W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-        cell = lambda t: f"<w:tc><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:tc>"  # noqa: E731
-        rows = [["Project", "Capacity (Mtpa)"], ["PlutoTrain 1", "4.9"], ["Crux", "n.a."]]
-        body = "".join("<w:tr>" + "".join(cell(c) for c in r) + "</w:tr>" for r in rows)
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w") as z:
-            z.writestr("word/document.xml", f'<w:document xmlns:w="{W}"><w:body><w:tbl>{body}</w:tbl></w:body></w:document>')
-        self.assertEqual(au_energy.wa_capacities(out.getvalue()), {"PlutoTrain 1": 4.9})
+    def test_nem_match_sums_every_station_of_the_name(self):
+        hydro = {"dispatch": "GENERATOR", "sources": ["Hydro"], "region": "TAS1", "current": True}
+        units = {"POAT110": {**hydro, "station": "PTINA110", "station_name": "Poatina Power Station", "registered_mw": 100},
+                 "POAT220": {**hydro, "station": "PTINA220", "station_name": "Poatina Power Station", "registered_mw": 200},
+                 "TNPS1": {**hydro, "station": "TARONGN", "station_name": "Tarong North Power Station", "region": "QLD1"},
+                 "TARONG#1": {**hydro, "station": "TARONG", "station_name": "TARONG POWER STATION", "region": "QLD1"}}
+        st = au_resources.nem_match(units, "Poatina", "TAS")
+        self.assertEqual(st, ("PTINA110", "PTINA220"))
+        self.assertEqual(au_resources.nem_units(units, st, None, ("hydro",))[0], 300.0)  # B3: 100 + 200 MW
+        self.assertEqual(au_resources.nem_match(units, "Tarong", "QLD"), ("TARONG",))  # not Tarong North too
+
+    def test_years_and_mine_names(self):
+        self.assertEqual(au_resources._year({"attribute_source_date": 1769731200000}), 2026)  # epoch milliseconds
+        self.assertIsNone(au_resources._year({"attribute_source_date": None}))
+        self.assertEqual(au_resources.name_variants("Newlands, Suttor, Eastern (RCM), Newlands OC")[1], "newlands")
 
     def test_scores_are_positive(self):
         items = [{"type": "lng", "value": 10}, {"type": "lng", "value": None}, {"type": "iron", "value": None,
@@ -192,6 +197,12 @@ class RealDataTest(unittest.TestCase):
         self.assertEqual([m for lvl, m in r.lines if lvl == "FAIL"], [])
         res = docs["resources.json"]
         self.assertTrue(all(it["score"] > 0 for it in res["items"]))
+        self.assertTrue(all(it["value_year"] is None or 1950 <= it["value_year"] <= 2026 for it in res["items"]))
+        names = {it["name"] for it in res["items"]}
+        self.assertNotIn("Muja C", names)  # B1: no WEM facility
+        self.assertIn("Poatina", names)  # B3: 100 + 200 MW of AEMO units
+        pay = docs["districts.json"]["pay"]
+        self.assertEqual({pay[k]["measure"] for k in ("city", "district", "national")}, {pay["city"]["measure"]})
         ids = {it["id"] for it in res["items"]}
         for closed in ("coal_plant-liddell", "coal_plant-wallerawang-c", "gas_plant-torrens-island-a"):
             self.assertNotIn(closed, ids)  # AEMO registration ended (unit end dates)

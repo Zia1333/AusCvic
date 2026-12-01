@@ -218,6 +218,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "nemweb_registration",
+    "status": "current",
+    "refs": [
+     "FIXTURE Coal Station A"
+    ]
+   },
    "score": 1.0,
    "source": "ga_major_power_stations"
   },
@@ -238,6 +246,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "nemweb_registration",
+    "status": "current",
+    "refs": [
+     "FIXTURE Coal Station B"
+    ]
+   },
    "score": 0.615,
    "source": "ga_major_power_stations"
   },
@@ -258,6 +274,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_major_power_stations",
+    "status": "Operational",
+    "refs": [
+     "FIXTURE Wind Cluster"
+    ]
+   },
    "score": 1.0,
    "source": "ga_major_power_stations"
   },
@@ -278,6 +302,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_battery_storage",
+    "status": "In Service",
+    "refs": [
+     "FIXTURE Big Battery"
+    ]
+   },
    "score": 1.0,
    "source": "ga_battery_storage"
   },
@@ -300,6 +332,14 @@
    "estimates": [
     "point"
    ],
+   "data_note": null,
+   "register": {
+    "source": "lng_plants",
+    "status": "operating (curated)",
+    "refs": [
+     "FIXTURE LNG Plant"
+    ]
+   },
    "score": 1.0,
    "source": "lng_plants"
   },
@@ -322,6 +362,14 @@
    "estimates": [
     "point"
    ],
+   "data_note": null,
+   "register": {
+    "source": "lng_plants",
+    "status": "operating (curated)",
+    "refs": [
+     "FIXTURE Floating LNG"
+    ]
+   },
    "score": 0.5,
    "source": "lng_plants"
   },
@@ -342,6 +390,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Iron Ore Mine"
+    ]
+   },
    "score": 0.8,
    "source": "ga_aimr_2025"
   },
@@ -362,6 +418,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Iron Ore Mine 2"
+    ]
+   },
    "score": 0.2,
    "source": "ga_aimr_2025"
   },
@@ -382,6 +446,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Gold Mine"
+    ]
+   },
    "score": 1.0,
    "source": "ga_aimr_2025"
   },
@@ -402,6 +474,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Gold Mine 2"
+    ]
+   },
    "score": 0.8,
    "source": "ga_aimr_2025"
   },
@@ -422,6 +502,14 @@
    "offshore": false,
    "curated": false,
    "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Lithium Mine"
+    ]
+   },
    "score": 0.8,
    "source": "ga_aimr_2025"
   }

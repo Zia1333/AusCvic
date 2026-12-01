@@ -11,7 +11,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-import xml.etree.ElementTree as ET
 import zipfile
 
 from ..core.source import Source, SourceInfo
@@ -177,81 +176,88 @@ class NemwebRegistration(Source):
                 "month": f"{y}-{m:02d}", "units": units}
 
 
+# --- WEM (Western Australia's South West Interconnected System) ----------------------------------------------
+
+WEM_URL = "https://data.wa.aemo.com.au/public/public-data/datafiles/post-facilities/facilities.csv"
+WEM_FILE = "wem_facilities.csv"
+
+
+class WemFacilities(Source):
+    info = SourceInfo(
+        id="wem_facilities",
+        title="Wholesale Electricity Market (WA): registered facilities",
+        publisher="Australian Energy Market Operator (AEMO), WA",
+        homepage="https://data.wa.aemo.com.au/#facilities",
+        license="AEMO copyright; AEMO's copyright permissions are reported to allow use for any purpose with "
+        "attribution (UNVERIFIED: the permissions page could not be opened). Source: AEMO, WEM facilities.",
+        description="The generating, storage and load facilities registered in Western Australia's Wholesale "
+        "Electricity Market (South West Interconnected System), with participant and system size (MW). A station is "
+        "operating when one of its facilities is registered; no coordinates or fuel.",
+        used_for=["Resources: which WA (SWIS) power stations operate, and their registered MW"],
+    )
+
+    def fetch(self, force=False):
+        self.download(WEM_URL, WEM_FILE, force=force)
+
+    def process(self):
+        rows = list(csv.DictReader(io.StringIO((self.raw_dir / WEM_FILE).read_text(encoding="utf-8-sig"))))
+        fac = {}
+        for r in rows:
+            code = (r.get("Facility Code") or "").strip()
+            if code:
+                fac[code] = {"participant": r.get("Participant Name"), "class": r.get("Facility Class"),
+                             "mw": _num(r.get("System Size (MW)"))}
+        extracted = next((r["Extracted At"][:10] for r in rows if r.get("Extracted At")), None)
+        if len(fac) < 100:
+            raise ValueError(f"only {len(fac)} WEM facilities (expected about 180)")
+        print(f"    {len(fac)} facilities (extracted {extracted})")
+        return {"vintage": f"AEMO WEM facilities (extracted {extracted})", "_files": [WEM_FILE],
+                "extracted": extracted, "facilities": fac}
+
+
 # --- LNG export plants (curated) --------------------------------------------------------------------------------
 
-WA_LNG_URL = "https://www.wa.gov.au/system/files/2026-08/walngprofilejuly2026.docx"
-WA_LNG_FILE = "walngprofilejuly2026.docx"
 # The operating export plants (AU_SOURCES "lng_plants"), hand-placed at the plant's site from the gazetteer locality
-# (≈, never surveyed). `wa`: the project name in the WA LNG profile's capacity table (null: not a WA plant).
+# (≈, never surveyed). No capacity is published under an open licence (the WA Government LNG profile allows personal
+# and non-commercial use only), so `value` is null for every plant.
 LNG_PLANTS = [
-    {"name": "North West Shelf (Karratha Gas Plant)", "state": "WA", "lon": 116.775, "lat": -20.595, "wa": "North West Shelf",
+    {"name": "North West Shelf (Karratha Gas Plant)", "state": "WA", "lon": 116.775, "lat": -20.595,
      "detail": "Withnell Bay, Burrup Peninsula"},
-    {"name": "Pluto LNG", "state": "WA", "lon": 116.770, "lat": -20.625, "wa": "Pluto", "detail": "Burrup Peninsula"},
-    {"name": "Gorgon LNG", "state": "WA", "lon": 115.400, "lat": -20.790, "wa": "Gorgon", "detail": "Barrow Island"},
-    {"name": "Wheatstone LNG", "state": "WA", "lon": 115.030, "lat": -21.690, "wa": "Wheatstone",
+    {"name": "Pluto LNG", "state": "WA", "lon": 116.770, "lat": -20.625, "detail": "Burrup Peninsula"},
+    {"name": "Gorgon LNG", "state": "WA", "lon": 115.400, "lat": -20.790, "detail": "Barrow Island"},
+    {"name": "Wheatstone LNG", "state": "WA", "lon": 115.030, "lat": -21.690,
      "detail": "Ashburton North, near Onslow"},
-    {"name": "Prelude FLNG", "state": "WA", "lon": 123.310, "lat": -13.790, "wa": "Prelude",
+    {"name": "Prelude FLNG", "state": "WA", "lon": 123.310, "lat": -13.790,
      "detail": "Floating LNG vessel, Browse Basin", "offshore": True},
-    {"name": "Ichthys LNG", "state": "NT", "lon": 130.870, "lat": -12.545, "wa": None, "detail": "Bladin Point, Darwin"},
-    {"name": "Darwin LNG", "state": "NT", "lon": 130.880, "lat": -12.520, "wa": None, "detail": "Wickham Point, Darwin"},
-    {"name": "Queensland Curtis LNG", "state": "QLD", "lon": 151.150, "lat": -23.770, "wa": None,
+    {"name": "Ichthys LNG", "state": "NT", "lon": 130.870, "lat": -12.545, "detail": "Bladin Point, Darwin"},
+    {"name": "Darwin LNG", "state": "NT", "lon": 130.880, "lat": -12.520, "detail": "Wickham Point, Darwin"},
+    {"name": "Queensland Curtis LNG", "state": "QLD", "lon": 151.150, "lat": -23.770,
      "detail": "Curtis Island, Gladstone"},
-    {"name": "Australia Pacific LNG", "state": "QLD", "lon": 151.120, "lat": -23.740, "wa": None,
+    {"name": "Australia Pacific LNG", "state": "QLD", "lon": 151.120, "lat": -23.740,
      "detail": "Curtis Island, Gladstone"},
-    {"name": "Gladstone LNG", "state": "QLD", "lon": 151.160, "lat": -23.795, "wa": None,
+    {"name": "Gladstone LNG", "state": "QLD", "lon": 151.160, "lat": -23.795,
      "detail": "Curtis Island, Gladstone"},
 ]
-
-
-def wa_capacities(docx: bytes) -> dict[str, float]:
-    """The WA LNG profile's project table → {project name (first words of the Project cell): Mtpa}."""
-    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-    with zipfile.ZipFile(io.BytesIO(docx)) as z:
-        doc = ET.fromstring(z.read("word/document.xml"))
-    out = {}
-    for tbl in doc.iter(W + "tbl"):
-        rows = [["".join(x.text or "" for x in tc.iter(W + "t")) for tc in tr.iter(W + "tc")] for tr in tbl.iter(W + "tr")]
-        if not rows or not any("Capacity" in c for c in rows[0]):
-            continue
-        col = next(i for i, c in enumerate(rows[0]) if "Capacity" in c)
-        for r in rows[1:]:
-            if len(r) > col:
-                try:
-                    out[r[0]] = float(r[col])
-                except ValueError:
-                    pass
-    return out
 
 
 class LngPlants(Source):
     info = SourceInfo(
         id="lng_plants",
-        title="LNG export plants (curated list; WA capacities from the Western Australia LNG profile, July 2026)",
-        publisher="auciv (curated); Government of Western Australia (capacities)",
-        homepage="https://www.wa.gov.au/government/publications/western-australia-lng-profile",
-        license="Curated list by auciv; WA Government content is generally CC BY 4.0 (licence of the profile "
-        "UNVERIFIED)",
-        description="The operating LNG export plants in Australia, a hand-made list (no open national dataset with "
-        "coordinates exists). Positions are hand-placed at each plant's site from the locality and are approximate (≈). "
-        "Nameplate capacity (million tonnes a year) is taken from the WA Government's LNG profile for the WA plants; "
-        "the Northern Territory and Queensland plants have no vetted capacity (null).",
-        used_for=["Resources: LNG export plants (curated, positions ≈; WA capacities)"],
+        title="LNG export plants (curated list)",
+        publisher="auciv (curated)",
+        homepage="https://www.ga.gov.au/digital-publication/aecr2026",
+        license="Curated by auciv from public knowledge of the plants' locations; no third-party data is reproduced",
+        description="The operating LNG export plants in Australia, a hand-made list: no open national dataset of LNG "
+        "plants with coordinates exists. Positions are hand-placed at each plant's site from the locality and are "
+        "approximate (≈). No capacity is given: none is published under an open licence.",
+        used_for=["Resources: LNG export plants (curated, positions ≈, no capacities)"],
     )
 
     def fetch(self, force=False):
-        self.download(WA_LNG_URL, WA_LNG_FILE, force=force, expect_binary=True)
+        pass  # nothing to download: the list is curated in this module
 
     def process(self):
-        caps = wa_capacities((self.raw_dir / WA_LNG_FILE).read_bytes())
-        plants = []
-        for p in LNG_PLANTS:
-            mt = None
-            if p["wa"]:
-                hits = [v for k, v in caps.items() if k.startswith(p["wa"])]
-                if len(hits) != 1:
-                    raise ValueError(f"WA LNG profile: no single capacity row for {p['wa']!r} (have {sorted(caps)})")
-                mt = hits[0]
-            plants.append({**p, "mtpa": mt, "offshore": bool(p.get("offshore"))})
-        print(f"    {len(plants)} plants; WA capacities {[(p['wa'], p['mtpa']) for p in plants if p['wa']]}")
-        return {"vintage": "Curated list (Dec 2026); WA LNG profile, July 2026", "_files": [WA_LNG_FILE],
-                "plants": plants}
+        plants = [{**{k: v for k, v in p.items() if k != "wa"}, "mtpa": None, "offshore": bool(p.get("offshore"))}
+                  for p in LNG_PLANTS]
+        print(f"    {len(plants)} plants (curated)")
+        return {"vintage": "Curated list (Dec 2026)", "_files": [], "plants": plants}

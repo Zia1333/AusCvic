@@ -81,7 +81,8 @@ class AbsStateAccounts(Source):
         "year 2025–26 (cat. 5220.0, released 18 November 2026; the latest year is revised in later releases). States' "
         "Gold is the published GSP; cities' Gold is an estimate that shares each industry's state output by Census "
         "2021 jobs at the place of work.",
-        used_for=["Gold (GDP): states and Australia", "≈ City GDP"],
+        used_for=["Gold (GDP): states and Australia", "≈ City GDP",
+                  "Economy: ≈ GDP by industry (each state's gross value added by industry)"],
     )
 
     def fetch(self, force=False):

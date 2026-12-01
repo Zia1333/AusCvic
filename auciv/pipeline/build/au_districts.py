@@ -74,6 +74,15 @@ CATALOG = [
      "Electricity, gas, water and waste services."),
 ]
 DIV_KEYS = list(AU_INDUSTRIES)
+PAY_MEASURE = "jia_2023_24_median_per_job_weighted"  # one id for the one method (all three levels)
+PAY_TEXT = ("≈ median employee income per job, all jobs including part-time, casual and short-term, averaged over "
+            "industries by Census jobs, where workers live, 2023–24")
+PAY_METHOD = ("Jobs in Australia 2023–24, Table 3.1: the median employee income per job for each ANZSIC subdivision in "
+              "each SA4 (every job held in the year, including part-time, casual and short-term jobs; by the job "
+              "holder's home address). A city's, a district's or an industry's figure is the average of those medians "
+              "weighted by the Census 2021 place-of-work jobs of that city in each subdivision and SA4; Australia's is "
+              "the same over Australia's subdivision medians. All pay figures use this one method, so they compare; "
+              "a weighted average of medians is not itself a median, hence ≈.")
 
 
 def lq(jobs: int, emp: int, nat_jobs: float, nat_emp: int) -> float | None:
@@ -124,13 +133,11 @@ class Pay:
             b += j23 * n / tot
         return round(a / b - 1, 3) if b > 0 else None
 
-    def city_median(self, members, wpp_sub) -> int | None:
-        w: dict[str, int] = defaultdict(int)
-        for sa2 in members:
-            w[sa2[:3]] += sum(wpp_sub.get(sa2) or [])
+    def national_median(self, nat_sub: list[int]) -> int | None:
+        """Australia, the same way: the AUS row's subdivision medians weighted by Australia's Census jobs in each."""
         num = den = 0.0
-        for sa4, n in w.items():
-            m = self.y24["median"].get(sa4, {}).get("total")
+        for i, n in enumerate(nat_sub):
+            m = self.y24["median"].get("AUS", {}).get(CODES[i])
             if m is not None and n:
                 num += n * m
                 den += n
@@ -263,7 +270,8 @@ def build() -> None:
             badge = {"id": b["id"], "label": label, "district": b["id"], "basis": "census",
                      "text": f"{what}: {val:.1f}× the national share of jobs" if val else what}
         rows[city["id"]] = {
-            "emp": emp, "avg_pay": None, "median_pay": pay.city_median(members, sub_rows),
+            "emp": emp, "avg_pay": None,
+            "median_pay": pay.median(pay.weights(members, sub_rows, list(range(len(CODES))))),
             "counties": [sum(1 for c in members if sum(div_rows[c][:19]) > 0), len(city["counties"])],
             "divisions": divisions, "subdivisions": subdivisions, "top": top, "districts": ds, "badge": badge,
         }
@@ -273,14 +281,19 @@ def build() -> None:
         "sources": ["abs_census_wpp_2021", "abs_jobs_in_australia"], "code_system": "ANZSIC 2006",
         "levels": ["division", "subdivision"], "rule": {**RULE, "text": RULE_TEXT},
         "pay": {"stat": "median", "what": "median employee income per job", "basis": "where workers live", "year": 2024,
-                "estimate": True, "source": "abs_jobs_in_australia",
-                "text": "median income per job, where workers live, 2023–24"},
+                "estimate": True, "source": "abs_jobs_in_australia", "text": PAY_TEXT, "method": PAY_METHOD,
+                # one descriptor per level; the same `measure` id = the same statistic, so the figures compare
+                **{level: {"measure": PAY_MEASURE, "text": PAY_TEXT, "basis": "where workers live", "year": 2024,
+                           "estimate": True, "applies_to": applies}
+                   for level, applies in (("city", "cities[id].median_pay"),
+                                          ("district", "cities[id].districts[].median_pay and top[].median_pay"),
+                                          ("national", "national.median_pay"))},
+                "comparable": ["city", "district", "national"]},
         "change": {"years": [2023, 2024], "what": "employee jobs, where workers live", "estimate": True,
                    "source": "abs_jobs_in_australia",
                    "text": "change in employee jobs, 2022–23 to 2023–24, where workers live"},
         "catalog": catalog, "industries": industries,
-        "national": {"emp": nat_emp, "avg_pay": None,
-                     "median_pay": pay.y24["median"]["AUS"].get("total")},
+        "national": {"emp": nat_emp, "avg_pay": None, "median_pay": pay.national_median(nat_sub)},
         "cities": rows,
     }
     write_web("districts.json", doc)
