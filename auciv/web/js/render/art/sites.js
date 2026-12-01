@@ -1583,24 +1583,30 @@ function paintGaol(g, upx) {
 }
 
 function paintCountry(g, upx) {
-  // The plain, non-depictive emblem for First Nations properties (DATA_CONTRACTS "AU M3" respect rule): an upright
-  // arched tablet in warm stone with one flat, neutral horizon band. It deliberately shows no place, landform, rock
-  // art, figures or patterning (no dots, rings or cross-hatching), so it reads only as "a protected place".
-  g.beginPath();
-  g.moveTo(-0.5, 0.36); g.lineTo(-0.5, -0.5); g.arc(0, -0.5, 0.5, Math.PI, 0); g.lineTo(0.5, 0.36); g.closePath();
-  const gr = g.createLinearGradient(-0.5, 0, 0.5, 0);
-  gr.addColorStop(0, "#e8dcc4"); gr.addColorStop(1, "#c8b898");
+  // The plain, non-depictive emblem for First Nations properties (DATA_CONTRACTS "AU M3" respect rule): a low, wide
+  // panel standing on the plinth, pale above and a flat neutral band below, split by one straight horizon line. It
+  // deliberately shows no place, landform, rock art, figures or patterning (no dots, rings or cross-hatching), and is
+  // landscape-shaped so it does not read as a headstone or a standing stone.
+  const panel = () => {
+    const x0 = -0.8, x1 = 0.8, y0 = -0.66, y1 = 0.28, r = 0.18;
+    g.beginPath();
+    g.moveTo(x0 + r, y0); g.lineTo(x1 - r, y0); g.quadraticCurveTo(x1, y0, x1, y0 + r);
+    g.lineTo(x1, y1 - r); g.quadraticCurveTo(x1, y1, x1 - r, y1); g.lineTo(x0 + r, y1); g.quadraticCurveTo(x0, y1, x0, y1 - r);
+    g.lineTo(x0, y0 + r); g.quadraticCurveTo(x0, y0, x0 + r, y0); g.closePath();
+  };
+  panel();
+  const gr = g.createLinearGradient(0, -0.66, 0, 0);
+  gr.addColorStop(0, "#ece6d8"); gr.addColorStop(1, "#d8cfbc");
   g.fillStyle = gr;
   g.fill();
   g.save();
   g.clip();
-  g.fillStyle = "#8a7a62"; // the horizon band: plain, flat, neutral
-  g.fillRect(-0.6, -0.18, 1.2, 0.26);
-  g.fillStyle = "rgba(255,250,235,.35)";
-  g.fillRect(-0.6, -0.18, 1.2, 0.03);
+  g.fillStyle = "#9a8a70"; // the horizon band: plain, flat, neutral
+  g.fillRect(-0.9, -0.08, 1.8, 0.4);
+  g.fillStyle = "rgba(255,250,235,.4)";
+  g.fillRect(-0.9, -0.08, 1.8, 0.03);
   g.restore();
-  g.beginPath();
-  g.moveTo(-0.5, 0.36); g.lineTo(-0.5, -0.5); g.arc(0, -0.5, 0.5, Math.PI, 0); g.lineTo(0.5, 0.36); g.closePath();
+  panel();
   ink(g, upx, 1.1);
 }
 
