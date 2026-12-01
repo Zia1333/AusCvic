@@ -9,6 +9,7 @@
 //   open http://127.0.0.1:8791/web/?fixture=m1          (the app)
 //   open http://127.0.0.1:8791/web/dev/art.html?fixture=m1   (the art gallery's banner specimens)
 //   open http://127.0.0.1:8791/web/?fixture=m2          (the M2 lenses; lens ramps in the gallery too)
+//   open http://127.0.0.1:8791/web/?fixture=m3          (M3 resources, wonders, districts, City View Economy)
 //
 // Files a fixture does not have still come from web/data/. Fixture values are FAKE (see each fixture's README);
 // never copy them into web/data/.
@@ -18,6 +19,9 @@ const FIXTURES = {
   m1: { dir: "m1_cities_fixture", files: ["cities", "nation", "states", "citizens"] },
   // AU M2: 4 lenses (log, index, pct, category) + residents per hex, and 10 SA2 rows (Townsville, Canberra).
   m2: { dir: "m2_lenses_fixture", files: ["lenses", "counties"] },
+  // AU M3: resources, 3 wonders, districts (Sydney, Canberra, Townsville). economy.json patches the committed
+  // web/data/ cities.json and nation.json rows by id (gdp_by_industry, gdp_estimated, estimates; nation `industries`).
+  m3: { dir: "m3_fixture", files: ["resources", "wonders", "districts"], patch: { cities: "economy", nation: "economy" } },
 };
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
@@ -42,4 +46,30 @@ export const devFixture = () => fixture;
 export function fixtureURL(name) {
   if (!fixture || !fixture.files.includes(String(name))) return null;
   return new URL(`../../tests/fixtures/${fixture.dir}/${name}.json`, import.meta.url).href;
+}
+
+/**
+ * Data file `name` with the active fixture's patch applied (a fixture `patch` file holds row patches, not whole
+ * files: {cities: [{id, …keys}], nation: {…keys}, industries_add: {key: label}}). Returns `data` unchanged when there
+ * is no patch for it.
+ */
+export async function patchFixture(name, data) {
+  const file = fixture?.patch?.[name];
+  if (!file || data == null) return data;
+  let p;
+  try {
+    const r = await fetch(new URL(`../../tests/fixtures/${fixture.dir}/${file}.json`, import.meta.url).href);
+    if (!r.ok) return data;
+    p = await r.json();
+  } catch {
+    return data;
+  }
+  if (name === "cities" && Array.isArray(data) && Array.isArray(p.cities)) {
+    const byId = new Map(p.cities.map((c) => [c.id, c]));
+    return data.map((c) => (byId.has(c.id) ? { ...c, ...byId.get(c.id), id: c.id } : c));
+  }
+  if (name === "nation" && data.nation && p.nation) {
+    return { ...data, nation: { ...data.nation, ...p.nation }, industries: { ...(data.industries || {}), ...(p.industries_add || {}) } };
+  }
+  return data;
 }

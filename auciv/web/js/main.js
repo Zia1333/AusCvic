@@ -21,7 +21,7 @@ import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
 import { setLocale, L, dataAbsent } from "./app/locale.js";
 import { watchCanvas, onCanvasLoss, isLost } from "./render/canvasLoss.js";
-import { fixtureURL } from "./devFixture.js";
+import { fixtureURL, patchFixture } from "./devFixture.js";
 import { setCurrency } from "./format.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
@@ -34,7 +34,7 @@ async function loadJSON(name, optional = false) {
   try {
     const r = await fetch(src || `data/${name}.json`);
     if (!r.ok) throw new Error(`${src ? "fixture " : "data/"}${name}.json: HTTP ${r.status}`);
-    return await r.json();
+    return await patchFixture(name, await r.json());
   } catch (err) {
     if (optional) return null;
     throw err;
