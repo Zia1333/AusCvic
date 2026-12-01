@@ -11,6 +11,7 @@ import { rowsHighlight } from "../../core/data.js";
 import { focusPoint, frameBox } from "../../core/frame.js";
 import { L, fyDash } from "../../../../app/locale.js";
 import { nameHtml } from "./shared.js";
+import { routeArc, routeVolume, modeStyle } from "../../../../render/art/improvements.js";
 
 const TIER_COLOR = { L: "#e6cf86", M: "#d9a457", S: "#a3acb8", N: "#7d8a99" };
 const ROUTE_COLOR = "#c9a0e0";
@@ -108,7 +109,7 @@ export async function mount(ctx) {
       return { ...r, key: `${r.a}-${r.b}`, label: `${zName(r.a)} ⇄ ${zName(r.b)}`, pa: za, pb: zb };
     });
     const rBody = section(el, { title: trade.title || "Major air passenger routes", kicker: `BITRE, ${fyDash(trade.period || "")}`, note: `${esc(trade.rule || "")} ${esc(trade.path_note || "")} Hover a route to draw it brighter on the map.` });
-    const vMax = Math.max(1, ...routes.map((r) => r.volume || 0));
+    const vMax = Math.max(1, ...routes.map(routeVolume));
     rTable = createTable(rBody, {
       caption: "Air passenger routes", rank: true, maxHeight: 300, rows: routes, sort: { key: "volume", dir: "desc" },
       search: "Search routes", searchText: (r) => `${r.label} ${r.a} ${r.b}`,
@@ -125,23 +126,23 @@ export async function mount(ctx) {
     });
     rBody.insertAdjacentHTML("beforeend", `<p class="adv-note">Unit: ${esc(trade.units?.volume || trade.unit || "")}. No national total is published with the top routes.</p>`);
   }
-  // Arcs between the two airports (an overlay while the advisor is open), width ∝ √passengers.
-  const arcMax = Math.max(1, ...routes.map((r) => r.volume || 0));
+  // Arcs between the two airports (an overlay while the advisor is open): the map's own arc geometry (routeArc), width
+  // ∝ √ routeVolume (trade.json `volume`, passengers), colour from the route's mode style.
+  const arcMax = Math.max(1, ...routes.map(routeVolume));
+  for (const r of routes) { const ca = r.pa?.cell, cb = r.pb?.cell; r.arc = ca != null && cb != null ? routeArc(grid, ca, cb) : null; }
+  const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
   const arcOff = routes.length ? app.registerOverlay({
     id: "adv-au-air-routes", z: 18, space: "world",
     draw(c, cam) {
       const s = cam.scale;
       for (const r of [...routes].sort((p, q) => (p.key === hotRoute) - (q.key === hotRoute))) {
-        if (!r.pa || !r.pb) continue;
+        if (!r.arc) continue;
         const hot = r.key === hotRoute || (hotAirport && (r.a === hotAirport || r.b === hotAirport));
         const dim = (hotRoute || hotAirport) && !hot;
-        const [x0, y0, x1, y1] = [r.pa.x, r.pa.y, r.pb.x, r.pb.y];
-        const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, d = Math.hypot(x1 - x0, y1 - y0);
-        const cx = mx - ((y1 - y0) / (d || 1)) * d * 0.18, cy = my + ((x1 - x0) / (d || 1)) * d * 0.18;
-        c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1);
-        c.lineWidth = (1 + 5 * Math.sqrt((r.volume || 0) / arcMax)) / s;
-        c.strokeStyle = hot ? "rgba(255,243,196,.95)" : dim ? "rgba(201,160,224,.18)" : "rgba(201,160,224,.6)";
-        c.stroke();
+        const col = modeStyle(r.top_mode || "air").color || ROUTE_COLOR;
+        c.lineWidth = (1 + 5 * Math.sqrt(routeVolume(r) / arcMax)) / s;
+        c.strokeStyle = hot ? "rgba(255,243,196,.95)" : rgba(col, dim ? 0.18 : 0.65);
+        c.stroke(r.arc.path);
       }
     },
   }) : null;
