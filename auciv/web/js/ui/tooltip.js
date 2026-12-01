@@ -7,13 +7,9 @@ const el = () => document.getElementById("tooltip");
 
 const nameOf = (table, id) => table.find((t) => t.id === id)?.name;
 
-// lenses.json `residents` and the `density` lens, for the residents line on every land hex (AU M2). Set once at load.
-let residents = null;
-let densityLens = null;
-export function setTooltipLenses(lensFile) {
-  residents = Array.isArray(lensFile?.residents?.values) ? lensFile.residents : null;
-  densityLens = (lensFile?.lenses || []).find((l) => l.id === "density") || null;
-}
+// The residents line (AU M2) reads lenses.json `residents` and the `density` lens from the world: `w.residents` and
+// `w.lensById`, which world.js attachLensData sets once at load (main.js, au-map-renderer). Without them (no M2
+// data) the line is simply left out.
 
 // Residents to 2 significant figures (nearest 10 under 1,000), as DATA_CONTRACTS.md "Hex tooltip (AU)" says.
 function residentsText(n) {
@@ -56,9 +52,9 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   if (o >= 0) {
     const county = raw.county[i] >= 0 ? raw.counties[raw.county[i]].name + ", " : "";
     lines.push(`${esc(county)}${esc(raw.states[o].name)}`);
-    const n = residents?.values[i];
+    const n = w.residents?.values?.[i];
     if (n != null && Number.isFinite(n)) {
-      const d = densityLens?.values[i];
+      const d = w.lensById?.get("density")?.values?.[i];
       lines.push(`<span class="muted">${esc(residentsText(n))}${n > 0 && d != null && Number.isFinite(d) ? ` · ${esc(densityText(d))}` : ""}</span>`);
     }
     if (lens) {
