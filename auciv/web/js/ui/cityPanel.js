@@ -44,7 +44,8 @@ export function openCityPanel(city, ctx) {
     sections: [
       { title: "Yields", html: `<div class="yield-grid">${yieldGrid(nation, city.yields, null, 0, city)}</div>` },
       { title: "Amenities &amp; Housing", html: amenities(city, n, "city") + gdpRow(city) },
-      { title: "Districts · where people work", html: industries(city, nation) },
+      // AU: residents' industries (Census, by where they live); the City View's Districts come later (M3).
+      { title: au ? "Industries · where residents work" : "Districts · where people work", html: industries(city, nation) },
     ],
     foot,
     onClose: ctx.onClose,

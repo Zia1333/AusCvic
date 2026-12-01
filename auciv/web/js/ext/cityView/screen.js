@@ -100,8 +100,8 @@ function header(m) {
     </div>
   </header>
   <nav class="cv-tabs" aria-label="City View sections">
-    ${TABS.map(([id, label, ic]) => later(id)
-      ? `<button type="button" class="later" data-later="${id}" aria-disabled="true" title="${esc(label)}: coming in a later milestone">${icon(ic, "•", { size: 14 })}<span>${label}</span><small>later</small></button>`
+    ${[...TABS.filter(([id]) => !later(id)), ...TABS.filter(([id]) => later(id))].map(([id, label, ic]) => later(id)
+      ? `<button type="button" class="later" data-later="${id}" aria-disabled="true" title="${esc(label)}: coming in a later milestone">${icon(ic, "•", { size: 14 })}<span>${label}</span></button>`
       : `<button type="button" data-tab="${id}">${icon(ic, "•", { size: 14 })}<span>${label}</span></button>`).join("")}
   </nav>
   ${TABS.some(([id]) => later(id)) ? `<p class="cv-later-note" data-later-note hidden>${esc(TABS.filter(([id]) => later(id)).map(([, l]) => l).join(", ").replace(/, ([^,]*)$/, " and $1"))}
