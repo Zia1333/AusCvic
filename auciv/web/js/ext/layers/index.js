@@ -14,12 +14,12 @@ import { L } from "../../app/locale.js";
 
 // file: the optional data file the switch needs (docs/DATA_CONTRACTS.md, "Optional map-layer files").
 const TOGGLES = [
-  { id: "roads", file: "infrastructure", label: "Roads", icon: "t-road", def: true, title: "Interstates and major highways (Natural Earth, as map art)", layers: ["roads"] },
-  { id: "rail", file: "infrastructure", label: "Railroads", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", layers: ["rail"] },
-  { id: "hubs", file: "infrastructure", label: "Ports & airports", icon: "d-harbor", def: true, title: "USACE principal ports by tonnage, FAA primary and cargo airports", layers: ["hubs"] },
-  { id: "military", file: "military", label: "Military", icon: "m-army", def: true, title: "DoD installations as forts, the largest ranges as restricted ground", layers: ["forts", "restricted", "plates"] },
+  { id: "roads", file: "infrastructure", label: "Roads", icon: "t-road", def: true, title: "Interstates and major highways (Natural Earth, as map art)", auTitle: "Key freight routes, road (National Key Freight Routes Map 2022; no volumes)", layers: ["roads"] },
+  { id: "rail", file: "infrastructure", label: "Railroads", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", auLabel: "Rail", auTitle: "Key freight routes, rail (National Key Freight Routes Map 2022; no volumes)", layers: ["rail"] },
+  { id: "hubs", file: "infrastructure", label: "Ports & airports", icon: "d-harbor", def: true, title: "USACE principal ports by tonnage, FAA primary and cargo airports", auTitle: "Major seaports (Key Freight Routes Map) and airports by passenger movements (BITRE)", layers: ["hubs"] },
+  { id: "military", file: "military", label: "Military", auLabel: "Defence bases", icon: "m-army", def: true, title: "DoD installations as forts, the largest ranges as restricted ground", auTitle: "Defence bases named in the Base induction directory (positions ≈)", layers: ["forts", "restricted", "plates"] },
   { id: "wonders", file: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Most-visited parks, top research universities and curated landmarks", auTitle: "UNESCO World Heritage properties", layers: ["wonders", "protected", "plates"] },
-  { id: "trade", file: "trade", label: "Trade routes", icon: "t-trade", def: false, title: "The 40 largest freight flows between states (FAF5 estimates)", layers: ["trade"] },
+  { id: "trade", file: "trade", label: "Trade routes", auLabel: "Air routes", icon: "t-trade", def: false, title: "The 40 largest freight flows between states (FAF5 estimates)", auTitle: "Major air passenger routes (BITRE 2023–24): passengers, not freight", layers: ["trade"] },
 ];
 
 export function install(app) {
@@ -29,7 +29,7 @@ export function install(app) {
   for (const l of layers) app.registerStaticLayer(l);
 
   const addToggle = (t) => app.ui.addMapToggle({
-    id: t.id, label: t.label, icon: t.icon, title: (L().region === "au" && t.auTitle) || t.title, default: t.def,
+    id: t.id, label: (L().region === "au" && t.auLabel) || t.label, icon: t.icon, title: (L().region === "au" && t.auTitle) || t.title, default: t.def,
     get: () => on[t.id],
     set: (v) => {
       on[t.id] = !!v;

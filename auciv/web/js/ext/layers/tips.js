@@ -4,6 +4,7 @@
 import { esc, compact, int, pct } from "../../format.js";
 import { FORT_KINDS, fortKind, WONDER_KINDS } from "../../render/art/sites.js";
 import { MODE_STYLE } from "../../render/art/improvements.js";
+import { L, fyDash } from "../../app/locale.js";
 
 const muted = (s) => `<span class="muted">${s}</span>`;
 const num = (n, d = 1) => (n == null || !Number.isFinite(n) ? "–" : compact(n));
@@ -39,8 +40,51 @@ function heritageTip(x) {
   return lines.join("<br>");
 }
 
+// AU M4 (DATA_CONTRACTS.md "AU M4"): ports without tonnage, airports by BITRE passenger movements, Defence bases
+// (existence and service only, ≈ locality points), air passenger routes. No dollars, freight volumes or headcounts.
+const au = () => L().region === "au";
+const AU_HUB = { L: "Major airport (10 million+ passenger movements)", M: "Large airport (1–10 million)", S: "Medium airport (250,000–1 million)", N: "Regional airport (100,000–250,000)" };
+const approxPt = (x) => (Array.isArray(x.estimates) && x.estimates.includes("point") ? " ≈" : "");
+const auTips = {
+  port: (p) => [
+    `<b>${esc(p.name)}</b> ${muted(esc(p.state || ""))}`,
+    `Major seaport (National Key Freight Routes Map ${esc(p.year ?? "")})`,
+    muted("Port tonnage is not openly published, so ports are not ranked."),
+  ].join("<br>"),
+  airport(a) {
+    const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b>${approxPt(a)} ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
+    lines.push(a.hub ? esc(AU_HUB[a.hub] || a.hub) : "Freight airport (under 100,000 passenger movements)");
+    if (a.passengers != null) {
+      let ch = "";
+      if (a.passengers_prev > 0) { const r = a.passengers / a.passengers_prev - 1; ch = ` (${sign(r)}${Math.abs(r * 100).toFixed(1)}% on the year before)`; }
+      lines.push(`<b>${num(a.passengers)}</b> passenger movements, ${esc(fyDash(a.period || ""))}${ch}`);
+    }
+    if (a.freight_t != null) lines.push(`International air freight ${int(a.freight_t)} t`);
+    lines.push(muted(`BITRE airport traffic. A domestic trip counts at both ends.${approxPt(a) ? " Position ≈ (locality point)." : ""}`));
+    return lines.join("<br>");
+  },
+  fort(f, m) {
+    const comp = m.data.military?.components?.find((c) => c.id === f.component);
+    return [
+      `<b>${esc(f.name)}</b>${approxPt(f)} ${muted(esc(f.state || ""))}`,
+      `${esc(comp?.name || "Defence")}${f.component === "joint" ? " (several services)" : ""}`,
+      muted("Department of Defence base directory. Position ≈ (locality point), not the base boundary."),
+    ].join("<br>");
+  },
+  route(rt, m) {
+    const r = rt.route, t = m.data.trade || {};
+    const a = rt.a?.short || rt.a?.name || r.a, b = rt.b?.short || rt.b?.name || r.b;
+    return [
+      `<b>${esc(a)} ⇄ ${esc(b)}</b> ${muted(`air route #${esc(r.rank)}`)}`,
+      `<b>${int(r.volume)}</b> ${esc(t.units?.volume || "passenger trips a year")} (${esc(fyDash(t.period || ""))})${r.dist_km ? ` · ${int(r.dist_km)} km` : ""}`,
+      muted(esc(t.path_note || "Drawn as an arc between the two airports: not a flight path.")),
+    ].join("<br>");
+  },
+};
+
 export const tips = {
   port(p, m) {
+    if (au()) return auTips.port(p, m);
     const yr = p.year ?? "";
     const lines = [
       `<b>${esc(p.name)}</b> ${muted(`${esc(PORT_TYPE[p.type] || "Port")}, ${esc(p.state || "")}`)}`,
@@ -52,6 +96,7 @@ export const tips = {
     return lines.join("<br>");
   },
   airport(a) {
+    if (au()) return auTips.airport(a);
     const lines = [`<b>${esc(a.id)} · ${esc(a.name)}</b> ${muted(esc([a.city, a.state].filter(Boolean).join(", ")))}`];
     lines.push(a.hub ? esc(HUB_NAME[a.hub] || a.hub) : "All-cargo airport (not a primary passenger airport)");
     if (a.enplanements != null) {
@@ -67,6 +112,7 @@ export const tips = {
     return lines.join("<br>");
   },
   fort(f, m) {
+    if (au()) return auTips.fort(f, m);
     const comp = m.data.military?.components?.find((c) => c.id === f.component);
     const name = comp?.name || FORT_KINDS[fortKind(f.component)]?.name || "Defense site";
     const tier = { major: "Major installation", base: "Base", site: "Site" }[f.tier] || "";
@@ -110,6 +156,7 @@ export const tips = {
     return lines.join("<br>");
   },
   route(rt, m) {
+    if (au()) return auTips.route(rt, m);
     const r = rt.route;
     const t = m.data.trade || {};
     const a = rt.a?.short || rt.a?.name || r.a, b = rt.b?.short || rt.b?.name || r.b;
