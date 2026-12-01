@@ -168,6 +168,12 @@ function auResources(data, { h2, srcName }) {
       output. Values are as the source publishes them, in the unit shown, for the year given with each site. Press
       <b>R</b> to show or hide them.</p>
       ${r.ranking?.text ? `<h4>Ranking</h4><p>${esc(regionText(r.ranking.text))}</p>` : ""}
+      ${["wind", "solar", "battery"].some((id) => r.types.some((t) => t.id === id))
+        ? `<p class="muted">Wind farms, solar farms and battery storage cover what Geoscience Australia's dataset lists. It misses
+          about half of recent wind and solar capacity, so these icons understate both.</p>` : ""}
+      ${r.types.some((t) => t.category === "mineral")
+        ? `<p class="muted">A mine's value is what its source publishes for it, in the unit shown for its type. Where that is a
+          resource size class rather than a yearly output, it is never added up.</p>` : ""}
       ${groups.map((g) => {
         const ts = inGroup(g);
         if (!ts.length) return "";
@@ -196,7 +202,8 @@ function auWonders(data, { h2, srcName }) {
   }
   const rule = (wd.rules || []).find((x) => x.id === "world_heritage") || wd.rules?.[0];
   const nat = wd.national || {};
-  const list = [...wd.wonders].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  // By year of inscription, then name (the file's `rank` rule); off-map properties are listed and marked.
+  const list = [...wd.wonders].sort((a, b) => (a.inscribed ?? 9999) - (b.inscribed ?? 9999) || String(a.name).localeCompare(String(b.name)));
   const counts = ["natural", "cultural", "mixed"].filter((k) => nat[k] != null).map((k) => `${nat[k]} ${KIND[k].toLowerCase()}`).join(", ");
   const srcs = (wd.sources || []).map((id) => esc(regionText(srcName(id)))).join("; ");
   const vint = wd.vintage && typeof wd.vintage === "object" ? Object.values(wd.vintage).filter(Boolean).join(" · ") : wd.vintage || "";
@@ -204,7 +211,7 @@ function auWonders(data, { h2, srcName }) {
       <p>${rule?.text ? esc(regionText(rule.text)) : "Every Australian property on the UNESCO World Heritage List."}</p>
       <p>${nat.properties != null ? `<b>${nat.properties}</b> properties${counts ? ` (${esc(counts)})` : ""}` : ""}${
         nat.on_map != null && nat.properties != null && nat.on_map < nat.properties
-          ? `; ${nat.on_map} are on the map, the other ${nat.properties - nat.on_map} lie on islands the map does not show and are listed here only` : ""}.</p>
+          ? `; ${nat.on_map} are on the map, and ${nat.properties - nat.on_map === 1 ? "one lies on an island" : `${nat.properties - nat.on_map} lie on islands`} the map does not show, listed here only` : ""}.</p>
       <p class="muted">Places inscribed for Aboriginal and Torres Strait Islander cultural values are shown on the map as a
       plain emblem: the place itself, its rock art and its objects are not drawn, out of respect for the Traditional Owners.
       Follow each park's own visitor guidance.</p>
@@ -212,7 +219,7 @@ function auWonders(data, { h2, srcName }) {
         <tr><th>Year</th><th>Property</th><th>Kind</th></tr>
         ${list.map((x) => `<tr>
           <td class="num">${esc(x.inscribed ?? "")}</td>
-          <td><b>${esc(x.name)}</b> <span class="muted">${esc((x.states || [x.state]).filter(Boolean).join(", "))}${x.on_map === false ? " · not on the map" : ""}</span>
+          <td><b>${esc(x.name)}</b> <span class="muted">${esc((x.states?.length ? x.states : [x.state]).filter(Boolean).join(", "))}</span>${x.on_map === false ? ` <span class="pill-off" title="On an island the map does not show">not on the map</span>` : ""}
             ${x.description ? `<br>${esc(x.description)}` : ""}
             ${Array.isArray(x.criteria) && x.criteria.length ? `<br><span class="muted">Criteria ${x.criteria.map((c) => `(${esc(c)})`).join("")}${
               x.metrics?.area_km2 != null ? ` · ${Math.round(x.metrics.area_km2).toLocaleString("en-AU")} km²` : ""}</span>` : ""}

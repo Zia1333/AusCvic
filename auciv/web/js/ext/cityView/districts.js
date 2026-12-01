@@ -11,7 +11,7 @@ import { esc, int, pct } from "../../format.js";
 import { compact, money } from "./fmt.js";
 import { icon } from "../../ui/icon.js";
 import { hasIcon } from "../../icons.js";
-import { L } from "../../app/locale.js";
+import { L, fyDash, gdpYearLabel } from "../../app/locale.js";
 
 // Icons the district catalog names (d-*) are not drawn yet; until they are, a near icon from the set stands in,
 // and canvas plaques without any icon get the letter in `mark`. AU ids (knowledge … utilities) borrow the shared
@@ -42,6 +42,18 @@ const au = () => L().region === "au";
 const codeName = (ddata) => (ddata?.code_system ? String(ddata.code_system).replace(/\s+\d{4}$/, "") : au() ? "ANZSIC" : "NAICS");
 // Pay: AU files say which statistic (`pay.stat`, median) the pay fields hold; US files have the average.
 const payOf = (o) => (o == null ? null : o.median_pay ?? o.avg_pay ?? null);
+// AU pay and 1-year change (ABS Jobs in Australia) are job-weighted averages of medians counted where workers live,
+// so they are estimates: ≈ (DATA_CONTRACTS.md "AU M3" `pay`, `change`). US figures are QCEW averages, no mark.
+const payAp = (ddata) => (au() && ddata?.pay ? "≈" : "");
+const chgAp = (ddata) => (au() && ddata?.change ? "≈" : "");
+const fyText = (y) => (y == null ? "" : typeof y === "number" ? gdpYearLabel(y) : fyDash(String(y)));
+/** "median income per job, where workers live, 2023–24": districts.json `pay` (its own `text` when it has one). */
+export function payBasisText(pay) {
+  if (!pay) return "";
+  if (pay.text) return fyDash(pay.text);
+  const where = /residence|live/i.test(pay.basis || "") ? "where workers live" : /work/i.test(pay.basis || "") ? "where the jobs are" : pay.basis || "";
+  return [[pay.stat, pay.what].filter(Boolean).join(" "), where, fyText(pay.year)].filter(Boolean).join(", ");
+}
 const payLabel = (ddata) => (ddata?.pay?.stat === "median" || (au() && ddata?.pay?.stat !== "mean") ? "Median pay" : "Avg pay");
 const TIER = { garrison: "Garrison", fortress: "Fortress" };
 
@@ -139,7 +151,8 @@ function districtCard(d, row, ddata, mil) {
     facts.push(`<div><span>Jobs</span><b>${ge(lb)}${compact(d.emp)}</b><small>${d.share != null ? `${pct(d.share, 1)} of the ${L().cityNoun}` : ""}</small></div>`);
   }
   if (payOf(d) != null) {
-    facts.push(`<div><span>${payLabel(ddata)}</span><b>${money(payOf(d))}</b><small>${payOf(row) != null ? `${L().cityNoun} ${money(payOf(row))}` : ""}</small></div>`);
+    const ap = payAp(ddata);
+    facts.push(`<div${ap ? ` title="${esc(payBasisText(ddata.pay))} (an estimate)"` : ""}><span>${payLabel(ddata)}</span><b>${ap}${money(payOf(d))}</b><small>${payOf(row) != null ? `${L().cityNoun} ${ap}${money(payOf(row))}` : ""}</small></div>`);
   }
   if (d.strength != null) {
     facts.push(`<div title="Jobs above the ${esc(L().adj)} norm: jobs − jobs ÷ LQ (how districts are ranked)"><span>Above norm</span><b>${ge(lb)}${compact(Math.max(0, d.strength))}</b><small>jobs</small></div>`);
@@ -187,7 +200,7 @@ function topTable(row, ddata) {
   return `<h4 class="cv-h4">Most specialised industries <span class="muted">by location quotient</span></h4>
   <div class="cv-top cv-top-c${cols}" role="table" aria-label="Most specialised industries">
     <div class="cv-top-r cv-top-hd" role="row"><span role="columnheader">Industry</span><span role="columnheader">Jobs</span><span role="columnheader" title="${esc(cmpTip)}">×${esc(L().cmp)}</span>${
-      hasPay ? `<span role="columnheader">${payLabel(ddata) === "Median pay" ? "Median pay" : "Pay"}</span>` : ""}${hasOty ? `<span role="columnheader">1 yr</span>` : ""}</div>
+      hasPay ? `<span role="columnheader"${ddata.pay ? ` title="${esc(payBasisText(ddata.pay))}"` : ""}>${payLabel(ddata) === "Median pay" ? "Median pay" : "Pay"}</span>` : ""}${hasOty ? `<span role="columnheader">1 yr</span>` : ""}</div>
     ${top.map((t) => {
       const title = ddata.industries?.[t.naics]?.title || `${code} ${t.naics}`;
       const lb = !!t.lower_bound;
@@ -195,8 +208,8 @@ function topTable(row, ddata) {
         <span role="cell" class="cv-top-n">${esc(title)}<i style="width:${((Math.log(1 + (t.lq || 0)) / Math.log(1 + max)) * 100).toFixed(1)}%"></i></span>
         <span role="cell">${ge(lb)}${compact(t.emp)}</span>
         <span role="cell"><b>${t.lq != null ? `${ge(lb)}${t.lq.toFixed(1)}` : "–"}</b></span>${
-        hasPay ? `<span role="cell">${money(payOf(t))}</span>` : ""}${
-        hasOty ? `<span role="cell" class="${t.oty_pct == null ? "" : t.oty_pct >= 0 ? "good" : "bad"}">${signed(t.oty_pct)}</span>` : ""}</div>`;
+        hasPay ? `<span role="cell">${payOf(t) != null ? payAp(ddata) : ""}${money(payOf(t))}</span>` : ""}${
+        hasOty ? `<span role="cell" class="${t.oty_pct == null ? "" : t.oty_pct >= 0 ? "good" : "bad"}">${t.oty_pct != null ? chgAp(ddata) : ""}${signed(t.oty_pct)}</span>` : ""}</div>`;
     }).join("")}
   </div>`;
 }
@@ -258,17 +271,16 @@ function auDistrictsHtml(m, ddata) {
     const cnt = Array.isArray(row.counties) ? ` in ${int(row.counties[0])} of its ${int(row.counties[1])} SA2 areas` : "";
     const rp = payOf(row), np = payOf(nat);
     lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ${esc(b.text || "")}. ` : ""}${
-      int(row.emp)} jobs are counted at a workplace${esc(cnt)}${rp != null ? `; ${payLabel(ddata).toLowerCase()} ${money(rp)}${np != null ? ` (${esc(L().short)} ${money(np)})` : ""}` : ""}.</p>`;
+      int(row.emp)} jobs are counted at a workplace${esc(cnt)}${rp != null ? `; ${payLabel(ddata).toLowerCase()} ${payAp(ddata)}${money(rp)}${np != null ? ` (${esc(L().short)} ${payAp(ddata)}${money(np)})` : ""}` : ""}.</p>`;
   }
   const cards = list.length
     ? `<div class="cv-dcs">${list.map((d) => districtCard(d, row, ddata, null)).join("")}</div>`
     : row ? `<p class="muted cv-note">No district passes the rule here: the city's jobs are spread much like Australia's.</p>` : "";
   const payNote = pay
-    ? ` Pay: ${esc(pay.stat || "")} ${esc(pay.what || "")}${pay.year ? ` (${esc(String(pay.year))})` : ""}${pay.source && srcTitle(pay.source) ? `, ${esc(srcTitle(pay.source))}` : ""}${
-      /residence/i.test(pay.basis || "") ? `; counted by ${esc(pay.basis)}, not where the jobs are` : pay.basis ? `; by ${esc(pay.basis)}` : ""}.`
+    ? ` ≈ Pay: ${esc(payBasisText(pay))}${pay.source && srcTitle(pay.source) ? ` (${esc(fyDash(srcTitle(pay.source)))})` : ""}: a job-weighted average of medians, so an estimate.`
     : "";
   const chg = ddata.change;
-  const chgNote = chg?.years ? ` 1 yr = change in ${esc(chg.what || "jobs")}, ${esc(chg.years.join("–"))}.` : "";
+  const chgNote = chg?.years ? ` ≈ 1 yr = change in ${esc(chg.what || "jobs")}, ${esc(chg.years.map(fyText).join(" to "))} (an estimate on the same basis).` : "";
   return `${lead}
     ${cards}
     ${topTable(row, ddata)}

@@ -331,7 +331,9 @@ function auEconomy(m) {
       : `<p class="muted cv-note">GDP by industry is not in this data build yet.</p>`}
     <p class="cv-note">${gi.length && anyEst ? `<b>≈ apportioned from State Accounts${fy ? ` ${esc(fy)}` : ""}</b>: each industry's share of the state's output, split by the city's share of the state's jobs in that industry (ownership of dwellings by its share of residents). ` : ""}${
       nat.gdp_vintage ? `${esc(fyDash(nat.gdp_vintage))}. ` : ""}Counted where the work is done; shares are of the city's total GDP.
-      ×N = the industry's share of the city's GDP compared with its share of ${esc(L().country)}'s GDP. The method is in the Almanac (Yields).</p>
+      ×N = the industry's share of the city's GDP compared with its share of ${esc(L().country)}'s GDP. Because the
+      output is split by jobs, ×${esc(L().short)} here largely mirrors the Workforce tab's job shares; it is not a separate
+      measure of productivity. The method is in the Almanac (Yields).</p>
   </section>`;
 }
 
@@ -360,13 +362,16 @@ function workforce(m) {
 }
 
 // --- resources -----------------------------------------------------------------------------------------------------
+// AU M3: an item whose `estimates` list is non-empty (LNG plants placed by hand) is marked ≈.
+const siteEstimated = (it) => Array.isArray(it?.estimates) && it.estimates.length > 0;
 function resources(m) {
   const list = m.sites.map((s, k) => {
     const t = s.type;
     const val = resourceValue(s.item, t, compact);
-    return `<button type="button" class="cv-site" data-site="${k}" title="Fly to ${esc(s.item.name)}">
+    const est = siteEstimated(s.item);
+    return `<button type="button" class="cv-site" data-site="${k}" title="Fly to ${esc(s.item.name)}${est ? " (≈ position placed by hand)" : ""}">
       <span class="cv-med" style="--bg:${esc(t?.color || "#3a4a5e")}">${glyph(t, 16)}</span>
-      <span class="cv-site-t"><b>${esc(s.item.name)}</b><small>${esc(t?.name || s.item.type)}${s.item.state ? ` · ${esc(s.item.state)}` : ""}${s.item.operator ? ` · ${esc(s.item.operator)}` : ""}</small>
+      <span class="cv-site-t"><b>${est ? "≈ " : ""}${esc(s.item.name)}</b><small>${esc(t?.name || s.item.type)}${s.item.state ? ` · ${esc(s.item.state)}` : ""}${s.item.operator ? ` · ${esc(s.item.operator)}` : ""}</small>
         ${s.item.detail ? `<small class="cv-site-d">${esc(s.item.detail)}</small>` : ""}</span>
       <span class="cv-site-v">${esc(val || (t?.threshold?.per === "operating" ? "operating" : ""))}${
         val && s.item.value_year != null ? `<small>${esc(String(s.item.value_year))}</small>` : ""}<i aria-hidden="true">›</i></span>
@@ -385,7 +390,9 @@ function resources(m) {
     ${summary}
     <div class="cv-sites">${list}</div>
     ${m.sites.length ? `<p class="cv-note">${L().region === "au"
-      ? `Sites on the city's footprint hexes. Mapped sites only (each type has a threshold, listed in the Almanac under Resources), not the city's full capacity. Values are as the source publishes them, for the year shown.`
+      ? `Sites on the city's footprint hexes. Mapped sites only (each type has a threshold, listed in the Almanac under Resources), not the city's full capacity. Values are as the source publishes them, for the year shown.${
+        m.sites.some((s) => s.item.value_text || /class/i.test(s.type?.unit || "")) ? " A mineral site's value is its resource size class, not a yearly output, so it is never added up." : ""}${
+        m.sites.some((s) => siteEstimated(s.item)) ? " ≈ = the site's position is placed by hand (an estimate)." : ""}`
       : `Sites whose hex centre lies in one of the ${L().cityNoun}'s ${esc(L().smallAreas)}. Mapped sites only, not the ${L().cityNoun}'s full capacity.`}</p>` : ""}
   </section>`;
 }

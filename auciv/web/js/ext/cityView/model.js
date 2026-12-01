@@ -253,6 +253,8 @@ export function rankCount(cities, key) {
 
 /** A resource value with its unit, short ("3.9 GW", "878 jobs"). */
 export function resourceValue(item, type, compact) {
+  // A value the source publishes as text (AU M3 minerals: a Geoscience Australia resource size class) is shown as it is.
+  if (typeof item.value_text === "string" && item.value_text) return item.value_text;
   const v = item.value;
   if (!Number.isFinite(v)) return "";
   const u = type?.unit || "";

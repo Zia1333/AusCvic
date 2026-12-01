@@ -37,16 +37,19 @@ function auResourceLines(res, typeById) {
   const seen = new Set();
   for (const it of res.slice(0, 3)) {
     const t = typeById.get(it.type) || {};
-    out.push(`<span style="color:${esc(t.color || "#efe4c6")}">${glyph(t, 13)}</span> <b>${esc(it.name || t.name || "")}</b>${
+    const est = Array.isArray(it.estimates) && it.estimates.length > 0;
+    out.push(`<span style="color:${esc(t.color || "#efe4c6")}">${glyph(t, 13)}</span> <b>${est ? "≈ " : ""}${esc(it.name || t.name || "")}</b>${
       it.name && t.name && it.name !== t.name ? ` <span class="muted">· ${esc(t.name)}</span>` : ""}`);
-    const n = resNum(it.value);
+    const n = typeof it.value_text === "string" && it.value_text ? it.value_text : resNum(it.value);
+    const shown = n != null && n === it.value_text ? `<b>${esc(n)}</b>` : n != null ? `<b>${esc(n)}</b>${t.unit ? ` ${esc(t.unit)}` : ""}` : null;
     const bits = [
-      n != null ? `<b>${esc(n)}</b>${t.unit ? ` ${esc(t.unit)}` : ""}${it.value_year != null ? ` (${esc(String(it.value_year))})` : ""}`
+      shown ? `${shown}${it.value_year != null ? ` (${esc(String(it.value_year))})` : ""}`
         : t.threshold?.per === "operating" ? "in operation · output not published" : null,
       it.operator ? esc(it.operator) : null,
       it.offshore ? "offshore" : null,
     ].filter(Boolean);
     if (bits.length) out.push(`<span class="muted">${bits.join(" · ")}</span>`);
+    if (est) out.push(`<span class="muted tt-note">≈ Position placed by hand: the source gives no exact location.</span>`);
     if (t.threshold?.text && !seen.has(it.type)) {
       seen.add(it.type);
       out.push(`<span class="muted tt-note">${esc(t.threshold.text)}</span>`);
