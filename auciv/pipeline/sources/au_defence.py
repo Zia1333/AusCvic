@@ -26,8 +26,10 @@ READ_ON = "2026-12-01"
 OFFICES = {"Defence Plaza Melbourne", "Defence Plaza Sydney", "Campbell Park", "Russell Office"}
 GROUPINGS = {"Tasmania", "Metropolitan Perth and Regional Sites", "Metropolitan Adelaide and Regional Sites"}
 SERVICES = {"navy", "army", "air_force", "dod"}
-# Airports GA's 2012 terminal file lacks, placed at their locality (AU_SOURCES "ga_major_aviation_terminals").
+# Airports GA's 2012 terminal file lacks, placed at their locality (AU_SOURCES "ga_major_aviation_terminals") unless
+# pipeline/config/airport_point_overrides.csv gives the airfield (Moranbah).
 AIRPORT_LOCALITIES = {"MORANBAH": "Moranbah", "OLYMPIC DAM": "Olympic Dam"}
+OVERRIDES_FILE = "airport_point_overrides.csv"
 
 
 def read_config(path: Path) -> list[dict]:
@@ -87,6 +89,9 @@ class DefenceBases(Source):
 
 SAL_URL = "https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/SAL/MapServer/2/query?"
 SAL_FILE = "sal_pt_2021_m4.json"
+# Worded like the other ASGS entries (abs_asgs.ABS_LICENCE), without its boundary note: these are points.
+SAL_LICENCE = ("CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) "
+               "Edition 3, July 2021 – June 2026.")
 
 
 def sal_names() -> list[str]:
@@ -101,13 +106,12 @@ class AbsSalPoints(Source):
         title="ASGS 2021 Suburbs and Localities (SAL) points",
         publisher="Australian Bureau of Statistics",
         homepage="https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs-edition-3",
-        license="Creative Commons Attribution 4.0 (CC BY 4.0). Based on Australian Bureau of Statistics data.",
-        description="The representative points of the suburbs and localities that place the Defence bases and two "
-        "airports missing from GA's terminal file (Moranbah, Olympic Dam), queried by name from the ABS ArcGIS "
+        license=SAL_LICENCE,
+        description="The representative points of the suburbs and localities that place the Defence bases and the "
+        "Olympic Dam airport (missing from GA's terminal file), queried by name from the ABS ArcGIS "
         "server. A locality's point is its area centroid, so these positions are approximate (≈), not base "
         "boundaries or runways.",
-        used_for=["Military: ≈ base points (locality centroids)", "Commerce: ≈ points of 2 airports (Moranbah, "
-                  "Olympic Dam)"],
+        used_for=["Military: ≈ base points (locality centroids)", "Commerce: ≈ point of the Olympic Dam airport"],
     )
 
     def fetch(self, force=False):
@@ -126,5 +130,33 @@ class AbsSalPoints(Source):
                                            "lon": round(xy[0], 5), "lat": round(xy[1], 5)}
         missing = sorted(set(sal_names()) - set(pts))
         print(f"    {len(pts)} SAL points" + (f"; not found: {missing}" if missing else ""))
-        return {"vintage": "ASGS 2021 Suburbs and Localities (points)", "_files": [SAL_FILE], "points": pts,
+        return {"vintage": "ASGS Edition 3 (2021): SAL_PT (the localities named in the M4 tables)", "_files": [SAL_FILE],
+                "points": pts,
                 "missing": missing}
+
+
+class AirportPointOverrides(Source):
+    info = SourceInfo(
+        id="airport_point_overrides",
+        title="Airport point overrides (documented)",
+        publisher="auciv (curated)",
+        homepage="https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Transportation/OtherTransport/MapServer/175",
+        license="Curated by auciv: one point (Moranbah Aerodrome), the centroid of its polygon in the Queensland "
+        "Government's Airport areas layer, © State of Queensland (Department of Natural Resources and Mines, "
+        "Manufacturing and Regional and Rural Development) 2026, CC BY 4.0. No file is cited: the table is "
+        "pipeline/config/airport_point_overrides.csv.",
+        description="Points for airports that GA's 2012 terminal file lacks and whose locality centroid would put them "
+        "in the wrong hex. Today only Moranbah (its locality covers 3,047 km² and its centroid lies 25.6 km from the "
+        "airfield). Olympic Dam keeps its locality point: nearly all of the locality lies in one hex.",
+        used_for=["Commerce: the Moranbah airport point"],
+    )
+
+    def fetch(self, force=False):
+        pass  # nothing to download: the table is committed in pipeline/config
+
+    def process(self):
+        rows = read_config(CONFIG / OVERRIDES_FILE)
+        pts = {r["bitre_name"].strip(): {"lon": float(r["lon"]), "lat": float(r["lat"]),
+                                         "reference": r["reference"].strip()} for r in rows}
+        print(f"    {len(pts)} airport point override(s): {', '.join(pts)}")
+        return {"vintage": "Curated table (Dec 2026; no file)", "_files": [], "points": pts}

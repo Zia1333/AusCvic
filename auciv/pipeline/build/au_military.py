@@ -5,6 +5,8 @@ capabilities, personnel or areas (user decision). docs/DATA_CONTRACTS.md "AU M4"
 
 from __future__ import annotations
 
+import re
+
 from ..core.store import load_interim, write_web
 from ..sources.au_defence import CONFIG, LOCALITIES_FILE, read_config
 from .au_m3_common import Grid, city_lookup, load_web, slug
@@ -38,6 +40,7 @@ def build() -> None:
         items.append({"id": slug(b["name"]), "name": b["name"], "component": b["component"],
                       "joint": b["component"] == "joint", "status": "act", "tier": "major",
                       "x": x, "y": y, "cell": cell, "point_basis": "locality", "estimates": ["point"],
+                      "locality": re.sub(r" \([^)]*\)$", "", row["sal_name"].strip()),   # "Derby (WA)" → "Derby"
                       "county": g.sa2_of(cell), "cbsa": cbsa_of(cell), "state": b["state"],
                       "source": "defence_bases", "ref": src["url"]})
     order = [c for c, _ in COMPONENTS]
@@ -45,6 +48,9 @@ def build() -> None:
     if len({it["id"] for it in items}) != len(items):
         raise ValueError("duplicate base ids")
     excluded = ", ".join(e["name"] for e in src["excluded"])
+    placed = {it["name"] for it in items}
+    n_near = sum(1 for n, r in loc.items() if n in placed and r["basis"].strip() == "near")
+    n_base = len(placed) - n_near
     doc = {
         "version": 1,
         "vintage": src_vintage(),
@@ -56,9 +62,10 @@ def build() -> None:
                              f"base or establishment. Left out: {excluded} (offices, or groupings of several places). "
                              "Branch: the one service the directory lists the base under; Joint when it lists several "
                              "services or only the Department of Defence.",
-            "points": "Each base at the ABS point (area centroid) of its suburb or locality, or of the nearest named "
-                      "locality or town where the base lies outside one (a documented table): approximate (≈), not "
-                      "the base boundary." + (f" Not placed: {'; '.join(unplaced)}." if unplaced else ""),
+            "points": f"Each base at the ABS point (area centroid) of a suburb or locality (its locality): its own "
+                      f"locality for {n_base} bases, the nearest named locality or the town it is known by for "
+                      f"{n_near} (a documented table). Approximate (≈), not the base boundary."
+                      + (f" Not placed: {'; '.join(unplaced)}." if unplaced else ""),
         },
         "caveats": "Shows only that a base exists and which service it belongs to: no units, capabilities or "
                    "personnel. Positions are locality centroids (≈), not base boundaries.",

@@ -13,7 +13,7 @@ from .au_m3_common import Grid, city_lookup, load_web, slug
 from .infrastructure import links_of, sample_cells
 
 REQUIRES = ["world.json", "cities.json", "kfr_points", "kfr_routes", "bitre_airport_traffic", "bitre_intl_city_pairs",
-            "ga_major_aviation_terminals", "abs_sal_points"]
+            "ga_major_aviation_terminals", "abs_sal_points", "airport_point_overrides"]
 PRODUCES = ["infrastructure.json"]
 REGIONS = {"au"}
 
@@ -73,6 +73,7 @@ def build_airports(g: Grid, cbsa_of) -> tuple[list[dict], dict]:
     terminals = load_interim("ga_major_aviation_terminals")["terminals"]
     kfr = {a["name"]: a for a in load_interim("kfr_points")["airports"]}
     sal = load_interim("abs_sal_points")["points"]
+    overrides = load_interim("airport_point_overrides")["points"]
     names = sorted(set(cur) | {n for n in freight_up if n not in cur})
     out, dropped = [], []
     for n in names:
@@ -88,6 +89,9 @@ def build_airports(g: Grid, cbsa_of) -> tuple[list[dict], dict]:
             lat = sum(t["lat"] for t in ga) / len(ga)
             aid, gname, basis, st = code or "x-" + slug(n), ga[0]["name"], "official", STATE_ABBR.get(ga[0]["state"].upper())
             gname = gname.split(" - ")[0].split(" (")[0]
+        elif n in overrides:  # the airfield, from a documented official polygon (Moranbah)
+            o = overrides[n]
+            lon, lat, aid, gname, basis, st = o["lon"], o["lat"], "x-" + slug(n), title(n), "official", None
         elif n in KFR_AIRPORTS and KFR_AIRPORTS[n] in kfr:
             k = kfr[KFR_AIRPORTS[n]]
             lon, lat, aid, gname, basis, st = k["lon"], k["lat"], "x-" + slug(n), title(n), "official", None
@@ -191,7 +195,7 @@ def build() -> None:
         "vintage": {"ports": "National Key Freight Routes Map (2022)", "airports": f"BITRE Airport traffic data {fy}",
                     "roads": "National Key Freight Routes Map (2022)", "rail": "National Key Freight Routes Map (2022)"},
         "sources": ["kfr_points", "kfr_routes", "bitre_airport_traffic", "bitre_intl_city_pairs",
-                    "ga_major_aviation_terminals", "abs_sal_points"],
+                    "ga_major_aviation_terminals", "abs_sal_points", "airport_point_overrides"],
         "rules": {
             "ports": "Every Major Seaport on the National Key Freight Routes Map (2022) with a land hex within 2 hexes, "
                      "at the map's point. Port tonnage is not openly published (BITRE's sea freight tables and the "
@@ -202,7 +206,9 @@ def build() -> None:
                         f"any airport with at least {FREIGHT_MIN:,} t of international air freight in {fy}. Avalon is "
                         "not published by BITRE. The size class is derived from passenger movements (10 million, "
                         "1 million, 250,000, 100,000), not an official designation. International freight only: "
-                        "domestic air freight by airport is not published.",
+                        "domestic air freight by airport is not published. Airports and air routes are both "
+                        f"{fy} by design: BITRE's annual airport file on data.gov.au stops at {fy}, although its "
+                        "city-pairs files run later.",
             "roads": "The Key Freight Routes (road) of the National Key Freight Routes Map (2022), and its Secondary "
                      "Freight Routes, drawn on the hex links they pass through. A policy map of nationally significant "
                      "freight routes: no tonnage, values or origin–destination flows.",
@@ -211,7 +217,10 @@ def build() -> None:
             "points": "Airports at Geoscience Australia's terminal points (2012; one point per airport, the mean of its "
                       "terminals; Newcastle = Williamtown, Thursday Island = Horn Island; Canberra's code corrected "
                       "from GA's CNB to CBR). Toowoomba Wellcamp (built 2014) at the Key Freight Routes Map's point. "
-                      "Moranbah and Olympic Dam, which GA lacks, at the ABS locality point (≈). Ports at the map's "
+                      "Moranbah, which GA lacks, at the centroid of its aerodrome polygon in the Queensland "
+                      "Government's Airport areas layer (a documented override: its locality's centroid lies 25.6 km "
+                      "away, in another hex); Olympic Dam at its ABS locality point (≈; nearly all of the locality is "
+                      "in one hex). Ports at the map's "
                       "points. Each site sits on the land hex at its point, else the nearest within 2 hexes.",
         },
         "thresholds": {
