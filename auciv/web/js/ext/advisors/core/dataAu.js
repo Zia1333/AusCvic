@@ -14,6 +14,7 @@
 // Every row keeps `est`: the set of its field keys whose value is an estimate (the UI prefixes ≈).
 import { fin, ratio } from "./util.js";
 import { frameBox } from "./frame.js";
+import { hexAverage, hexCategoryResidents, cityCells as cityCellsOf, HEX_AVG_LABEL } from "./hexavg.js";
 import { landKeys, landLabel, landSource, L, gdpYearLabel, monthLabel } from "../../../app/locale.js";
 
 // Hex lenses rolled up to states and cities (residents-weighted means of the hex values). key → lens id.
@@ -65,33 +66,16 @@ export function buildDataAU(app) {
   const cellMetro = new Map();
   for (let k = cities.length - 1; k >= 0; k--) for (const cell of cities[k].footprint || []) cellMetro.set(cell, cities[k]);
   for (const c of cities) if (c.cell != null) cellMetro.set(c.cell, c);
-  const cityCells = (c) => [...new Set([...(c.footprint || []), ...(c.cell != null ? [c.cell] : [])])];
+  const cityCells = cityCellsOf;
 
   // --- hex roll-ups -----------------------------------------------------------------------------------------------
   function rollHex(cells) {
     const out = {};
-    for (const [key, id] of Object.entries(HEX)) {
-      const vals = lens(id)?.values;
-      if (!vals) { out[key] = null; continue; }
-      let s = 0, wt = 0;
-      for (const c of cells) {
-        const v = vals[c], r = residents[c];
-        if (fin(v) && fin(r) && r > 0) { s += v * r; wt += r; }
-      }
-      out[key] = wt > 0 ? s / wt : null;
-    }
+    for (const [key, id] of Object.entries(HEX)) out[key] = lens(id) ? hexAverage(app, cells, id) : null;
     // Largest religion: the category whose hexes hold the most residents.
     const ft = lens("faith_tradition");
-    if (ft?.values && ft.categories) {
-      const by = new Array(ft.categories.length).fill(0);
-      for (const c of cells) {
-        const v = ft.values[c], r = residents[c];
-        if (fin(v) && fin(r) && r > 0) by[v] += r;
-      }
-      const best = by.reduce((b, v, i) => (v > (by[b] ?? -1) ? i : b), 0);
-      out.faith_tradition = by[best] > 0 ? ft.categories[best]?.name ?? null : null;
-      out._trad = by;
-    } else out.faith_tradition = null;
+    const { top } = ft?.categories ? hexCategoryResidents(app, cells, ft) : { top: null };
+    out.faith_tradition = top != null ? ft.categories[top]?.name ?? null : null;
     return out;
   }
 
@@ -135,7 +119,8 @@ export function buildDataAU(app) {
     median_rent: o.median_rent ?? null,
     median_mortgage: o.median_mortgage ?? null,
     home_value: o.home_value ?? null,
-    price_income: ratio(o.home_value, o.median_income),
+    // Only a median price over a median income (the capitals); a mean dwelling price is not divided (AU M4).
+    price_income: o.home_value_basis?.stat === "median" ? ratio(o.home_value, o.median_income) : null,
     rent_burden: o.rent_burden ?? null,
     unemployment: o.unemployment ?? null,
     employed: o.employed ?? null,
@@ -158,6 +143,27 @@ export function buildDataAU(app) {
     if (typeById.get(it.type)?.unit !== "MW" || !fin(it.value) || !it.cbsa) return;
     mwByMetro.set(it.cbsa, (mwByMetro.get(it.cbsa) || 0) + it.value);
   });
+  // Site counts per place (AU M4 Explorer: resources counted per city `cbsa` and state): power and storage sites,
+  // LNG plants and mines, counted (mine sizes are never added).
+  const sitesByState = new Map(), sitesByMetro = new Map();
+  const bump = (map, key, kind) => {
+    if (!key) return;
+    let a = map.get(key);
+    if (!a) map.set(key, (a = { power: 0, mines: 0 }));
+    a[kind]++;
+  };
+  items.forEach((it) => {
+    const t = typeById.get(it.type);
+    if (!t) return;
+    const kind = t.category === "mineral" ? "mines" : "power";
+    bump(sitesByState, it.state, kind);
+    bump(sitesByMetro, it.cbsa, kind);
+  });
+  const siteCounts = (a) => (items.length ? { sites_power: a?.power ?? 0, sites_mines: a?.mines ?? 0 } : {});
+  const siteFields = (scope) => items.length ? [
+    F("sites_power", "Energy sites", "int", { unit: "mapped sites", source: "ga_major_power_stations", group: "Energy", description: `Mapped power stations, wind and solar farms, batteries and LNG plants in the ${scope} (each type above its threshold; resources.json).` }),
+    F("sites_mines", "Mines", "int", { unit: "mapped operating mines", source: "ga_operating_mines_2025", group: "Energy", description: `Mapped operating mines in the ${scope} (resources.json). Counted only: their sizes are resource classes and are never added.` }),
+  ] : [];
 
   // --- fields ---------------------------------------------------------------------------------------------------
   const F = (key, label, format, o = {}) => ({
@@ -167,7 +173,7 @@ export function buildDataAU(app) {
   });
   const hexNote = (lensId, scope) => {
     const l = lens(lensId);
-    return `${l?.description ? `${l.description.replace(/\s*Colours span.*$/, "")} ` : ""}${scope}: ≈ the mean of its hexes, each weighted by its estimated residents (lenses.json); not a published figure for the area.`;
+    return `${HEX_AVG_LABEL}: ${scope.toLowerCase()}'s hexes averaged, each weighted by its estimated residents (lenses.json); not an ABS figure for the area.${l?.note ? ` ${l.note}` : ""} Measure: ${l?.description ? l.description.replace(/\s*Colours span.*$/, "") : l?.name || ""}`;
   };
   const lensField = (key, scope, approx = true, extra = {}) => {
     const id = HEX[key], l = lens(id);
@@ -189,7 +195,7 @@ export function buildDataAU(app) {
       F("median_rent", "Rent / month", "usd", { unit: "A$ per month, median", source: "abs_census_gcp_2021", group: "Prosperity", description: `Median weekly rent × 52 ÷ 12, Census ${census}.` }),
       F("median_mortgage", "Mortgage / month", "usd", { unit: "A$ per month, median repayment", source: "abs_census_gcp_2021", group: "Prosperity", description: `Median monthly mortgage repayment, Census ${census}. A housing cost, not a home value.` }),
       F("home_value", city ? "House price" : "Dwelling price", "usd", { unit: city ? "A$, median established house (capitals only)" : "A$, mean residential dwelling", source: "abs_dwelling_prices", group: "Prosperity", description: city ? "ABS Total Value of Dwellings: median price of established house transfers, capital cities only. Other cities have no official figure (–)." : "ABS Total Value of Dwellings: mean price of residential dwellings." }),
-      F("price_income", city ? "House price ÷ income" : "Dwelling price ÷ income", "ratio", { unit: "years of median household income", higher_is: "bad", group: "Prosperity", derived: true, description: `${city ? "Median house price" : "Mean dwelling price"} ÷ median household income (Census ${census}): roughly how many years of income it costs. The two figures are years apart.` }),
+      city && F("price_income", "House price ÷ income", "ratio", { unit: "years of median household income", higher_is: "bad", group: "Prosperity", derived: true, description: `Median house price ÷ median household income (Census ${census}): roughly how many years of income it costs. The two figures are years apart.` }),
       F("rent_burden", "Rent > 30% of income", "pct", { unit: "share of renting households", higher_is: "bad", source: "rdh_rent_affordability", group: "Prosperity", description: L().rentBurdenTip }),
       F("unemployment", "Unemployment", "pct", { unit: "unemployed ÷ labour force", higher_is: "bad", source: "abs_census_gcp_2021", group: "Prosperity", description: `Census ${census}: unemployed ÷ labour force, where people live. Comparable across cities and states.` }),
       F("employed", "Employed", "int", { unit: "employed residents", source: "abs_census_gcp_2021", description: `Employed residents 15+, where they live (Census ${census}).` }),
@@ -213,7 +219,7 @@ export function buildDataAU(app) {
       unemp_latest: s.unemployment_latest?.rate ?? null,
       gdp_outside: ratio(s.gdp_outside_cities, s.gdp),
       ...Object.fromEntries(LAND_KEYS.map((k) => [`land_${k}`, s.land?.[k] ?? null])),
-      energy_mw: s.energy ? s.energy.total : null,
+      energy_mw: s.energy ? s.energy.total : null, ...siteCounts(sitesByState.get(s.abbr)),
     };
     return { key: s.abbr, name: s.name, sub: s.abbr, level: "states", ref: idx, v, est: estOf(s, [...Object.keys(HEX), "faith_tradition", "irsd"]) };
   });
@@ -228,9 +234,9 @@ export function buildDataAU(app) {
     F("unemp_latest", "Unemployment (latest)", "pct", { unit: "unemployed ÷ labour force, trend", higher_is: "bad", source: "abs_labour_force", group: "Prosperity", description: `ABS Labour Force, trend series, ${monthLabel(states.find((s) => s.unemployment_latest)?.unemployment_latest?.period) || "latest month"}. Not comparable with the Census rate of the cities.` }),
     F("gdp_outside", "GSP outside cities", "pct", { unit: "share of GSP", source: "abs_state_accounts", group: "Economy", approx: true, description: "≈ The share of the state's GSP not apportioned to any of its cities (rural areas, mines, towns under 30,000)." }),
     ...sa2Fields("state"),
-    ...Object.keys(HEX).map((k) => lensField(k, "The state or territory")).filter(Boolean),
+    ...Object.keys(HEX).filter((k) => k !== "rent_wk").map((k) => lensField(k, "The state or territory")).filter(Boolean),
     faithField("state"),
-    ...landFields, energyField,
+    ...landFields, energyField, ...siteFields("state or territory"),
   ].filter(Boolean);
   const states_ = makeLevel({
     id: "states", label: L().statesLabel, noun: L().stateNoun,
@@ -250,10 +256,10 @@ export function buildDataAU(app) {
     for (const [k, f] of Object.entries(CZ_EXACT)) { const v = f(cz); if (fin(v)) exact[k] = v; }
     const est = estOf(c, [...Object.keys(HEX).filter((k) => !(k in exact)), "faith_tradition", "irsd"]);
     return {
-      key: c.id, name: c.name, sub: (c.states || []).join("–"), full: c.full, level: "metros", ref: c,
+      key: c.id, name: c.name, sub: (c.states || []).join("–"), level: "metros", ref: c,
       v: {
         name: c.name, states: (c.states || []).join("–"), kind: c.kind === "gccsa" ? "Capital city" : "Urban area",
-        ...econValues(c), ...sa2Of(sa2.metros, c.id), ...hex, ...exact, energy_mw: mwByMetro.get(c.id) ?? 0,
+        ...econValues(c), ...sa2Of(sa2.metros, c.id), ...hex, ...exact, energy_mw: mwByMetro.get(c.id) ?? 0, ...siteCounts(sitesByMetro.get(c.id)),
       },
       est,
     };
@@ -280,7 +286,7 @@ export function buildDataAU(app) {
     fields: [
       F("name", "City", "text", { group: "Name" }), F("states", "State", "text", { group: "Name" }),
       F("kind", "Type", "text", { group: "Name", description: "Capital city (Greater Capital City Statistical Area) or urban area (Significant Urban Area of 30,000+ people), ASGS 2021." }),
-      ...econFields("city"), ...sa2Fields("city"), ...cityLensFields, faithField("city"), energyField,
+      ...econFields("city"), ...sa2Fields("city"), ...cityLensFields, faithField("city"), energyField, ...siteFields("city"),
     ].filter(Boolean),
     highlight: (rows, o = {}) => {
       const cells = new Set();
@@ -314,7 +320,7 @@ export function buildDataAU(app) {
     }));
     fields.splice(2, 0, F("city", "City", "text", { group: "Name", description: "The city (GCCSA or SUA) the SA2 belongs to, if any." }));
     counties_ = makeLevel({
-      id: "counties", label: "Areas (SA2)", noun: "SA2",
+      id: "counties", label: "Small areas (SA2)", noun: "SA2",
       rows: countyRows, fields,
       highlight: (rows) => {
         const cells = new Set();

@@ -7,19 +7,41 @@ import { createTable } from "../core/table.js";
 import { createScatter } from "../core/scatter.js";
 import { section, segmented, selectBox, sourcesHtml, frameBtn } from "../core/view.js";
 import { rowsHighlight, extendData } from "../core/data.js";
+import { extendDistrictsAU } from "../core/dataAu.js";
+import { L as region } from "../../../app/locale.js";
 
-const DEFAULT_COLS = {
+// AU: the levels are states and territories, cities (GCCSA/SUA) and SA2 areas, with their own measures.
+const AU_COLS = {
+  states: ["population", "growth", "gdp_pc", "median_income", "unemployment"],
+  metros: ["states", "population", "growth", "gdp_pc", "median_income"],
+  counties: ["state", "population", "density", "income", "irsd"],
+};
+const AU_XY = {
+  states: { x: "median_income", y: "growth", s: "population", c: "unemployment" },
+  metros: { x: "median_income", y: "growth", s: "population", c: "bachelors" },
+  counties: { x: "income", y: "irsd", s: "population", c: "density" },
+};
+const AU_SHORT = {
+  median_mortgage: "Mort&shy;gage / mo", price_income: "Price ÷ income", rent_burden: "Rent > 30%", unemp_latest: "Unemploy&shy;ment (latest)",
+  gdp_outside: "GSP outside cities", science_share: "Science workers", irsd: "IRSD", irsd_decile: "IRSD decile", n_sa2: "SA2s",
+  rent_wk: "Rent / wk", transit: "Public transport", health: "Long-term condi&shy;tions", faith: "Religion", veterans: "Veterans",
+  bachelors: "Degrees", foreign_born: "Born overseas", pow_jobs: "Jobs located", median_pay: "Pay per job",
+};
+/** A table cell with ≈ when the row's value is an estimate (AU rows carry `est`). */
+const approxText = (r, k, text) => (r?.est?.has(k) && text !== "–" ? `≈ ${text}` : text);
+
+const US_COLS = {
   states: ["population", "growth", "gdp_pc", "median_income", "unemployment"],
   metros: ["states", "population", "growth", "gdp_pc", "median_income"],
   counties: ["state", "population", "density", "income", "poverty"],
 };
-const DEFAULT_XY = {
+const US_XY = {
   states: { x: "median_income", y: "growth", s: "population", c: "unemployment" },
   metros: { x: "gdp_pc", y: "growth", s: "population", c: "median_income" },
   counties: { x: "income", y: "bachelors", s: "population", c: "density" },
 };
 // Table headers: short enough for a ~60 px column (they wrap to two lines; &shy; marks where a long word may break).
-const SHORT = {
+const US_SHORT = {
   population: "People", gdp_pc: "GDP per person", median_income: "Income", median_rent: "Rent", unemployment: "Unemploy&shy;ment",
   affordability: "Home ÷ income", rent_burden: "Rent ÷ income", homeownership: "Home&shy;owners", land_km2: "Land area",
   energy_mw: "Mapped power", foreign_born: "Born abroad", median_age: "Median age", uninsured: "Unin&shy;sured", broadband: "Broad&shy;band",
@@ -34,15 +56,24 @@ const SHORT = {
 const OPS = { num: [">", "≥", "<", "≤", "="], text: ["=", "contains", "≠"] };
 
 // Remember the explorer's setup per viewer (a convenience; the page works without it).
-const STORE = "advisors.explorer.v1";
-const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || "null"); } catch { return null; } };
-const save = (s) => { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* private mode */ } };
+// One key per region, so a US setup never names columns the AU build lacks.
+const STORE = () => (region().region === "au" ? "advisors.explorer.au.v1" : "advisors.explorer.v1");
+const load = () => { try { return JSON.parse(localStorage.getItem(STORE()) || "null"); } catch { return null; } };
+const save = (s) => { try { localStorage.setItem(STORE(), JSON.stringify(s)); } catch { /* private mode */ } };
 
 export async function mount(ctx) {
   const { app, data, el, link } = ctx;
   // Columns from the optional files (garrisons and defense $, industry districts, citizen mixes): loaded on demand,
   // only when the Explorer opens, and added to the levels once.
-  await extendData(data, ["military", "districts", "citizens"]);
+  const au = region().region === "au";
+  if (au) {
+    const d = await app.loadData("districts").catch(() => null);
+    data.extended ??= new Set();
+    if (d && !data.extended.has("districts")) { data.extended.add("districts"); extendDistrictsAU(data, d); }
+  } else await extendData(data, ["military", "districts", "citizens"]);
+  const DEFAULT_COLS = au ? AU_COLS : US_COLS;
+  const DEFAULT_XY = au ? AU_XY : US_XY;
+  const SHORT = au ? { ...US_SHORT, ...AU_SHORT } : US_SHORT;
   const avail = ["states", "metros", "counties"].filter((k) => data.levels[k]);
   const saved = load() || {};
   const st = {
@@ -183,7 +214,7 @@ export async function mount(ctx) {
     const syncOps = () => {
       const f = L().field(fsel.value);
       ops.innerHTML = (numeric(f) ? OPS.num : OPS.text).map((o) => `<option>${esc(o)}</option>`).join("");
-      valIn.placeholder = numeric(f) ? (f.format === "pct" || f.format === "signed" ? "e.g. 25%" : f.format === "usd" || f.format === "money" ? "e.g. 80K" : "e.g. 1M") : st.level === "counties" ? "e.g. TX" : "text";
+      valIn.placeholder = numeric(f) ? (f.format === "pct" || f.format === "signed" ? "e.g. 25%" : f.format === "usd" || f.format === "money" ? "e.g. 80K" : "e.g. 1M") : st.level === "counties" ? (au ? "e.g. NSW" : "e.g. TX") : "text";
     };
     fsel.select.addEventListener("change", syncOps);
     syncOps();
@@ -245,7 +276,7 @@ export async function mount(ctx) {
         // The name column already carries the state as a suffix, so a state column goes first when space is short.
         const isState = k === "state" || k === "states";
         return numeric(f)
-          ? { key: k, label: f.label, short, title, value: (r) => val(r, k), text: (r) => fmtCell(f.format, val(r, k), f.unit), tip: (r) => fmtF(f, val(r, k)), bar: k === sortKey ? { max: maxOf(k), color: "rgba(154,123,201,.32)" } : null }
+          ? { key: k, label: f.label, short, title, value: (r) => val(r, k), text: (r) => approxText(r, k, fmtCell(f.format, val(r, k), f.unit)), tip: (r) => approxText(r, k, fmtF(f, val(r, k))), bar: k === sortKey ? { max: maxOf(k), color: "rgba(154,123,201,.32)" } : null }
           : { key: k, label: f.label, short, title, align: "l", width: isState ? "minmax(0,.55fr)" : "minmax(0,.8fr)", hideBelow: isState ? 480 : 0, value: (r) => val(r, k), text: (r) => val(r, k) ?? "–" };
       }),
     ];
@@ -352,6 +383,14 @@ export async function mount(ctx) {
     if (!lensFields.length) lensRow.innerHTML = `<span class="adv-note">No map lens for these columns: hover and brush to see places on the map.</span>`;
     fieldInfo.innerHTML = [fx, fy, fs, fc].filter((f, i, a) => f && a.indexOf(f) === i).map((f) => `<p><b>${esc(f.label)}</b>${f.unit ? ` <span class="sub">${esc(f.unit)}</span>` : ""}: ${esc(f.description || "")}</p>`).join("");
     const srcIds = [fx, fy, fs, fc].filter(Boolean).map((f) => f.source).filter(Boolean);
+    if (au) {
+      srcEl.innerHTML = sourcesHtml(data, [...srcIds, "abs_census_gcp_2021", "abs_erp_regional"], [
+        "Values marked ≈ are estimates: city GDP (apportioned from state output), and state or city figures averaged from SA2s or hexes, which are not the ABS's own figure for the area.",
+        `Population is ERP at 30 June ${esc(data.nation.year)}; incomes, rents and shares are Census ${esc(data.census)}; GDP is the financial year ${esc(data.gdpFy)}. Jobs are counted where people live unless the column says "located".`,
+        "Offshore territories (Christmas Island, Cocos (Keeling) Islands, Norfolk Island, Lord Howe Island) are not on the map, so their SA2s are not in the tables.",
+      ]);
+      return;
+    }
     srcEl.innerHTML = sourcesHtml(data, [...srcIds, st.level === "counties" ? "acs_5yr" : "acs_1yr"], [
       "Columns marked ≈ are population-weighted means of county values: a fair guide, not the true median of the area.",
       `Metro and state data are ${esc(data.vintage)}; county data are ${esc(data.countyVintage)}. GDP is BEA, counted where the work is done; jobs are counted where people live.`,
