@@ -22,7 +22,7 @@ import { clearTerrainPlans } from "./art/terrain.js";
 import { clearCitySprites } from "./art/city.js";
 import { clearWaterPatterns } from "./art/water.js";
 import { clearIconCache } from "../icons.js";
-import { clearBannerSprites, bannerKeepouts } from "./banners.js";
+import { clearBannerSprites, bannerKeepouts, NATIONAL_ZOOM } from "./banners.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
 
@@ -238,11 +238,18 @@ export function drawStatic(ctx, vp, w, opts) {
   upTo(Z.LABELS);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (opts.labels !== false) {
-    // State names yield to city banners (STYLE_AU): where a plate can stand at this zoom, a name moves or drops.
+    // STYLE_AU §5.1 (amended): at the national view (up to NATIONAL_ZOOM × the home fit) the state names are
+    // placed before the banners, which collide against them (banners.js reads w.labelShapes); a name moves (never
+    // hides) only off the spot of a capital, whose plate is never dropped. Closer in, a name moves off every spot
+    // where a banner can stand (banners.js bannerKeepouts), but is never hidden for one.
     const app = opts.app || null;
+    const fit = app?.cam?.fitScale;
+    const national = fit > 0 && s <= NATIONAL_ZOOM * fit;
     const cities = app?.state?.cities || (opts.banners === false ? null : [...w.cityByCell.values()]);
-    const keep = opts.banners === false ? [] : bannerKeepouts(w, cities, Rpx, s, app?.data?.nation || null);
-    drawStateLabels(ctx, vp, w, Rpx, keep);
+    const keep = opts.banners === false ? []
+      : bannerKeepouts(w, cities, Rpx, s, app?.data?.nation || null, { anchorsOnly: national });
+    const shapes = drawStateLabels(ctx, vp, w, Rpx, keep, national);
+    if (!opts.snapshot) w.labelShapes = { s, national, quads: shapes };
   }
   lap("labels");
   upTo(Infinity);
@@ -661,7 +668,7 @@ function stateCells(w) {
   return w._stateCells;
 }
 
-function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
+function drawStateLabels(ctx, vp, w, Rpx, keep = [], national = false) {
   const { s } = vp;
   // Banner keep-outs (world km, banners.js bannerKeepouts) in this canvas's css px, as boxes and as quads.
   const keepBox = keep.map((k) => [(k.x0 - vp.x0) * s, (k.y0 - vp.y0) * s, (k.x1 - vp.x0) * s, (k.y1 - vp.y0) * s]);
@@ -671,6 +678,19 @@ function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
     const cell = w.grid.cellAt(sx / s + vp.x0, sy / s + vp.y0);
     return cell >= 0 && w.raw.owner[cell] === lbl.state;
   };
+  // Second anchors: the state's own hexes on this canvas (css px), nearest the home spot first, thinned to ~48.
+  const anchorsFor = (lbl, hx, hy) => {
+    const out = [];
+    const owner = w.raw.owner;
+    for (let i = 0; i < owner.length; i++) {
+      if (owner[i] !== lbl.state) continue;
+      const x = (w.grid.cx(i) - vp.x0) * s, y = (w.grid.cy(i) - vp.y0) * s;
+      if (x >= 0 && y >= 0 && x <= vp.cssW && y <= vp.cssH) out.push([x, y, Math.hypot(x - hx, y - hy)]);
+    }
+    out.sort((a, b) => a[2] - b[2]);
+    const step = Math.max(1, Math.ceil(out.length / 48));
+    return out.filter((_, k) => k % step === 0);
+  };
   const spaced = "letterSpacing" in ctx;
   const cells = stateCells(w);
   ctx.textAlign = "center";
@@ -679,16 +699,24 @@ function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
   // Biggest labels first; a label that would collide with one already placed is dropped.
   const order = [...w.stateLabels].sort((a, b) => b.size - a.size);
   const placed = [];
+  // The placed names as quads in world km (a box [x0, y0, x1, y1] becomes its 4 corners), for banners.js.
+  const placedWorld = () => placed.map((p) => (p.length === 4 && !Array.isArray(p[0])
+    ? [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]] : p)
+    .map(([x, y]) => [x / s + vp.x0, y / s + vp.y0]));
   // AU (STYLE_AU.md §3.2): labels collide by their own rotated boxes, not by axis-aligned bounds, and full names
   // have a 9 px floor; a two-line label (NORTHERN / TERRITORY) stacks its lines. The US keeps its original rules.
   const au = w.region === "au";
   // Two passes: every name that fits its home spot first; then the ones a banner displaced try nearby spots, so a
   // moved name never takes another state's home spot.
   const displaced = [];
-  // shrink: a displaced name that finds no spot at its size tries once more at 80% (never under the 9 px floor).
+  // moved: false = the home spot only; true = slides along / across its line; "anchor" = second anchors inside
+  // the state; "force" = home, ignoring banners (a name is never hidden for a banner). shrink scales the size
+  // (never under the 9 px floor; 0 = the floor).
   const place = (lbl, moved, shrink = 1) => {
     let a = stateLabelAlpha(lbl, Rpx, s, au);
     const abbr = lbl.text.length <= 3;
+    // AU national view (STYLE_AU §3.2, amended): every state and territory is named, small ones at the 9 px floor.
+    if (au && national && !abbr) a = 1;
     if (a < 0.02 && !(au && abbr)) return false;
     let px = Math.min(lbl.size * s, 110);
     if (shrink < 1) px = Math.max(AU_LABEL_MIN_PX, px * shrink);
@@ -697,7 +725,7 @@ function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
       // AU (STYLE_AU.md §3.2): the ACT is the only abbreviation; it sits at the 9 px floor from the national view
       // until the state names fade out, beside its tiny territory rather than inside it.
       px = 9 + Math.min(4, Math.max(0, (Rpx - 6) * 0.5));
-      a = smoothstep(3.5, 4.5, Rpx) * (1 - smoothstep(13, 22, Rpx));
+      a = national ? 1 : smoothstep(3.5, 4.5, Rpx) * (1 - smoothstep(13, 22, Rpx));
       if (a < 0.02) return false;
     } else if (abbr) {
       // Small states (DE, RI, CT, NJ, MD, DC...): a modest postal code that must fit the state on screen.
@@ -716,7 +744,7 @@ function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
       const tw = px * (longest * 0.78 + LABEL_SPACING * (longest - 1)), th = px * 0.8 + lineGap * (lines.length - 1);
       // Over a banner's spot: slide along the label's own line, then off it, keeping to the state; else drop it.
       const spot = labelSpot(lbl, sx, sy, tw, th, (x, y) => labelCorners(x, y, tw / 2, th / 2, lbl.angle),
-        (q) => !placed.some((p) => quadsOverlap(p, q)), (q) => !keepQuad.some((k) => quadsOverlap(k, q)), inState, moved);
+        (q) => !placed.some((p) => quadsOverlap(p, q)), (q) => !keepQuad.some((k) => quadsOverlap(k, q)), inState, moved, anchorsFor);
       if (spot === BANNER) displaced.push(lbl);
       if (!spot || spot === BANNER) return false;
       [sx, sy] = spot.at;
@@ -728,7 +756,7 @@ function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
       const bw = (tw * c + th * sn) / 2, bh = (tw * sn + th * c) / 2;
       const hit = (A, B) => A[0] < B[2] && B[0] < A[2] && A[1] < B[3] && B[1] < A[3];
       const spot = labelSpot(lbl, sx, sy, tw, th, (x, y) => [x - bw, y - bh, x + bw, y + bh],
-        (b) => !placed.some((p) => hit(b, p)), (b) => !keepBox.some((k) => hit(k, b)), inState, moved);
+        (b) => !placed.some((p) => hit(b, p)), (b) => !keepBox.some((k) => hit(k, b)), inState, moved, anchorsFor);
       if (spot === BANNER) displaced.push(lbl);
       if (!spot || spot === BANNER) return false;
       [sx, sy] = spot.at;
@@ -742,7 +770,12 @@ function drawStateLabels(ctx, vp, w, Rpx, keep = []) {
     return true;
   };
   for (const lbl of order) place(lbl, false);
-  for (const lbl of displaced) if (!place(lbl, true)) place(lbl, true, 0.8);
+  for (const lbl of displaced) {
+    if (LABEL_SHRINKS.some((k) => place(lbl, true, k))) continue;
+    if (LABEL_SHRINKS.some((k) => place(lbl, "anchor", k))) continue;
+    place(lbl, "force", 0);
+  }
+  return placedWorld();
 }
 
 // Offsets tried for a state name that sits under a banner's spot: along its own line (shares of its width) and
@@ -755,6 +788,7 @@ const LABEL_SLIDES = (() => {
   return out.sort((p, q) => Math.hypot(p[0], p[1] / 4) - Math.hypot(q[0], q[1] / 4));
 })();
 
+const LABEL_SHRINKS = [1, 0.8, 0.65, 0]; // sizes a displaced name tries (0 = the 9 px floor)
 const BANNER = { banner: true }; // labelSpot: the home spot is free of names but under a banner
 
 /**
@@ -763,12 +797,29 @@ const BANNER = { banner: true }; // labelSpot: the home spot is free of names bu
  * inState(lbl, x, y) keeps a moved label on its state. moved = false tries the home spot only (another name there:
  * null, as before; a banner there: BANNER, so the caller retries it after the other names); true tries the slides.
  */
-function labelSpot(lbl, sx, sy, tw, th, shapeAt, free, clear, inState, moved = false) {
+function labelSpot(lbl, sx, sy, tw, th, shapeAt, free, clear, inState, moved = false, anchorsFor = null) {
   const c = Math.cos(lbl.angle), sn = Math.sin(lbl.angle);
   if (!moved) {
     const shape = shapeAt(sx, sy);
     if (!free(shape)) return null;
     return clear(shape) ? { at: [sx, sy], shape } : BANNER;
+  }
+  if (moved === "force") {
+    // Never hidden for a banner: the first spot clear of the other names (home, slides, then second anchors).
+    const spots = LABEL_SLIDES.map(([u, v]) => [sx + u * tw * c - v * th * sn, sy + u * tw * sn + v * th * c, true]);
+    for (const [x, y] of anchorsFor ? anchorsFor(lbl, sx, sy) : []) spots.push([x, y, false]);
+    for (const [x, y, slid] of spots) {
+      const shape = shapeAt(x, y);
+      if (free(shape) && (!slid || (x === sx && y === sy) || inState(lbl, x, y))) return { at: [x, y], shape };
+    }
+    return null;
+  }
+  if (moved === "anchor") {
+    for (const [x, y] of anchorsFor ? anchorsFor(lbl, sx, sy) : []) {
+      const shape = shapeAt(x, y);
+      if (free(shape) && clear(shape)) return { at: [x, y], shape };
+    }
+    return null;
   }
   for (const [u, v] of LABEL_SLIDES) { // the home spot again too: a shrunk name may fit it
     const x = sx + u * tw * c - v * th * sn, y = sy + u * tw * sn + v * th * c;
