@@ -116,11 +116,18 @@ export function prepareWorld(world, cities, extras = {}) {
 
   const cityByCell = new Map();
   for (const c of cities) if (c.cell != null && !cityByCell.has(c.cell)) cityByCell.set(c.cell, c);
+  // cell → the city whose footprint (cities.json `footprint`, the metro's hexes) holds it. A city's own cell wins;
+  // otherwise the first (biggest, cities.json is sorted by population) city listing the cell.
+  const cityByFootprint = new Map(cityByCell);
+  for (const c of cities) {
+    if (!Array.isArray(c.footprint)) continue;
+    for (const f of c.footprint) if (Number.isInteger(f) && f >= 0 && !cityByFootprint.has(f)) cityByFootprint.set(f, c);
+  }
 
   const prepared = {
     raw: world, version: v2 ? 2 : 1, region, coverArt: coverArtTable(tables.cover, region), pctCover: pctCoverPairs(pct, tables.cover),
     grid, water, relief, cover, pct, tables, shadeK, stateColor, bands,
-    stateLines, nationLines, coastLines, foreignCoast, cityByCell, coverRGB: null, stateLabels: null,
+    stateLines, nationLines, coastLines, foreignCoast, cityByCell, cityByFootprint, coverRGB: null, stateLabels: null,
     resources: null, terrainColors: null, colors: null, rgb: null, dim: null,
     // AU only: per-cell lon/lat and climate zone for the regional art ({lon, lat, tropic, zone}, terrain.js auZones).
     zones: region === REGION.AU ? auZones(world, grid) : null,
@@ -135,7 +142,8 @@ export function prepareWorld(world, cities, extras = {}) {
   return prepared;
 }
 
-export const isCapital = (city) => (city.capital != null ? !!city.capital : city.id === "47900");
+/** The national capital (cities.json `capital`: Canberra, 8ACTE, in AU). */
+export const isCapital = (city) => !!city?.capital;
 
 // --- tile colours ---------------------------------------------------------------------------------------------
 

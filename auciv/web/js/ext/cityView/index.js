@@ -40,7 +40,7 @@ function injectCss() {
 export async function install(app) {
   await injectCss();
   const banners = createBannerFocus(app);
-  const layer = createMapLayer(app, { focusRect: banners.focusRect });
+  const layer = createMapLayer(app, { focusRect: banners.focusRect, bannerRects: banners.allRects });
   const cv = {
     city: null, model: null, dock: null, legend: null, highlight: null,
     pinned: -1, prevCam: null, fromPreview: false, restoreCam: true, exiting: false, resForced: false, timer: 0,
