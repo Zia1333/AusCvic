@@ -157,10 +157,10 @@ export function install(app) {
       <div class="adv-grip" aria-hidden="true"></div>
       <header class="adv-head">
         <button type="button" class="adv-council-btn" data-adv="council" title="All advisors">${icon("g-people", "👥", { size: 14 })}<span>Council</span></button>
-        <nav class="adv-tabs" role="tablist" aria-label="Advisors">${avail.map((a) => `<button type="button" role="tab" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
+        <nav class="adv-tabs" role="tablist" aria-label="Advisors">${avail.map((a) => `<button type="button" role="tab" id="adv-tab-${a.id}" aria-controls="adv-panel" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
         <button type="button" class="icon-btn adv-close" aria-label="Close the advisors (Esc)" title="Close (Esc)">${icon("close", "✕", { size: 12 })}</button>
       </header>
-      <div class="adv-main" tabindex="-1"></div>`;
+      <div class="adv-main" id="adv-panel" role="tabpanel" tabindex="-1" aria-label="Council of advisors"></div>`;
     dock.appendChild(root);
     root.addEventListener("click", (e) => {
       const t = e.target.closest("button");
@@ -212,6 +212,9 @@ export function install(app) {
     // middle of the usable area in the middle). With `at=` in the hash, keep exactly the camera the link names.
     const cam = app.cam;
     const held = hashAt && !cam.moving ? { x: cam.x, y: cam.y, scale: cam.scale } : null;
+    // Keyboard focus: opening from the top-bar button, or switching from inside the dock (a council card or tab that is
+    // about to be replaced), lands on the selected tab, so keyboard users are taken into the dashboard.
+    const hadFocus = document.activeElement === btn || !!dock?.contains(document.activeElement) || document.activeElement === document.body;
     const root = shell();
     if (held && cam.moving) {
       cam.stop();
@@ -229,6 +232,11 @@ export function install(app) {
       b.tabIndex = on || (!adv && b === root.querySelector(".adv-tabs [role=tab]")) ? 0 : -1;
     });
     root.querySelector(".adv-council-btn").setAttribute("aria-pressed", String(!adv));
+    if (hadFocus && !fromHash) (root.querySelector('.adv-tabs [aria-selected="true"]') || root.querySelector(".adv-council-btn"))?.focus({ preventScroll: true });
+    // The panel is labelled by the selected tab (or names the council when no advisor is chosen).
+    const panel = root.querySelector(".adv-main");
+    if (adv) { panel.setAttribute("aria-labelledby", `adv-tab-${adv.id}`); panel.removeAttribute("aria-label"); }
+    else { panel.removeAttribute("aria-labelledby"); panel.setAttribute("aria-label", "Council of advisors"); }
     teardownView();
     // Every advisor is national in scope: frame the whole country beside the dock when one opens (or the council
     // first appears), not when the same advisor is re-shown with new parameters. An advisor restored from a hash
@@ -408,6 +416,8 @@ export function install(app) {
         const d = dock, root = d?.querySelector(".adv-root");
         dock = null;
         if (!d || !root) return;
+        // Closing with focus inside the dock returns it to the button that opens the advisors.
+        if (root.contains(document.activeElement)) (btn?.offsetParent ? btn : document.getElementById("btn-more") || btn)?.focus({ preventScroll: true });
         root.remove();
         d.classList.remove("adv-dock");
         if (!d.children.length) app.ui.undock("left");

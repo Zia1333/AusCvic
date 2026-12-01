@@ -655,8 +655,14 @@ async function main() {
     const parts = [`Hex map of ${L().mapName}`, state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
     if (state.selectedCity) parts.push(`${state.selectedCity.name} selected`);
     else if (state.selectedState != null) parts.push(`${stateName(state.selectedState)} selected`);
+    // The open view (City View, an advisor's dashboard) changes what the map shows.
+    const adv = modes.mode === "advisor" ? app.advisors?.list?.find((a) => a.id === app.advisors.current) : null;
+    if (adv) parts.push(`${adv.name} advisor open`);
+    else if (modes.mode === "advisor") parts.push("advisors open");
+    else if (modes.mode === "city") parts.push("City View open");
     canvas.setAttribute("aria-label", parts.join(", "));
   }
+  events.on("mode", () => queueMicrotask(describeCanvas));
 
   const panelCtx = () => ({
     w, nation, states, cities, sources: sources || [],
