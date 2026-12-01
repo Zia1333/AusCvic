@@ -88,17 +88,18 @@ const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 export const plaqueLabel = (d) => `${clip(d.short || "", 22)}${d.lq != null ? ` ×${d.lq.toFixed(1)}` : ""}`;
 const plaqueFont = (r) => `600 ${Math.round(Math.min(11, Math.max(9, r * 0.32)))}px ${SANS}`;
 
-/** The screen rect (css px) a district plaque covers, with its label when `label`. */
+/** The screen rect (css px) a district plaque covers, with its label when `label` (true: under it, "above"). */
 export function plaqueRect(ctx, d, sx, sy, r, label) {
   if (!label) return { x: sx - r, y: sy - r, w: 2 * r, h: 2 * r };
   ctx.font = plaqueFont(r);
   const tw = ctx.measureText(plaqueLabel(d)).width + 10;
-  return { x: Math.min(sx - r, sx - tw / 2), y: sy - r, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r };
+  const y = label === "above" ? sy - r * 0.98 - 7 : sy - r;
+  return { x: Math.min(sx - r, sx - tw / 2), y, w: Math.max(2 * r, tw), h: r * 0.98 + 7 + r };
 }
 
 /**
  * A district plaque in screen space (css px): a hex in the district colour with its icon and, when `label`, a pill
- * under it with the name and LQ. d = {short, lq, color, icon}. Used by the City View map layer and the art gallery.
+ * under it (or above it, label = "above") with the name and LQ. d = {short, lq, color, icon}. Used by the City View map layer and the art gallery.
  */
 export function paintDistrictPlaque(ctx, d, sx, sy, r, label) {
   let txt = "", tw = 0;
@@ -122,10 +123,10 @@ export function paintDistrictPlaque(ctx, d, sx, sy, r, label) {
   ctx.lineWidth = Math.max(1, r * 0.05);
   ctx.strokeStyle = "#e8c77a";
   ctx.stroke();
-  const iy = sy - (label ? r * 0.08 : 0);
+  const iy = sy + (label === "above" ? r * 0.08 : label ? -r * 0.08 : 0);
   if (!(d.icon && hasIcon(d.icon) && drawIcon(ctx, d.icon, sx, iy, r * 1.05, { bg: d.color }))) tentMark(ctx, sx, iy, r);
   if (label) {
-    const ty = sy + r * 0.98;
+    const ty = label === "above" ? sy - r * 0.98 : sy + r * 0.98;
     roundRect(ctx, sx - tw / 2, ty - 7, tw, 14, 7);
     ctx.fillStyle = "rgba(8,12,18,.92)";
     ctx.fill();
@@ -250,7 +251,10 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
       const lift = Rpx >= 18 ? Rpx * 0.12 : 0; // room for the tile-yield pill below
       for (const d of m.placed) {
         const [sx, sy] = cam.toScreen(g.cx(d.cell), g.cy(d.cell));
-        if (onScreen(sx, sy, r * 3)) plaque(d, sx, sy - lift, r, label);
+        if (!onScreen(sx, sy, r * 3)) continue;
+        // A district on its real hex can stand just above the city, under the banner: its label then goes above it.
+        const lab = label && banner && overlaps(plaqueRect(ctx, d, sx, sy - lift, r, true), banner) ? "above" : label;
+        plaque(d, sx, sy - lift, r, lab);
       }
       if (m.inCity.length && m.city.cell != null && Rpx >= 22) {
         // Small metros: the remaining districts in a row across the lower part of the city's hex.
