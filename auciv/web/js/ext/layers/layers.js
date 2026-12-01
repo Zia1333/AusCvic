@@ -160,7 +160,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   // Every site whose hex is `cell` (its data cell or the hex it is drawn in), as one short tooltip line each, so a hex
   // whose resource icon covers a site (or a site not yet drawn at this zoom) still names it in the hex tooltip.
   const SITE_WORD = { port: "Major seaport", airport: "Airport", fort: "Defence base", wonder: "World Heritage" };
-  const sitesAt = (items, cell, on) => (on ? items.filter((it) => it.cell === cell || it.drawCell === cell).map((it) => {
+  const sitesAt = (items, cell, on, drawnOnly = false) => (on ? items.filter((it) => (drawnOnly ? it.drawCell === cell : it.cell === cell || it.drawCell === cell)).map((it) => {
     const d = it.data || {};
     const comp = it.kind === "fort" ? m.data.military?.components?.find((c) => c.id === d.component)?.name : null;
     const word = comp ? `${comp} base` : SITE_WORD[it.kind] || "";
@@ -198,20 +198,35 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       });
     },
     warm(ctx, vp, w, o) { forts.draw(ctx, vp, w, o); },
-    hit: (x, y, Rpx) => hitSites(forts.list(Rpx), x, y, Rpx, grid()),
+    // a cluster's hit target is its whole glyph and its ×N badge (top right), wider than a single site's
+    hit: (x, y, Rpx) => {
+      const list = forts.list(Rpx);
+      const s = Rpx / grid().R;
+      for (const it of list) {
+        if (it.cluster !== true) continue;
+        const px = siteSize(it, Rpx);
+        const r = (px * 0.62 + 6) / s;
+        const bx = it.x + (px * 0.36) / s, by = it.y - (px * 0.34) / s; // the badge
+        if ((it.x - x) ** 2 + (it.y - y) ** 2 <= r * r || (bx - x) ** 2 + (by - y) ** 2 <= (12 / s) ** 2) return it;
+      }
+      return hitSites(list, x, y, Rpx, grid());
+    },
     // AU M4: a base's tip is its service, name, state and ≈ only (user decision), so no placement note is added; a
     // cluster's lists its bases by branch with their localities.
     tooltip: (it) => (it.cluster === true ? tips.cluster?.(it, m) ?? null
       : it.au ? tips.fort?.(it.data, m) ?? null : moved(it, tips.fort?.(it.data, m) ?? null)),
-    // a click opens a cluster into its single bases (or closes it again)
+    // a click opens a cluster into its single bases; a click on the open cluster or on any of its bases closes it again
     click(it) {
-      if (it?.cluster !== true) return false;
-      m.toggleCluster(it);
+      const open = it?.cluster && it.cluster !== true && m.expanded.has(it.cluster.id) ? it.cluster : null;
+      if (it?.cluster !== true && !open) return false;
+      m.toggleCluster(open || it);
       app?.invalidate?.();
       app?.requestDraw?.();
       return true;
     },
-    sitesAt: (cell) => sitesAt(m.installations, cell, !!on.military),
+    // each base once, under the hex where it is drawn (a clustered base: the cluster's hex, open or not), never also
+    // under its data cell
+    sitesAt: (cell) => sitesAt(m.installations, cell, !!on.military, true),
   };
   const wonders = {
     id: "wonders", z: 67, minRpx: 2.4,

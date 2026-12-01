@@ -62,6 +62,22 @@ export function install(app) {
     for (const t of TOGGLES) if (have.has(t.file) && (!t.has || t.has(model))) addToggle(t);
   });
 
+  // An open Defence cluster closes on Esc, on a click in its own hex (between its bases), or on a click anywhere else
+  // (which then goes on to do its usual thing).
+  const redraw = () => { app.invalidate?.(); app.requestDraw(); };
+  app.on?.("escape", () => {
+    if (!model.closeClusters()) return false;
+    redraw();
+    return true;
+  });
+  app.on?.("mapclick", (ev) => {
+    if (!model.expanded.size) return false;
+    const own = ev?.cell != null && ev.cell >= 0 ? model.openClusterAt(ev.cell) : null;
+    model.closeClusters();
+    redraw();
+    return !!own; // a click in the open cluster's hex only closes it; elsewhere the click carries on
+  });
+
   // For debugging and the gallery: the model and switches.
   app.mapArt = { model, on, layers };
 }
