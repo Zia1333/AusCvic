@@ -5,7 +5,7 @@ Owned by au-data-researcher. One entry per source; each lists the usaciv source 
 
 Milestone coverage so far: **M0 base map** (boundaries, elevation, land cover, Natural Earth, place points);
 **M1 cities** (city set, ERP, Census GCP/WPP, State Accounts and the ≈ city GDP method, rent affordability, Labour
-Force, dwelling prices).
+Force, dwelling prices); **M2 lenses** (SA2 lens set, SEIFA 2021, DRFA disaster activations, SA2 → hex method).
 
 ## Common notes
 
@@ -667,6 +667,288 @@ Profile)."
 | home value | capitals: 6432.0 T2 median house; SUAs: null | 6432.0 T1 mean | — |
 | Food / Production / Science / Culture | G54 by residence | G54 (STE) | G54 (AUS) |
 | Gold | ≈ city GDP method | 5220.0 GSP (official) | 5220.0 Australia GDP |
+
+---
+
+## M2: SA2 lenses, hex tooltips, City View member-SA2 table, Almanac Lenses/Sources (checked 2026-12-01)
+
+Reuses, without repeating: `abs_sa2_2021`, `abs_lga_2021`, `abs_census_gcp_2021`, `abs_erp_regional`, `abs_m1_city_set`
+(SA2 allocation), `dea_land_cover`, `rdh_rent_affordability`, `abs_dwelling_prices`. Everything below is SA2 2021
+(ASGS Edition 3) unless it says LGA. Attribution for all `abs_*` data as in the common and M1 notes.
+
+### M2 notes that apply to every lens
+- **Vintages.** Census lenses = Census 2021 (10 Aug 2021); SEIFA = 2021 (released 27 Apr 2023, built from Census 2021);
+  residents/density = ERP 30 June 2025 (preliminary); disasters = DRFA activations Sept 2017 – June 2026; land = DEA 2025
+  (2021–2025 majority rule). Show each lens's vintage in its description and the Almanac.
+- **SA2 rows.** The GCP SA2 pack has **2,472 rows**: 2,454 real SA2s + 18 pseudo-SA2s (`x9499` No usual address,
+  `x9799` Migratory - Offshore - Shipping, one each per state/territory 1–8 plus 9). There is no `ZZZZZZZZZ` row in the
+  DataPack (it is in the boundary service). ERP Table 1 has the 2,454 real SA2s only. Pseudo-SA2s have no geometry:
+  drop them before any hex work. STE 9 SA2s (Christmas Is., Cocos, Norfolk) fall outside the map; Jervis Bay 901031003
+  is on the map.
+- **Medians of 0 mean "not available", not zero.** In G02, a median of 0 appears for SA2s with no or very few people
+  (e.g. `Median_age_persons` 0 in 38 SA2s, 8 of them with ≥ 100 people; `Median_tot_hhd_inc_weekly` 58 / 9;
+  `Median_rent_weekly` 80 / 11; `Median_mortgage_repay_monthly` 111 / 24). The pipeline must turn 0 into `null`.
+- **Small SA2s and perturbation.** 40 SA2s have Census population 0, 77 have 1–99, 143 have < 1,000. Every cell is
+  perturbed, so ratios in tiny SA2s are noise. Recommendation: an SA2's ratio lens value is `null` when its denominator
+  is < 20 (persons/dwellings), and the z-score reference set for Wellbeing uses SA2s with ≥ 100 stated persons. These
+  SA2s carry almost no population weight in a hex, so hex values barely move.
+- **Ratios are computed per SA2 from counts; medians are taken as published** (never recomputed). Hex value = the
+  population-weighted mean of the SA2 values in the hex (as usaciv does for counties); for medians this is an
+  approximation and the description must say so (usaciv already does for median age).
+
+### Method: SA2 → hex (residents, density, all SA2 lenses)
+- **What `abs_sa2_2021` gives.** `SA2_GEN` polygons (GeoJSON, paged, ~2.7 MB) with `sa2_code_2021`, `state_code_2021`,
+  `area_albers_sqkm`: enough for point-in-polygon at the 7 sample points of each hex (`world.py` `county_samples`).
+- **What it does not give, and must be added.** Australian SA2s are tiny next to a 50 km hex: the hex is about
+  1,624 km², but the median SA2 is **12 km²**, 1,676 SA2s are under 50 km² and 1,974 under 200 km² (from
+  `SA2_2021_AUST.xlsx` `AREA_ALBERS_SQKM`). Most SA2s, which hold most of the population, will be hit by **no** sample
+  point. usaciv's rule covers this (unsampled county → the hex holding its centre point), so the pipeline needs one
+  point per SA2: **`SA2_PT`**, layer 2 of the same service,
+  `https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/SA2/MapServer/2/query?where=1%3D1&outFields=sa2_code_2021,sa2_name_2021,state_code_2021&outSR=4326&orderByFields=sa2_code_2021&resultOffset={0,2000}&resultRecordCount=2000&f=geojson`
+  (MultiPoint; count 2,473; e.g. 117031645 Sydney (South) - Haymarket = 151.2057, −33.8771). Whether ABS `_PT` points
+  are centroids (which can fall outside a crescent-shaped polygon) or label points is **UNVERIFIED**; at 50 km hexes it
+  only matters for coastal SA2s whose point lands on water, which usaciv already handles (`nearest_land`).
+- **Weighting.** usaciv's "area-share" weighting is really the share of an area's sample-point hits in each hex, and that
+  is what we keep: an SA2 hit by k of its n total hits puts k/n of its people in that hex; an unhit SA2 puts all of
+  them in the hex holding its `SA2_PT` point. No polygon clipping is needed (true area shares would need it, which is
+  not stdlib-friendly). Population for this spreading: **ERP 30 June 2025** by SA2 (`abs_erp_regional`, DS0003
+  `Table 1`, column `AI`), so hex residents add up to the national ERP and match M1's city and top-bar population.
+- **Density (decision).** Hex lens: hex residents (ERP 2025) ÷ the hex's land area, exactly as usaciv; log scale.
+  City View member-SA2 table and SA2 tooltips: ERP 2025 ÷ `area_albers_sqkm` (total area including inland water; say
+  so). Not Census: Census 2021 counts usual residents on one night, four years older and below ERP (no undercount
+  adjustment). Census `Tot_P_P` is used only as a denominator inside Census ratios. 34 SA2s have ERP 0 in 2025 (real
+  zeros: parks, industrial, airports).
+- **LGA-only lens (Disasters).** Each SA2 takes its LGA's value, then the hex value is the usual population-weighted
+  mean. SA2s are not nested in LGAs; two ways to get SA2 → LGA, both on ABS files that resolve:
+  - simple (recommended for v1): the LGA polygon (`abs_lga_2021` `LGA_GEN`) containing the SA2's `SA2_PT` point;
+  - exact (optional): population weights from Mesh Blocks, joining `MB_2021_AUST.xlsx` (MB → SA2; 35.3 MB),
+    `LGA_2021_AUST.xlsx` (MB → LGA; 20.0 MB), both under
+    `https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-3-july-2021-june-2026/access-and-downloads/allocation-files/`,
+    and Census MB persons from `https://www.abs.gov.au/census/guide-census-data/mesh-block-counts/2021/Mesh%20Block%20Counts%2C%202021.xlsx`
+    (15.1 MB). HEAD 200 for all three; their sheet/column names are **UNVERIFIED** (not opened). The ABS publishes no
+    SA2 → LGA correspondence CSV on its correspondences page (checked; only year-to-year ones).
+
+### abs_census_gcp_2021, SA2 pack  (replaces: acs_5yr [county lenses])
+Extends the M1 entry `abs_census_gcp_2021`; same licence and attribution.
+- Download: `https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_SA2_for_AUS_short-header.zip`.
+  **One zip, 42,290,679 bytes (42.3 MB)**, 111 MB unzipped: folder `2021 Census GCP Statistical Area 2 for AUS/` with
+  119 CSVs (`2021Census_<Gxx[A-H]>_AUST_SA2.csv`), plus `Metadata/Metadata_2021_GCP_DataPack_R1_R2.xlsx` and `Readme/`.
+  Key column `SA2_CODE_2021` (9-digit string) in every file. **The WPP pack is not needed for M2** (commute is by
+  place of residence, G62); it stays an M1/M3 input.
+- Tables and columns used by M2 (all read from the SA2 CSV headers; descriptions from the metadata cell descriptors):
+
+| Lens | Table | Numerator | Denominator | National 2021 (SA2 sum) |
+|---|---|---|---|---|
+| Median age | G02 | `Median_age_persons` | (median) | — |
+| Born abroad | G01 | `Birthplace_Elsewhere_P` | `Birthplace_Australia_P` + `Birthplace_Elsewhere_P` (excludes not stated) | 29.3% |
+| Veterans | **G22** "Australian Defence Force Service by Age by Sex" (persons 15+) | `P_Prev_ADF_Ncs_Tot` ("Previously served in the ADF, not currently serving") | `P_Tot_Tot` − `P_NS_Tot` | 2.54% |
+| Income | G02 | `Median_tot_hhd_inc_weekly` ($/week) | (median) | — |
+| Rent (home value proxy) | G02 | `Median_rent_weekly` ($/week) | (median) | — |
+| Degrees (25+) | G49B (+ G49A for one cell) | (`P_BachDeg_Total` − `P_BachDeg_15_24`) + (`P_GradDip_and_GradCert_Total` − `P_GradDip_and_GradCert_15_24`) + (`P_PGrad_Deg_Total` − G49A `P_PGrad_Deg_15_24`) | G01 `Age_25_34_yr_P` + `Age_35_44_yr_P` + `Age_45_54_yr_P` + `Age_55_64_yr_P` + `Age_65_74_yr_P` + `Age_75_84_yr_P` + `Age_85ov_P` | — |
+| Commute (public transport) | G62 | `One_method_Train_P` + `One_method_Bus_P` + `One_method_Ferry_P` + `One_met_Tram_or_lt_rail_P` + `Two_methods_Train_Tot_P` + `Two_methods_Bus_Tot_P` + `Three_meth_Tr_2_oth_meth_P` + `Three_met_Bs_2_ot_met_ex_tr_P` | `Tot_P` − `Worked_home_P` − `Did_not_go_to_work_P` − `Method_travel_to_work_ns_P` (people who travelled) | 6.7% |
+| Homeowners | G37 | `O_OR_Total` + `O_MTG_Total` | `Total_Total` − `Ten_type_NS_Total` (occupied private dwellings) | 66.9% |
+| Wellbeing | G19A/B/C, G20A/B | see recipe below | | |
+| Faith | G14 | `Tot_P` − `SB_OSB_NRA_Tot_P` − `Religious_affiliation_ns_P` | `Tot_P` − `Religious_affiliation_ns_P` | 58.1 per 100 |
+| Largest tradition | G14 | see categories below | | |
+
+- Checks done on the SA2 pack: G62 `Tot_P` = one + two + three methods + worked at home + did not go + not stated
+  (national 12,049,439 vs 12,049,100, perturbation); `Two_methods_Tot_two_methods_P` = Train_Tot + Bus_Tot +
+  `Two_methds_Othr_two_methds_P` (so the PT numerator double-counts nothing; the 67,675 "other two methods" may include
+  tram/ferry + car pairs and are left out: a small undercount). G22 `P_Tot_ADF_ev_ser_Tot` ≠ Regular + Reserves +
+  Previously in 892 SA2s because the service categories can overlap and each cell is perturbed: use the "previously
+  served" column directly, never a difference. G14 parts sum to `Tot_P` within perturbation (Haymarket 19,946 vs 19,935).
+- **Veterans caveats (Almanac):** the ADF service question was new in 2021; universe is persons **15+** (US: civilians
+  18+); "previously served" includes people who served briefly or in the Reserves only; current serving members are
+  excluded, like the US civilian-veteran definition.
+- **Degrees caveat:** G49 counts only people with a stated non-school qualification; people whose level was not stated
+  are in the denominator (slight understatement, same as M1).
+- **Commute (decision; not travel time).** The 2021 Census did not ask travel time. The only distance measure (DTWP,
+  road distance to work) is in TableBuilder only (login), so it is not scriptable; the ABS 2016 commuting-distance data
+  cubes have no 2021 edition (searched). The lens is therefore **"Commute: share of people who travelled to work using
+  public transport"** (any train, bus, ferry or tram/light-rail leg), `pct`, `higher_is: neutral`. It is a fair
+  "how people get to work" stand-in, not the US "mean minutes": the name/unit must say so. **Lockdown caveat (required
+  note):** Census night fell in the Sydney and Melbourne lockdowns, so public transport use there is far below normal;
+  the denominator excludes people who worked at home or did not go to work, but the remaining travellers skew to
+  essential workers. Alternative if preferred: car share (`One_method_Car_as_driver_P` + `One_method_Car_as_passenger_P`
+  over the same denominator; 84.7% nationally), which is nearly flat (≈ 90%+) outside the capitals.
+- **Wellbeing recipe (proposal; replaces CDC PLACES).** Census 2021 asked, for the first time, which long-term health
+  conditions a doctor or nurse had diagnosed. Two age-standardised SA2 shares, using the nine G19/G20 age bands
+  `0_14, 15_24, 25_34, 35_44, 45_54, 55_64, 65_74, 75_84, 85_over` and Australian weights `w_a` = national stated
+  persons in band a ÷ all stated persons:
+  - `m` = Σ_a w_a × G19 `P_Mental_health_cond_<a>` ÷ (G20B `P_Tot_<a>` − G20A `P_cond_NS_<a>`) ("mental health condition
+    including depression or anxiety");
+  - `c` = Σ_a w_a × G20A `P_1m_cond_Tot_<a>` ÷ (same denominator) ("one or more of the selected long-term conditions").
+  - Index = 100 − 10 × mean(z(m), z(c)), z against the unweighted mean ± SD of SA2s with ≥ 100 stated persons (print the
+    values in `description`, as usaciv does); `float`, unit "index (100 = average SA2)", `higher_is: good`, null below 20
+    stated persons. Use G20 totals as the denominator, not G19 `P_Tot_*`, because G19 counts responses (a person with
+    two conditions appears twice). Test run over the 2,337 SA2s with ≥ 500 stated persons: `m` 2nd/50th/98th percentile
+    4.0% / 9.7% / 16.3%; `c` 21.7% / 30.7% / 40.5%.
+  - Caveats (required `note`): counts **diagnosed** conditions, self-reported, so it also reflects access to doctors;
+    it is not a happiness or life-satisfaction survey. Age-standardising removes the effect of older populations.
+  - Rejected alternative: PHIDU Social Health Atlas modelled estimates (psychological distress, self-assessed health),
+    which are closer to PLACES but are by Population Health Area (SA2 aggregates) and licensed **CC BY-NC-SA 3.0 AU**
+    (non-commercial, share-alike; per PHIDU's site via search, not opened). Needs a human licence decision; not used.
+- **Faith caveats (required `note`):** self-reported religious affiliation of residents (optional question; not stated
+  excluded from the base), **not** congregation adherent counts like the US Religion Census, so values never exceed 100
+  and "No religion" is a real answer. Unit "affiliated per 100 residents who answered".
+- **Largest tradition (categorical; decision needed between two options):**
+  - **Option A (recommended; follows the user's example list):** 8 categories in this order:
+    `christianity` (`Christianity_Tot_P`), `no_religion` (`SB_OSB_NRA_Tot_P`: secular beliefs, other spiritual beliefs and
+    no religious affiliation), `islam` (`Islam_P`), `hinduism` (`Hinduism_P`), `buddhism` (`Buddhism_P`), `judaism`
+    (`Judaism_P`), `sikhism` (`Othr_Rel_Sikhism_P`), `other_religion` (`Othr_Rel_Aust_Abor_Trad_Rel_P` +
+    `Othr_Reln_Other_reln_groups_P`). Not stated is ignored. SA2 pluralities (SA2s with ≥ 100 people): Christianity 1,358,
+    No religion 964, Islam 19, Hinduism 8, Judaism 3, Buddhism 3; Sikhism and Other win none at SA2 level (they are kept
+    so the legend is complete; `check` allows unused categories).
+  - Option B (closer to usaciv's adherents-only method, which splits Christianity): plurality among the **affiliated
+    only** (No religion left to the Faith lens) with `catholic`, `anglican`, `uniting`, `orthodox` (Eastern + Oriental +
+    Assyrian Apostolic), `other_christian` (rest of `Christianity_Tot_P`), then the same non-Christian categories.
+    SA2 pluralities: Catholic 1,910, Anglican 225, other Christian 125, Islam 41, Hinduism 26, Buddhism 10, Uniting 10,
+    Judaism 5, Orthodox 2, Sikhism 1. (A denominational split that keeps No religion as a category is not useful:
+    No religion then wins 2,062 of the 2,355 SA2s with ≥ 100 people.)
+  - Hex value: as usaciv, sum each category's counts over the SA2s × their share in the hex, take the largest. **Ties:**
+    the first category in the order above wins (deterministic); with fractional sums ties occur only at 0, which gives
+    `null` (no stated religion data). One exact tie occurred among the 2,355 SA2s with ≥ 100 people under the split-with-No-religion
+    variant, none under A or B.
+- Verified on 2026-12-01: downloaded the SA2 zip (HTTP 200, size above) to the session scratchpad, listed all 119
+  CSVs, read every header quoted above, the table list and the cell descriptors for `P_Prev_ADF_Ncs_Tot`,
+  `P_Tot_ADF_ev_ser_Tot`, `P_NS_Tot`, `SB_OSB_NRA_Tot_P`, `P_Mental_health_cond_Tot`, `P_1m_cond_Tot_Tot`,
+  `P_PGrad_Deg_15_24` (G49A), `Ten_type_NS_Total`, and computed the national figures and pluralities shown.
+
+### abs_seifa_2021_sa2  (replaces: acs_5yr poverty B17001 for the Poverty lens)
+- Publisher / dataset / vintage: ABS, *Socio-Economic Indexes for Areas (SEIFA), Australia, 2021*, released 27 April
+  2023, from Census 2021. Index of Relative Socio-economic Disadvantage (**IRSD**).
+- Direct download URL:
+  `https://www.abs.gov.au/statistics/people/people-and-communities/socio-economic-indexes-areas-seifa-australia/2021/Statistical%20Area%20Level%202%2C%20Indexes%2C%20SEIFA%202021.xlsx`
+  (all geographies: `.../2021/Index-data-cubes-all.zip`, 33.1 MB, not needed).
+- Format & approx size: XLSX, 1,316,059 bytes. Sheets `Contents`, `Table 1` (summary), **`Table 2` (IRSD)**, `Table 3`
+  (IRSAD), `Table 4` (IER), `Table 5` (IEO), `Table 6` (excluded areas), `Explanatory Notes`.
+- `Table 2` layout: header row 6, data rows 7–2359 (**2,353 scored SA2s**), footer © row. Columns:
+  `A` SA2 9-digit code, `B` SA2 name, `C` usual resident population, **`D` Score**, `F` rank within Australia,
+  **`G` decile within Australia** (1 = most disadvantaged), `H` percentile within Australia, `J` state abbreviation,
+  `K`/`L`/`M` rank/decile/percentile within state (`NA` for Other Territories), `N`/`O` minimum/maximum SA1 score in
+  the SA2, `P` % of usual residents without an SA1-level score. Score range 448.1–1,171.0 (standardised to mean 1000,
+  SD 100 over SA1s).
+- `Table 6`: **119 SA2s with no score** (header row 6): the 18 pseudo-SA2s plus 101 real SA2s, nearly all with ~0
+  people (parks, reservoirs, industrial, ports). Exceptions with residents: Acton (ACT, ANU campus) 2,848; Hume (ACT)
+  395; Brisbane Airport 125. 2,353 + 119 = 2,472 = the DataPack row count.
+- Licence: CC BY 4.0 (ABS).
+- Fields → concept: lens **"Disadvantage (IRSD)"** in the Poverty slot: SA2 value = `D` score; hex = population-weighted
+  mean of SA2 scores (ABS note 12 allows population-weighting from SA1 scores; averaging SA2 scores is an approximation:
+  say so). Format `float` (score, no unit), linear, **`higher_is: good`** (a higher score means less disadvantage), so
+  the ramp must run dark = low score. City View member-SA2 table and tooltips: show the score and the national decile `G`.
+- Caveats (required `note`): an **area** index, not a share of people in poverty (Australia has no official poverty
+  line); it ranks areas and is not a measure of individuals; deciles are of SA2s (not population-weighted); null for the
+  101 unscored real SA2s; column `P` flags SA2s whose score rests on part of the population.
+- Verified on 2026-12-01: release page (file list), downloaded the SA2 cube (HTTP 200), read Contents, Table 2 header and
+  first/last rows (101021007 Braidwood: pop 4,343, score 1024.29, decile 6), Table 6 and the Explanatory Notes.
+
+### nema_drfa_activations  (replaces: openfema [disaster declarations] for the Disasters lens)
+- Publisher / dataset / vintage: National Emergency Management Agency (NEMA), *DRFA Activation History by LGA*
+  (data.gov.au), resource `drfa_activation_history_by_location_2026_August_11`, modified 11 Aug 2026.
+- Direct download URL(s):
+  - Current file: `https://data.gov.au/data/dataset/10ba7303-e3af-41b4-98b5-e04db77caea8/resource/ada7908b-afe6-48f3-966b-789aa26c1391/download/drfa_activation_history_by_location_2026_august_11.csv`
+  - **The file name carries its date and changes with each update**, so the source should discover it through the CKAN
+    API: `https://data.gov.au/data/api/3/action/package_show?id=drfa-activation-history-by-lga` → `result.resources[0].url`
+    (checked, returns JSON with the URL above). Landing page: `https://www.data.gov.au/data/dataset/drfa-activation-history-by-lga`.
+- Format & approx size: CSV, 367,919 bytes, 2,475 rows. Columns: `Location_Name`, `Location_Type` (`LGA` 2,305 rows, `SAL`
+  170), `Location_code`, `STATE` (full name), `event_name`, `agrn` (Australian Government Reference Number), `cat_A`,
+  `cat_B`, `cat_C`, `cat_D` (0/1), `highest_drfa_category_group` (`A/B`, `C/D`, `unknown`), `AGDRP`, `DRA` (0/1),
+  `hazard_type`, `disaster_start_date` (ISO date).
+- Licence: **Creative Commons Attribution 2.5 Australia (CC BY 2.5 AU)** (data.gov.au listing). Attribution: `Source:
+  National Emergency Management Agency, DRFA Activation History by LGA (data.gov.au), CC BY 2.5 AU.`
+- Geography: **LGA, ASGS 2021 codes**: all 443 distinct LGA codes match `abs_lga_2021` (0 missing; one spelling
+  difference, 40250 Anangu Pitjantjatjara Yankunytjatjara). `SAL` rows are Victorian suburbs listed for AGDRP payments
+  only; every event with SAL rows also has LGA rows, so ignore SAL rows.
+- Fields → concept: per LGA, **number of distinct `agrn` activations** (no duplicate LGA×AGRN pairs found), excluding
+  rows with an empty `hazard_type` (one non-natural event: AGRN 1240, Bondi terrorist attack, Dec 2025). Hazards present:
+  flood 1,180 rows, storm 645, bushfire 299, cyclone 259, combinations, storm surge 22, earthquake 4, tornado 2.
+  443 of 566 LGAs have ≥ 1 activation (median 4, max 21: Baw Baw; then Yarra Ranges 18, Mid-Coast, East Gippsland,
+  Wellington 16); the other 123 are real zeros for the period. LGA → SA2 → hex: see "Method: SA2 → hex" above; hex value
+  rounded to a whole number, `int`, `higher_is: bad`, like usaciv.
+- Caveats (required `note`):
+  - **Period is Sept 2017 – June 2026, not "since 2000".** Despite the description "2006 to current", the earliest
+    `disaster_start_date` is 2017-09-08 (rows by year: 2017 3, 2018 21, 2019 16, 2020 107, 2021 442, 2022 584, 2023 299,
+    2024 344, 2025 481, 2026 178). The DRFA replaced the NDRRA in Nov 2018; NDRRA-era (2006–2018) activations by LGA
+    are not in any machine-readable public file found (see rejected list). Label the lens "DRFA activations since 2017".
+  - An activation is an administrative cost-sharing decision by a state with the Commonwealth, not a measure of damage
+    (same as the FEMA caveat); state practice differs (NSW, Qld and Vic. activate far more often).
+  - Fewer than 9 years of events, so counts are low and lumpy (a single 2022 flood season dominates NSW/Qld).
+- Verified on 2026-12-01: CKAN `package_show` (title, licence, resource), downloaded the CSV (HTTP 200, `text/csv`), parsed
+  every row; matched codes against the `abs_lga_2021` attribute query (566 LGAs).
+
+### Land lenses (Forest, Farmland, Built-up)  (replaces: nlcd land lenses)
+- Source: `dea_land_cover` via the per-hex shares already in `world.json` `pct` (keys `forest`, `crop`, `grass`, `shrub`,
+  `wetland`, `developed`; checked in the current `web/data/world.json` and `AU_PCT` in `pipeline/build/world.py`). No new
+  download.
+- Forest = `pct.forest` (DEA level 4 codes 27, 28, 29: woody cover ≥ 15%, so it **includes open savanna woodland**; say so).
+  Farmland = `pct.crop` (cultivated terrestrial vegetation incl. plantations and orchards). Built-up = `pct.developed`
+  (artificial surface, code 93). All `pct`, `higher_is: neutral`, vintage DEA 2025 (cultivated/natural by 2021–2025 majority).
+- Caveat (required `note` on Farmland): DEA cannot see grazing on native vegetation or sown pasture, which is most of
+  Australia's agricultural land, so **"Farmland" here means cropland and plantations only**; rename it "Cropland" or
+  keep the name with the note. ABARES land use (`abares_land_use`, still **UNVERIFIED**) would be needed for grazing.
+
+### M2 lens summary
+
+| Group | Lens (id) | AU measure | Source → table/columns | Format, scale | Status |
+|---|---|---|---|---|---|
+| People | Population (`density`) | residents per km² | ERP 2025 SA2 (DS0003 T1 col AI) spread to hexes ÷ hex land km² | int, log | OK |
+| People | Median age (`age`) | median age | GCP G02 `Median_age_persons` | years, linear | OK |
+| People | Born abroad (`foreign_born`) | share born overseas | G01 `Birthplace_Elsewhere_P` / (Aus + Elsewhere) | pct | OK |
+| People | Veterans (`veterans`) | share of 15+ who previously served in the ADF | G22 `P_Prev_ADF_Ncs_Tot` / (`P_Tot_Tot` − `P_NS_Tot`) | pct | OK |
+| Prosperity | Income (`income`) | median household income, $/week | G02 `Median_tot_hhd_inc_weekly` | usd ($/week), linear | OK |
+| Prosperity | Rent (`rent`, in the Home value slot) | median weekly rent (housing-cost proxy, not home value) | G02 `Median_rent_weekly` | usd ($/week), log | OK (proxy, labelled) |
+| Prosperity | Disadvantage (`poverty`) | SEIFA 2021 IRSD score (decile in tooltips) | `abs_seifa_2021_sa2` Table 2 col D (G decile) | float, linear, higher = better | OK |
+| Knowledge | Degrees (`bachelors`) | share of 25+ with bachelor or higher | G49B/G49A ÷ G01 25+ | pct | OK |
+| Knowledge | Broadband | — | — | — | **dropped** |
+| Daily life | Commute (`commute`) | share of travelling workers using public transport | G62 (see table) | pct | OK (not travel time; lockdown note) |
+| Daily life | Homeowners (`homeownership`) | owner-occupied share | G37 (`O_OR_Total` + `O_MTG_Total`) / (`Total_Total` − `Ten_type_NS_Total`) | pct | OK |
+| Daily life | Uninsured | — | — | — | **dropped** |
+| Daily life | Wellbeing (`amenities`) | age-standardised diagnosed mental-health and long-term-condition index | G19, G20 (recipe above) | float index, linear | OK (recipe is a proposal) |
+| Faith | Faith (`faith`) | affiliated per 100 who answered | G14 | float, linear, domain [0, 100] | OK |
+| Faith | Largest tradition (`faith_tradition`) | plurality religion | G14 (Option A or B) | category | OK (option needs a pick) |
+| Hazards | Disasters (`disasters`) | DRFA activations since Sept 2017 | `nema_drfa_activations` (LGA) | int, linear | OK (shorter window) |
+| Land | Forest / Farmland / Built-up | DEA land-cover shares | `world.json` `pct` | pct | OK |
+
+17 lenses. **Dropped, with reasons:**
+- **Broadband:** the 2021 Census dropped the internet question (last asked 2016, ASGS 2016 SA2s, ten years old). The only
+  current SA2 source found, the Department of Infrastructure's *Digital Connectivity Indicators* (ArcGIS
+  `spatial.infrastructure.gov.au/.../Com_BCARR_RCI_SA2_DITRDCSA_2025/FeatureServer`, fields such as
+  `nbn_fixed_line_premises_indicator`, `f5g_premises_indicator`), measures where a technology is **available**, not who
+  subscribes, and is near 100% in every town, so it is not a fair equivalent of the US subscription share (its licence
+  is also **UNVERIFIED**: the catalogue page returned 403). NBN Co publishes take-up by state only.
+- **Uninsured:** everyone in Australia is covered by Medicare, so "no health insurance" has no Australian meaning.
+  Private hospital cover is a different concept (an optional extra, correlated with income), and the only small-area
+  estimates (PHIDU, modelled, by PHA) are CC BY-NC-SA. Not substituted.
+- **Home value as such:** no free SA2 home value exists (see the decision below); the slot carries Rent, labelled as such.
+
+### Decision: Home value → Rent proxy
+- Census 2021 has no home value question; free official prices exist only for states and capital city vs rest of state
+  (`abs_dwelling_prices`); state Valuer-General sales data differ by state in format and licence and are not national.
+- Choice between the two Census proxies: **median weekly rent (G02 `Median_rent_weekly`)**, not median monthly
+  mortgage repayment. Rents are reset to the market regularly, so they track local housing prices; mortgage repayments
+  depend on when the loan was taken, deposit size, interest rate and refinancing (long-held homes show small
+  repayments), and are 0 (not available) in more SA2s (111 vs 80).
+- Presentation: id `rent` (do not reuse `home`, so nothing labelled "home value" carries rent), name "Rent", unit
+  "median weekly rent, $", log scale, `higher_is: neutral`. Required note: "Census 2021 rents (August 2021), a housing-cost
+  proxy, not home values. Public and community housing rents are set by income, which lowers medians in some areas
+  (notably remote communities)." City panels keep the M1 policy (capitals: ABS median house transfer price).
+- Changing the lens id and the Prosperity group contents is a **contract change** (DATA_CONTRACTS.md first).
+
+### Decision: Hazards → keep, as DRFA activations since 2017
+A reliable, key-free, LGA-coded national file exists (`nema_drfa_activations`), so the lens is kept, but only from Sept
+2017. Older history was checked and is not usable: DisasterAssist's disaster list is filled in by an undocumented
+JavaScript POST call (`/_layouts/15/api/Data.aspx/FilterDisasters`) with LGAs only on per-disaster HTML pages (not a
+scriptable download; not probed further); the AGD "Disaster Events with Category Impact and Location" CSV ends in 2014
+and has points, not LGAs; the AGD NDRRA expenditure datasets are marked "Other (unpublished)". If "since 2000" is
+essential, the lens must be dropped instead; recommendation: keep it with the 2017 label.
+
+## Rejected or unusable for M2 (checked 2026-12-01)
+- **Census commuting distance / travel time 2021:** travel time not asked; DTWP distance is TableBuilder-only (login).
+- **DisasterAssist disaster list:** JavaScript-driven SharePoint endpoint, no download; LGAs on HTML pages only.
+- **AEMKH "Disaster Events with Category Impact and Location" (data.gov.au):** ends 2014, point locations, CC BY 3.0 AU.
+- **PHIDU Social Health Atlas:** CC BY-NC-SA 3.0 AU, PHA geography; not used for Wellbeing or Uninsured.
+- **Digital Connectivity Indicators (SA2):** availability, not subscription; not a Broadband equivalent.
+- **ERP SA2 area/density columns:** DS0003 Table 1 has none (GCCSA Table 4 does); use `area_albers_sqkm` from ASGS.
 
 ---
 
