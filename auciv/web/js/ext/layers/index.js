@@ -13,13 +13,21 @@ import { tips } from "./tips.js";
 import { L } from "../../app/locale.js";
 
 // file: the optional data file the switch needs (docs/DATA_CONTRACTS.md, "Optional map-layer files").
+// au*: the AU wording (DATA_CONTRACTS.md "AU M4"); has(model): the switch shows only when its layer has something to
+// draw (AU infrastructure.json may carry `roads: []` and `rail: []`).
+// AU trade.json may hold air passenger routes (unit "passengers", every route by air) instead of freight flows.
+export const airPassengers = (m) => {
+  const t = m?.data?.trade;
+  return !!t && (t.unit === "passengers" || ((t.routes || []).length > 0 && t.routes.every((r) => r.top_mode === "air")));
+};
 const TOGGLES = [
-  { id: "roads", file: "infrastructure", label: "Roads", icon: "t-road", def: true, title: "Interstates and major highways (Natural Earth, as map art)", layers: ["roads"] },
-  { id: "rail", file: "infrastructure", label: "Railroads", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", layers: ["rail"] },
-  { id: "hubs", file: "infrastructure", label: "Ports & airports", icon: "d-harbor", def: true, title: "USACE principal ports by tonnage, FAA primary and cargo airports", layers: ["hubs"] },
-  { id: "military", file: "military", label: "Military", icon: "m-army", def: true, title: "DoD installations as forts, the largest ranges as restricted ground", layers: ["forts", "restricted", "plates"] },
+  { id: "roads", file: "infrastructure", label: "Roads", auLabel: "Key freight routes (road)", icon: "t-road", def: true, title: "Interstates and major highways (Natural Earth, as map art)", auTitle: "National Key Freight Routes, road, drawn on hex links (no volumes)", layers: ["roads"], has: (m) => m.net?.counts.roads > 0 },
+  { id: "rail", file: "infrastructure", label: "Railroads", auLabel: "Key freight routes (rail)", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", auTitle: "National Key Freight Routes, rail, drawn on hex links (no volumes)", layers: ["rail"], has: (m) => m.net?.counts.rail > 0 },
+  { id: "hubs", file: "infrastructure", label: "Ports & airports", icon: "d-harbor", def: true, title: "USACE principal ports by tonnage, FAA primary and cargo airports", auTitle: "Major seaports (not ranked: port tonnage is not openly published) and airports by passenger movements, sized by class", layers: ["hubs"], has: (m) => m.ports.length + m.airports.length > 0 },
+  { id: "military", file: "military", label: "Military", auLabel: "Defence bases", icon: "m-army", auIcon: "m-base", def: true, title: "DoD installations as forts, the largest ranges as restricted ground", auTitle: "Major bases named by the Department of Defence, by service only", layers: ["forts", "restricted", "plates"], has: (m) => m.installations.length + m.ranges.length > 0 },
   { id: "wonders", file: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Most-visited parks, top research universities and curated landmarks", auTitle: "UNESCO World Heritage properties", layers: ["wonders", "protected", "plates"] },
-  { id: "trade", file: "trade", label: "Trade routes", icon: "t-trade", def: false, title: "The 40 largest freight flows between states (FAF5 estimates)", layers: ["trade"] },
+  { id: "trade", file: "trade", label: "Trade routes", auLabel: (m) => m.data.trade?.title || (airPassengers(m) ? "Major air passenger routes" : "Freight routes"), icon: "t-trade", auIcon: (m) => (airPassengers(m) ? "t-airport" : "t-trade"), def: false, title: "The 40 largest freight flows between states (FAF5 estimates)",
+    auTitle: (m) => (airPassengers(m) ? "City pairs with the most air passengers a year (arcs between airports)" : "The largest freight flows by volume (lines are a drawing aid)"), layers: ["trade"], has: (m) => m.routes.length > 0 },
 ];
 
 export function install(app) {
@@ -28,8 +36,11 @@ export function install(app) {
   const layers = makeLayers(model, on, { tips, app });
   for (const l of layers) app.registerStaticLayer(l);
 
+  const au = () => L().region === "au";
+  const val = (v) => (typeof v === "function" ? v(model) : v);
   const addToggle = (t) => app.ui.addMapToggle({
-    id: t.id, label: t.label, icon: t.icon, title: (L().region === "au" && t.auTitle) || t.title, default: t.def,
+    id: t.id, label: (au() && val(t.auLabel)) || t.label, icon: (au() && val(t.auIcon)) || t.icon,
+    title: (au() && val(t.auTitle)) || t.title, default: t.def,
     get: () => on[t.id],
     set: (v) => {
       on[t.id] = !!v;
@@ -48,7 +59,7 @@ export function install(app) {
   // Switches in their fixed order, once every file has answered; only those whose file exists.
   Promise.all(loads).then((data) => {
     const have = new Set(files.filter((_, k) => data[k]));
-    for (const t of TOGGLES) if (have.has(t.file)) addToggle(t);
+    for (const t of TOGGLES) if (have.has(t.file) && (!t.has || t.has(model))) addToggle(t);
   });
 
   // For debugging and the gallery: the model and switches.

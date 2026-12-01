@@ -420,7 +420,7 @@ export async function install(app) {
         cv.pinned = s.item.cell ?? -1;
         layer.focus(cv.pinned);
         const row = cv.dock?.querySelector(`[data-site="${m.sites.indexOf(s)}"]`);
-        row?.scrollIntoView({ block: "center", behavior: "smooth" });
+        row?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         row?.classList.add("flash");
         setTimeout(() => row?.classList.remove("flash"), 1200);
       }

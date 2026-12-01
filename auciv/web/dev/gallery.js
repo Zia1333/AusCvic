@@ -18,8 +18,8 @@ import { drawOceanTexture, drawWaterGlyphs, drawRivers } from "../js/render/art/
 import { lodFor } from "../js/render/art/lod.js";
 import { drawIcon, ICON_IDS, ALIASES } from "../js/icons.js";
 import { drawBanners } from "../js/render/banners.js";
-import { drawPort, drawAirport, drawTradeMarker, MODE_STYLE } from "../js/render/art/improvements.js";
-import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS, AU_MOTIFS, WONDER_KINDS } from "../js/render/art/sites.js";
+import { drawPort, drawAirport, drawTradeMarker, MODE_STYLE, MODE_ALIAS, modeStyle, routeWidth } from "../js/render/art/improvements.js";
+import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS, AU_MOTIFS, WONDER_KINDS, drawBaseAU, AU_BASE_KINDS, drawApproxChip } from "../js/render/art/sites.js";
 import { paintDistrictPlaque } from "../js/ext/cityView/mapLayer.js";
 import { drawCitizen, citizenSVG, CITIZEN_KINDS, CITIZEN_ROWS } from "../js/render/art/people.js";
 import { createModel, SITE_RULES } from "../js/ext/layers/model.js";
@@ -1266,6 +1266,179 @@ function renderWondersAU() {
     `<span class="swatch" style="background:${WONDER_KINDS[k].ring}"></span>${WONDER_KINDS[k].name}`).join(" · ")}</p>`);
 }
 
+// --- 3e. AU M4: defence bases, ports and airports, freight routes ------------------------------------------------------
+
+function hexAt(ctx, fill) {
+  ctx.beginPath();
+  for (let j = 0; j < 6; j++) {
+    const a = ((60 * j - 30) * Math.PI) / 180;
+    j ? ctx.lineTo(R * Math.cos(a), R * Math.sin(a)) : ctx.moveTo(R * Math.cos(a), R * Math.sin(a));
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function renderSitesAU() {
+  const sec = section("sites-au", "Commerce and defence AU <span class=\"ref au\">M4</span>",
+    "The AU M4 site glyphs at the four zoom tiers and the size the map uses (<code>SITE_RULES</code>). " +
+    "<b>Defence bases</b> (<code>render/art/sites.js drawBaseAU</code>): one generic glyph per base, by branch only, as " +
+    "military.json allows: a fenced compound with a low office and a bare flagpole, and one plain civil cue (Army: barrack " +
+    "blocks round a parade square; Navy: a wharf with bollards; Air Force: a runway strip, hangar and windsock; Joint: a " +
+    "gold-ringed pad with a three-band service key). No weapons, ships, aircraft, flags, roundels, badges or other insignia, " +
+    "and no size or tier variants. <b>Ports</b> by throughput tier in metric tonnes (<code>portTier</code>: 100 Mt+, 25–100 Mt, " +
+    "under 25 Mt); with <code>tons</code> null (no open tonnage by port) every AU port is drawn at the fixed \"major port\" " +
+    "tier (the middle one). <b>Airports</b> by the AU passenger class L/M/S/N (thresholds and labels from infrastructure.json " +
+    "<code>hubs</code>). The <b>≈ chip</b> " +
+    "(from R 22 px) marks a site at a gazetteer point (<code>estimates: [\"point\"]</code>).");
+  const ground = "rgb(170,150,96)";
+  const groups = [
+    { name: "Defence bases by branch (military.json component)", items: [
+      ["army", "army"], ["navy", "navy"], ["air_force", "air"], ["joint", "joint"],
+    ].map(([c, k]) => ({ label: AU_BASE_KINDS[k].name, kind: "base", f: k, comp: c })) },
+    { name: "Ports (metric tonnes) and airports (AU passenger class)", items: [
+      ...["100 Mt+", "25–100 Mt, major", "under 25 Mt"].map((l, t) => ({ label: `port ${l}`, kind: "port", tier: t })),
+      ...["L", "M", "S", "N"].map((h, t) => ({ label: `airport ${h}`, kind: "airport", tier: t })),
+      { label: "port ≈ point", kind: "port", tier: 1, approx: true },
+      { label: "base ≈ point", kind: "base", f: "army", approx: true },
+    ] },
+  ];
+  for (const Rpx of TIERS) {
+    const block = tierBlock(sec, tierName(Rpx));
+    for (const grp of groups) {
+      block.insertAdjacentHTML("beforeend", `<div class="cap">${grp.name}</div>`);
+      const colW = Math.max(Math.sqrt(3) * Rpx + 26, 96), rowH = Math.max(2.2 * Rpx + 30, 62);
+      const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
+      const rows = Math.ceil(grp.items.length / perRow);
+      makeCanvas(block, colW * Math.min(perRow, grp.items.length) + 10, rows * rowH + 8, (ctx) => {
+        const s = Rpx / R;
+        grp.items.forEach((it, k) => {
+          const px = colW * ((k % perRow) + 0.5), py = Math.floor(k / perRow) * rowH + rowH / 2 + 2;
+          worldAt(ctx, px, py, 0, 0, s);
+          hexAt(ctx, ground);
+          let size = 0;
+          if (it.kind === "base") {
+            size = SITE_RULES.fort.size("major", Rpx);
+            drawBaseAU(ctx, it.f, 0, 0, size / s);
+          } else if (it.kind === "port") {
+            size = SITE_RULES.port.size(it.tier, Rpx);
+            drawPort(ctx, 0, 0, size / s, { tier: it.tier, type: "coastal" });
+          } else {
+            size = SITE_RULES.airport.size(it.tier, Rpx);
+            drawAirport(ctx, 0, 0, size / s, { tier: it.tier });
+          }
+          if (it.approx && Rpx >= 22) {
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            drawApproxChip(ctx, px + size * 0.36, py + size * 0.3, Math.max(10, Math.min(15, size * 0.3)));
+          }
+          text(ctx, it.label, px, py + rowH / 2 - 7, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
+        });
+      });
+    }
+  }
+  makeCanvas(tierBlock(sec, "Map switch icon", "m-base (Defence bases), next to the US m-army"), 200, 44, (ctx) => {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawIcon(ctx, "m-base", 24, 22, 24);
+    drawIcon(ctx, "m-base", 64, 22, 32);
+    drawIcon(ctx, "m-army", 120, 22, 24);
+  });
+}
+
+// Synthetic AU layer data on the AU landscape (sceneWorldAU): a road, a rail and a sea route along their cell chains,
+// an air route as an arc between its two anchors, ports and airports (two at ≈ points) and the four base kinds.
+function sceneLayerDataAU(w) {
+  const { grid } = w;
+  const at = (c, r) => r * grid.cols + c;
+  const walk = (start, dirs) => {
+    const cells = [start];
+    for (const d of dirs) cells.push(grid.neighbour(cells[cells.length - 1], d));
+    return cells.filter((c) => c >= 0);
+  };
+  const site = (cell, o) => ({ cell, x: grid.cx(cell), y: grid.cy(cell), state: "SA", county: null, cbsa: null, year: 2025, period: "2024-25", point_basis: "official", estimates: [], ...o });
+  const approx = { point_basis: "gazetteer", estimates: ["point"] };
+  const infrastructure = {
+    roads: [], rail: [],
+    hubs: { L: "Major airport", M: "Large airport", S: "Medium airport", N: "Regional airport" },
+    ports: [
+      site(at(6, 3), { id: "port-north", name: "North Harbour", type: "coastal", rank: 1, throughput: 1.2e8, unit: "t", tons: 1.2e8, ...approx }),
+      site(at(6, 12), { id: "port-south", name: "South Harbour", type: "coastal", rank: 2, throughput: 9e6, unit: "t", tons: 9e6 }),
+    ],
+    airports: [
+      site(at(9, 11), { id: "AAA", name: "Port City Airport", hub: "L", passengers: 1.2e7 }),
+      site(at(14, 6), { id: "BBB", name: "Siding Airport", hub: "S", passengers: 6e5, ...approx }),
+    ],
+  };
+  const base = (cell, id, component, o = {}) => site(cell, { id, name: id, component, joint: component === "joint", status: "act", tier: "major", ...o });
+  const military = {
+    components: [{ id: "army", name: "Army" }, { id: "navy", name: "Navy" }, { id: "air_force", name: "Air Force" }, { id: "joint", name: "Joint" }],
+    installations: [
+      base(at(12, 9), "Example Barracks", "army", approx), base(at(6, 7), "Example Naval Base", "navy"),
+      base(at(17, 12), "Example Air Base", "air_force"), base(at(20, 6), "Example Joint Base", "joint", approx),
+    ],
+  };
+  const road = walk(at(8, 10), Array(13).fill(0));
+  const rail = walk(at(8, 10), [5, 5, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0]);
+  const sea = [at(6, 3), ...walk(at(5, 3), [3, 2, 1, 2, 1, 2, 1, 2, 1, 2]), at(5, 12), at(6, 12)];
+  const trade = {
+    unit: "kt", units: { volume: "thousand tonnes a year" }, directed: false,
+    modes: [{ id: "road", name: "Road" }, { id: "rail", name: "Rail" }, { id: "sea", name: "Coastal shipping" }, { id: "air", name: "Air" }],
+    zones: [],
+    routes: [
+      { a: "A", b: "B", rank: 1, volume: 30000, modes: { road: 1 }, top_mode: "road", path: road },
+      { a: "A", b: "C", rank: 2, volume: 12000, modes: { rail: 1 }, top_mode: "rail", path: rail },
+      { a: "D", b: "E", rank: 3, volume: 5000, modes: { sea: 1 }, top_mode: "sea", path: sea },
+      { a: "A", b: "F", rank: 4, volume: 300, modes: { air: 1 }, top_mode: "air", path: [at(8, 10), at(23, 3)] },
+    ],
+  };
+  return { infrastructure, military, trade };
+}
+
+function renderRoutesAU() {
+  const sec = section("routes-au", "Freight routes AU <span class=\"ref au\">M4</span>",
+    "trade.json routes as the map draws them (<code>render/art/improvements.js prepareRoutes</code>, " +
+    "<code>drawTradeRoutes</code>), through the real layer factories on the AU landscape with made-up data. Road, rail " +
+    "and sea routes follow their <code>path</code> cell chain (smoothed); an air route is an arc between its two anchor " +
+    "cells. The AU mode ids take the existing styles (road → truck, sea → water); line width follows <code>volume</code> " +
+    "(square root, largest = widest). Ports, airports and the four base kinds stand on the same map; ≈ chips from R 22 px. " +
+    "The lines are a drawing aid, not the freight's actual route.");
+  // legend: each AU mode with its style, marker and the width range
+  makeCanvas(tierBlock(sec, "Route styles by AU mode", "line at R 14 px, widest and narrowest weight"), 380, 4 * 34 + 8, (ctx) => {
+    ["road", "rail", "sea", "air"].forEach((id, k) => {
+      const st = modeStyle(id);
+      const y = 20 + k * 34;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      for (const [x0, wgt] of [[96, 1], [226, 0.2]]) {
+        const wpx = routeWidth({ top: true, weight: wgt }, 14);
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "rgba(250,241,214,.9)";
+        ctx.lineWidth = wpx * 1.5 + 2;
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + 110, y); ctx.stroke();
+        ctx.strokeStyle = st.color;
+        ctx.lineWidth = wpx;
+        if (st.dash) { ctx.lineCap = "butt"; ctx.setLineDash(st.dash.map((d) => d * wpx)); }
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + 110, y); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      drawTradeMarker(ctx, st.marker, 360, y, 18, st.color);
+      text(ctx, `${id} → ${MODE_ALIAS[id] || id}`, 8, y, { align: "left", color: inkColor(), font: "11px -apple-system, system-ui, sans-serif" });
+    });
+  });
+  const w = sceneWorldAU();
+  const model = createModel(w);
+  for (const [name, data] of Object.entries(sceneLayerDataAU(w))) model.setData(name, data);
+  const on = { roads: true, rail: true, hubs: true, military: true, wonders: false, trade: true };
+  const layers = makeLayers(model, on);
+  const W = w.raw.width, H = w.raw.height;
+  for (const Rpx of TIERS) {
+    const s = Rpx / R;
+    const crop = Rpx >= 44 ? { x0: W * 0.12, y0: H * 0.1, x1: W * 0.6, y1: H * 0.9 } : { x0: 0, y0: 0, x1: W, y1: H };
+    const cssW = Math.ceil((crop.x1 - crop.x0) * s), cssH = Math.ceil((crop.y1 - crop.y0) * s);
+    makeCanvas(tierBlock(sec, tierName(Rpx), Rpx >= 44 ? "centre crop" : ""), cssW, cssH, (ctx) => {
+      drawStatic(ctx, { ...crop, s, dpr: DPR, cssW, cssH }, w, { lens: null, showResources: false, edgeFog: false, labels: true, layers });
+    });
+  }
+}
+
 // The 11 AU districts (DATA_CONTRACTS "AU M3" catalog: id, name = map label, icon "d-" + id); colours as in the fixture.
 const AU_DISTRICTS = [
   ["knowledge", "Knowledge precinct", "#4a7bd0"], ["business", "Business district", "#d9a62e"], ["industrial", "Industrial estate", "#a0603a"],
@@ -1434,7 +1607,7 @@ async function renderAll() {
   main.innerHTML = '<p class="muted" id="status">Rendering…</p>';
   startObservers();
   const t0 = performance.now();
-  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderResourcesAU, renderWondersAU, renderDistrictsAU, renderCitizens, renderIcons, renderLensesAU, renderBanners];
+  const steps = [renderTerrain, renderTerrainAU, renderScene, renderSceneAU, renderSpecimensAU, renderCities, renderWater, renderLayers, renderSites, renderResourcesAU, renderWondersAU, renderDistrictsAU, renderSitesAU, renderRoutesAU, renderCitizens, renderIcons, renderLensesAU, renderBanners];
   for (const step of steps) {
     try {
       await step();

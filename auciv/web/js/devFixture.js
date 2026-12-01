@@ -10,6 +10,7 @@
 //   open http://127.0.0.1:8791/web/dev/art.html?fixture=m1   (the art gallery's banner specimens)
 //   open http://127.0.0.1:8791/web/?fixture=m2          (the M2 lenses; lens ramps in the gallery too)
 //   open http://127.0.0.1:8791/web/?fixture=m3          (M3 resources, wonders, districts, City View Economy)
+//   open http://127.0.0.1:8791/web/?fixture=m4          (M4 ports, airports, freight routes, defence bases)
 //
 // Files a fixture does not have still come from web/data/. Fixture values are FAKE (see each fixture's README);
 // never copy them into web/data/.
@@ -22,6 +23,9 @@ const FIXTURES = {
   // AU M3: resources, 3 wonders, districts (Sydney, Canberra, Townsville). economy.json patches the committed
   // web/data/ cities.json and nation.json rows by id (gdp_by_industry, gdp_estimated, estimates; nation `industries`).
   m3: { dir: "m3_fixture", files: ["resources", "wonders", "districts"], patch: { cities: "economy", nation: "economy" } },
+  // AU M4: 4 ports and 5 airports (infrastructure.json, no roads or rail), 3 freight routes (trade.json, in kt) and
+  // 3 defence bases (military.json).
+  m4: { dir: "m4_fixture", files: ["infrastructure", "trade", "military"] },
 };
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;

@@ -1,0 +1,110 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m4_fixture.py). Not real data.",
+ "sources": [
+  {
+   "id": "kfr_points",
+   "title": "FIXTURE key freight places",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Commerce: major seaports and the Wellcamp airport point."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  },
+  {
+   "id": "kfr_routes",
+   "title": "FIXTURE key freight routes",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Commerce: key freight routes, road and rail (map lines, no volumes)."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  },
+  {
+   "id": "bitre_airport_traffic",
+   "title": "FIXTURE airport traffic",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Commerce: airports (passenger and aircraft movements)."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  },
+  {
+   "id": "bitre_intl_city_pairs",
+   "title": "FIXTURE international city pairs",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Commerce: airports (international freight)."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  },
+  {
+   "id": "bitre_domestic_city_pairs",
+   "title": "FIXTURE domestic city pairs",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Commerce: major air passenger routes (trade.json)."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  },
+  {
+   "id": "ga_major_aviation_terminals",
+   "title": "FIXTURE aviation terminals",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Commerce: airport points."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  },
+  {
+   "id": "abs_sal_points",
+   "title": "FIXTURE locality points",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Commerce: ≈ points of 2 airports.",
+    "Military: ≈ base points."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  },
+  {
+   "id": "defence_bases",
+   "title": "FIXTURE Defence base directory",
+   "publisher": "FIXTURE",
+   "homepage": "https://example.invalid/",
+   "license": "FIXTURE",
+   "description": "FIXTURE (fake values).",
+   "used_for": [
+    "Military: bases and their service."
+   ],
+   "vintage": "FIXTURE",
+   "files": []
+  }
+ ]
+}

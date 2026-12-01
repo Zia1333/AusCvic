@@ -8,23 +8,35 @@
 // name plates 68 (forts and wonders laid out together, clear of city banners and City View district plaques), trade
 // routes 85 (above resources, under state names). Everything is drawn into the cached static map; nothing animates.
 import { drawRoads, drawRail, drawPort, drawAirport, drawTradeRoutes, hitRoute, ROAD_MIN_RPX } from "../../render/art/improvements.js";
-import { drawFort, drawRestricted, drawProtected, drawWonder, drawPlaque } from "../../render/art/sites.js";
+import { drawFort, drawBaseAU, drawRestricted, drawProtected, drawWonder, drawPlaque, drawApproxChip } from "../../render/art/sites.js";
 import { visibleSites, siteSize, hitSites } from "./model.js";
 import { esc } from "../../format.js";
 
 const inVp = (it, vp, padKm) => it.x > vp.x0 - padKm && it.x < vp.x1 + padKm && it.y > vp.y0 - padKm && it.y < vp.y1 + padKm;
 
+// From this zoom a site at an approximate (gazetteer) point carries a small ≈ chip at its lower right.
+const APPROX_MIN_RPX = 22;
+
 /** Draw a list of sites with their painter (world transform, sizes from css px). */
 function drawSites(ctx, vp, o, list, paint) {
   const s = vp.s;
   const pad = 90 / s;
+  const approx = [];
   for (const it of list) {
     if (!inVp(it, vp, pad)) continue;
     const size = siteSize(it, o.Rpx) / s;
     if (it.dim) ctx.globalAlpha = 0.5;
     paint(it, size);
     ctx.globalAlpha = 1;
+    if (it.approx && o.Rpx >= APPROX_MIN_RPX) approx.push([it, size * s]);
   }
+  if (!approx.length) return;
+  o.screen();
+  for (const [it, px] of approx) {
+    const [sx, sy] = o.toScreen(it.x, it.y);
+    drawApproxChip(ctx, sx + px * 0.36, sy + px * 0.3, Math.max(10, Math.min(15, px * 0.3)));
+  }
+  o.world();
 }
 
 export function makeLayers(model, on, { tips = {}, app = null } = {}) {
@@ -106,12 +118,15 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     list: (Rpx) => visibleSites(m, "forts", m.installations, Rpx),
     draw(ctx, vp, w, o) {
       drawSites(ctx, vp, o, forts.list(o.Rpx), (it, size) => {
-        drawFort(ctx, it.fort, it.x, it.y, size, { tier: it.tier, joint: !!it.data.joint, muted: !!it.muted, coastal: it.coastal, airfield: !!it.airfield });
+        // AU M4: one generic base glyph per branch (no tier, status or airfield variants: the data has none)
+        if (it.au) drawBaseAU(ctx, it.fort, it.x, it.y, size);
+        else drawFort(ctx, it.fort, it.x, it.y, size, { tier: it.tier, joint: !!it.data.joint, muted: !!it.muted, coastal: it.coastal, airfield: !!it.airfield });
       });
     },
     warm(ctx, vp, w, o) { forts.draw(ctx, vp, w, o); },
     hit: (x, y, Rpx) => hitSites(forts.list(Rpx), x, y, Rpx, grid()),
-    tooltip: (it) => moved(it, tips.fort?.(it.data, m) ?? null),
+    // AU M4: a base's tip is its service, name, state and ≈ only (user decision), so no placement note is added.
+    tooltip: (it) => (it.au ? tips.fort?.(it.data, m) ?? null : moved(it, tips.fort?.(it.data, m) ?? null)),
   };
   const wonders = {
     id: "wonders", z: 67, minRpx: 2.4,
@@ -154,11 +169,15 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   const plates = {
     id: "plates", z: 68, minRpx: 30,
     visible: () => (!!on.wonders && m.wonders.length > 0) || (!!on.military && m.installations.length > 0),
-    sig: () => `v${m.version}|${on.wonders ? 1 : 0}${on.military ? 1 : 0}|${cvKey()}`,
+    sig: () => `v${m.version}|${on.wonders ? 1 : 0}${on.military ? 1 : 0}${on.hubs ? 1 : 0}|${cvKey()}`,
     draw(ctx, vp, w, o) {
       const list = [];
       if (on.wonders) list.push(...wonders.list(o.Rpx));
-      if (on.military && o.Rpx >= 60) list.push(...forts.list(o.Rpx).filter((it) => it.tier === "major"));
+      if (on.military && o.Rpx >= 60) {
+        // AU: no base plate on a hex that also holds a drawn port or airport, so the plates never hide it
+        const hubCells = on.hubs ? new Set(hubs.list(o.Rpx).map((h) => h.drawCell)) : new Set();
+        list.push(...forts.list(o.Rpx).filter((it) => it.tier === "major" && !(it.au && hubCells.has(it.drawCell))));
+      }
       if (list.length) plaques(ctx, vp, o, list);
     },
   };

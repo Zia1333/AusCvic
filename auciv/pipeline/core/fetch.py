@@ -241,3 +241,21 @@ def discard(source_id: str, rel_path: str) -> None:
     manifest = read_manifest(source_id)
     if manifest.pop(rel_path, None) is not None:
         atomic_write_text(manifest_path(source_id), json.dumps(manifest, indent=2, sort_keys=True))
+
+
+def register_local(source_id: str, src: Path, rel_path: str, url: str, retrieved: str, note: str) -> Path:
+    """Copy a committed, hand-made file (a dated transcription of a page scripts cannot read) into
+    data/raw/<source_id>/<rel_path> with a manifest entry, so the Almanac cites it like a download. `url` is the
+    page it was read from, `retrieved` the date it was read (not today), `note` how it was made. Works offline."""
+    data = Path(src).read_bytes()
+    dest = RAW / source_id / rel_path
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.exists() or dest.read_bytes() != data:
+        dest.write_bytes(data)
+    manifest = read_manifest(source_id)
+    entry = {"url": url, "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "retrieved": retrieved,
+             "note": note}
+    if manifest.get(rel_path) != entry:
+        manifest[rel_path] = entry
+        atomic_write_text(manifest_path(source_id), json.dumps(manifest, indent=2, sort_keys=True))
+    return dest

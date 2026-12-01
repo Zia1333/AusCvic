@@ -545,16 +545,24 @@ export function render(el, m, h) {
   const nav = el.querySelector(".cv-tabs");
   const tabs = [...el.querySelectorAll("[data-tab]")];
   const secs = tabs.map((t) => el.querySelector(`[data-sec="${t.dataset.tab}"]`));
+  // They are section links (scroll-spy), not ARIA tabs: the active one carries aria-current, and a click moves keyboard
+  // and screen-reader focus to the section it scrolls to.
   tabs.forEach((t, k) => (t.onclick = () => {
     const top = secs[k].offsetTop - nav.offsetHeight - 4;
     el.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (!secs[k].hasAttribute("tabindex")) secs[k].setAttribute("tabindex", "-1");
+    secs[k].focus({ preventScroll: true });
   }));
   const spy = () => {
     const y = el.scrollTop + nav.offsetHeight + 24;
     let k = 0;
     secs.forEach((s, j) => { if (s.offsetTop <= y) k = j; });
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) k = secs.length - 1;
-    tabs.forEach((t, j) => t.classList.toggle("on", j === k));
+    tabs.forEach((t, j) => {
+      t.classList.toggle("on", j === k);
+      if (j === k) t.setAttribute("aria-current", "location");
+      else t.removeAttribute("aria-current");
+    });
   };
   el.onscroll = spy;
   spy();

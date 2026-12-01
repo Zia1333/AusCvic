@@ -871,6 +871,17 @@ const RAW = {
     bg: '#5a5a40',
     paths: [F('M12 1.6l8.8 3.2v6.4c0 5.6-3.6 9.4-8.8 11.2-5.2-1.8-8.8-5.6-8.8-11.2V4.8Z' + star(12, 11.2, 4.8, 0.42))],
   },
+  // AU M4 "Defence bases" switch: a plain compound (gabled office, fence line, bare flagpole); no insignia or weapon
+  'm-base': {
+    bg: '#4f5560',
+    paths: [
+      T('M1.6 20h20.8v2H1.6Z'),
+      F(poly([[3, 20], [3, 12.8], [10, 8.4], [17, 12.8], [17, 20]]) + 'M8.6 15.4h2.8V20H8.6Z'),
+      S('M20.4 20V3.8', 1.6),
+      F(circle(20.4, 3.2, 1.2)),
+      D('M4.8 15.2h2M12.6 15.2h2', 1.1),
+    ],
+  },
   'm-range': {
     bg: '#7a2a1a',
     paths: [

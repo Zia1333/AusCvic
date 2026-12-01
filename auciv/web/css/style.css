@@ -20,6 +20,10 @@ button { font: inherit; color: inherit; }
 svg.icon { display: inline-block; flex: none; }
 .emoji { display: inline-block; line-height: 1; vertical-align: middle; }
 :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+/* prefers-reduced-motion: no CSS transitions or animations anywhere (the camera cuts instead of flying: camera.js). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
 
 #map { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; display: block; touch-action: none; }
 #map.dragging { cursor: grabbing; }
@@ -607,4 +611,17 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   }
   .yr-total > b { font-size: 30px; }
   .yr-row { padding: 7px 8px; }
+}
+
+/* Touch targets on phones (WCAG 2.5.5 where practical): an invisible 44 px hit area around the small top-bar, dock and
+   advisor-header buttons, so the look is unchanged. In-panel controls get a taller minimum instead. */
+@media (max-width: 700px) {
+  .yield, #btn-more, #btn-res, #btn-maplayers, .lens-btn, #btn-lenses,
+  .adv-tabs [role="tab"], .adv-council-btn, .adv-close { position: relative; } /* .cv-close, .help-close: already absolute */
+  #btn-minimap::before,
+  .yield::before, #btn-more::before, #btn-res::before, #btn-maplayers::before, .lens-btn::before, #btn-lenses::before,
+  .adv-tabs [role="tab"]::before, .adv-council-btn::before, .adv-close::before, .cv-close::before, .help-close::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
