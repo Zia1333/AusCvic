@@ -7,7 +7,8 @@ Milestone coverage so far: **M0 base map** (boundaries, elevation, land cover, N
 **M1 cities** (city set, ERP, Census GCP/WPP, State Accounts and the ≈ city GDP method, rent affordability, Labour
 Force, dwelling prices); **M2 lenses** (SA2 lens set, SEIFA 2021, DRFA disaster activations, SA2 → hex method);
 **M3** (World Heritage wonders, power stations, batteries, NEM registration, LNG, mines and mineral resources, Jobs in
-Australia pay, WPP districts).
+Australia pay, WPP districts); **M4** (airport traffic and positions, key freight ports and routes, Defence base
+list rule and coordinates, advisor data check).
 
 ## Common notes
 
@@ -1416,6 +1417,325 @@ cell centre). Exception: NEM wind, solar and battery plants with no GA point can
 6. **Convict Sites point**: area rule (Darlington) vs curated (Port Arthur).
 7. **Uluṟu-Kata Tjuṯa art**: emblem only (recommended) vs distant silhouette; art director to decide.
 8. **Thresholds** above are proposals; the pipeline should print counts per type so they can be tuned once.
+
+## M4: commerce (ports, airports, freight), defence bases, advisor data (checked 2026-12-01)
+
+Scope set by the user for M4: ports, airports and freight from official data with usaciv-style thresholds; Defence =
+only major bases named on Defence's own websites, one generic site per base with its service branch (no units,
+capabilities or headcounts); and any advisor data not yet vetted in M0–M3. Downloads used for checking are in the
+session scratchpad only.
+
+### M4 notes that apply to every entry below
+- **Three Commonwealth hosts refuse scripted clients**, so none of them can be a pipeline source, and the pipeline must
+  not work around them:
+  - `www.bitre.gov.au` and `www.infrastructure.gov.au` (Akamai): plain `curl`, `curl --http1.1` and Python `urllib`
+    get a reset HTTP/2 stream (curl exit 92) or a hang, even for `robots.txt`; the fetch tool times out too.
+  - `www.defence.gov.au`, `www.army.gov.au`, `www.navy.gov.au`, `www.airforce.gov.au`: the same behaviour (`www1.` and
+    the bare domain only 301-redirect to `www.`).
+  - `catalogue.data.infrastructure.gov.au` (the National Freight Data catalogue): Azure Front Door WAF HTTP 403 for curl
+    and the fetch tool. `datahub.freightaustralia.gov.au` does not answer either.
+  What *does* work key-free with an honest user agent: **data.gov.au** (CKAN API and BITRE's own mirrored CSVs),
+  **spatial.infrastructure.gov.au** (the Department's ArcGIS server), **geo.abs.gov.au**, **data.api.abs.gov.au**, and
+  GA's eCat API and CloudFront downloads (`d28rz98at9flks.cloudfront.net`). Everything below uses only these.
+- **BITRE licence:** BITRE's data.gov.au datasets are **CC BY 3.0 AU** (`license_id` `cc-by`, title "Creative Commons
+  Attribution 3.0 Australia"). Proposed Almanac line: `Bureau of Infrastructure and Transport Research Economics (BITRE),
+  <dataset> (data.gov.au), CC BY 3.0 AU.` The exact attribution wording BITRE asks for is on its copyright page, which
+  is unreachable: **UNVERIFIED**.
+- **Department of Infrastructure licence (Key Freight Routes):** **CC BY 4.0** on every `key-freight-route-*`
+  data.gov.au listing. The ArcGIS service's `copyrightText` is "Department of Infrastructure, Transport, Regional
+  Development and Communications". Proposed line: `Department of Infrastructure, Transport, Regional Development,
+  Communications, Sport and the Arts, National Key Freight Routes Map (2022), CC BY 4.0.`
+
+---
+
+### bitre_airport_traffic  (replaces: faa_airports [enplanements], in transport_hubs.py)
+- Publisher / dataset / vintage: BITRE, *Airport traffic data* (data.gov.au `airport-traffic-data`, modified
+  20 Oct 2026). Annual files by **year ended June 1986–2024** (latest = **FY2023-24**; the resources were last replaced
+  7 Nov 2024). BITRE's own site has a newer annual workbook (to 2024-25, per search results) but is unreachable to scripts.
+  The monthly files run to **June 2026** but cover only 21 airports.
+- Direct download URL(s) (prefix `https://data.gov.au/data/dataset/cc5d888f-5850-47f3-815d-08289b22f5a8/resource/`):
+  - Passengers, years ended June: `b90f4957-1fc7-405e-92ba-8183e7395089/download/yej_pax_web.csv`
+  - Aircraft movements, years ended June: `ffeb5841-82c9-4518-aed4-622d100a1bfd/download/yej_acm_web.csv`
+  - Monthly passengers, 20 major airports + "All Australian Airports": `38bdc971-cb22-4894-b19a-814afc4e8164/download/mon_pax_web.csv`
+  - Notes: `0b22c80c-b05b-41f1-b6e5-4cd81eb5f1bf/download/annualnotes.txt`
+  - Discover through CKAN: `https://data.gov.au/data/api/3/action/package_show?id=airport-traffic-data`.
+  - Years-ended-December files exist too but stop at 2020; do not use.
+- Format & approx size: CSV, 236 KB (pax) and 204 KB (movements). Header `AIRPORT,Year_Ended_June,Rank,Dom_Pax_In,
+  Dom_Pax_Out,Dom_Pax_Total,Int_Pax_In,Int_Pax_Out,Int_Pax_Total,Pax_In,Pax_Out,Pax_Total` (movements: `..._Acm_...`).
+  `AIRPORT` is an upper-case name ("SYDNEY", "AYERS ROCK"); there is no airport code. First rows are "TOTAL AUSTRALIA".
+- Licence: CC BY 3.0 AU (see notes).
+- Geography: point (airport), named only. Placed with `ga_major_aviation_terminals` (below).
+- Fields → usaciv concept: `Pax_Total` (passenger movements, arrivals + departures, revenue passengers on scheduled
+  services) → `enplanements` slot. **Not the same measure as FAA enplanements**: a domestic passenger counts twice
+  (once at each end), an international passenger once. Label it "passenger movements" in the UI; keep the key name.
+  `Int_Pax_Total` → share international. `Acm_Total` → aircraft movements (new optional field). Prior year (FY2022-23)
+  → `enplanements_prev`.
+- Caveats: scheduled (RPT) services only; **Avalon is excluded** "for commercial-in-confidence reasons" (BITRE notes);
+  "figures may include estimates"; ranks shown only for airports ≥ 50,000 passenger movements (the latest year has
+  `Rank` = "-", so compute the rank). FY2023-24 vs the M1–M3 vintages: say so in the Almanac.
+- Verified on 2026-12-01: CKAN `package_show`; downloaded all four CSVs (HTTP 200, `text/csv`) and the notes; parsed the
+  annual pax file: 101 airports in FY2023-24; counts ≥ 1 M = 14, ≥ 250 k = 29, ≥ 100 k = 47, ≥ 50 k = 63. Top: Sydney
+  40,567,873 (15,847,476 international), Melbourne 34,842,260, Brisbane 22,234,133, Perth 12,786,968, Adelaide 8,248,761.
+
+### bitre_intl_city_pairs  (replaces: faa_airports [all-cargo landed weight])
+- Publisher / dataset / vintage: BITRE, *International Airlines – Traffic by city pairs* (data.gov.au
+  `international-airlines-traffic-by-city-pairs`), monthly Jan 1985 – **June 2026** (resource modified 30 Sep 2026).
+- Direct download URL: `https://data.gov.au/data/dataset/d9fbffaa-836f-4f52-80e8-324249ff269f/resource/ebcafd83-9514-4f72-a995-fe7ee90cb9da/download/city_pairs.csv`
+- Format & approx size: CSV, 7.8 MB. Columns `Month, AustralianPort, ForeignPort, Country, Passengers_In,
+  Freight_In_(tonnes), Mail_In_(tonnes), Passengers_Out, Freight_Out_(tonnes), Mail_Out_(tonnes), Passengers_Total,
+  Freight_Total_(tonnes), Mail_Total_(tonnes), Year, Month_num`. `Month` changes format over time ("Jan-85", later an
+  Excel serial such as 46174), so use `Year` + `Month_num`.
+- Licence: CC BY 3.0 AU.
+- Fields → concept: Σ `Freight_Total_(tonnes)` over the financial year by `AustralianPort` → airport `cargo_t`
+  (**international** air freight, tonnes, in + out; new key, since FAA's `cargo_lbs` is landed weight). FY2023-24:
+  Sydney 520,440 t, Melbourne 313,190, Brisbane 94,219, Perth 85,141, Adelaide 15,375, Cairns 2,304, Toowoomba Wellcamp
+  1,678, Gold Coast 719, Darwin 254; the rest < 25 t. 14 Australian ports in total (incl. Norfolk Island, off map).
+- Caveats: international scheduled services only; freight carried on a flight number between two foreign ports is not
+  included. Domestic air freight by airport is published only for the five largest cities (`dom_cargo_web.csv` in
+  `domestic-airlines-top-routes-and-totals`: monthly tonnes for Adelaide, Brisbane, Melbourne, Perth, Sydney since 2010),
+  so a national "all cargo" figure per airport does not exist. Recommend `cargo_t` = international only, labelled so.
+- Verified on 2026-12-01: downloaded (HTTP 200) and summed FY2023-24 and FY2025-26 by Australian port.
+
+### ga_major_aviation_terminals  (replaces: faa_airports [NASR airport positions])
+- Publisher / dataset / vintage: Geoscience Australia, *Major Aviation Terminals* (eCat
+  `cc365600-2952-597d-e044-00144fdd4fa6`), digitised 2012 (`REVISED` = 20120919 on every row).
+- Direct download URL: `https://d28rz98at9flks.cloudfront.net/74775/MajorAviationTerminals_v1.csv` (also `.kml`, `.xls`,
+  `.gdb.zip`; metadata `MajorAviationTerminalsMetadata_v1.pdf`). Plain curl works (CloudFront).
+- Format & approx size: CSV, 21 KB, 113 rows, latin-1. Fields `NAME, CLASS (Domestic | International | Domestic and
+  International), AIRPORTCODE (IATA), SUBURB, STATE (full name), SPATIALCONFIDENCE (2–5), LATITUDE, LONGITUDE`.
+- Licence: **CC BY 4.0** (the metadata PDF links creativecommons.org/licenses/by/4.0; the data.gov.au/AURIN mirror
+  `au-govt-ga-national-major-aviation-terminals-2012-na` says CC-BY-4.0). Attribution as for every `ga_*` entry (M3 notes).
+- Fields → concept: one point per IATA code (several terminals share one: take the mean, or the first). Name match to
+  BITRE's `AIRPORT`: 45 of the 47 airports ≥ 100 k match by name, with two aliases (**NEWCASTLE → "Williamtown" NTL**,
+  **THURSDAY ISLAND → "Horn Island" HID**: BITRE names the town served, GA the airport). **Moranbah and Olympic Dam are
+  missing** → use the ABS SAL point of that locality (`abs_sal_points`, below), marked ≈.
+- Caveats: terminal buildings, not runway reference points (fine at hex scale). 2012 vintage: airports built since (e.g.
+  Toowoomba Wellcamp, 2014; Western Sydney, opening 2026) are absent. Wellcamp is in `kfr_points` (below).
+- Verified on 2026-12-01: eCat API record (links listed above); downloaded the CSV (HTTP 200) and metadata PDF; ran the
+  name match against BITRE FY2023-24.
+
+### kfr_points  (replaces: usace_ports [port list and positions]; supplements airports)
+- Publisher / dataset / vintage: Department of Infrastructure, Transport, Regional Development, Communications, Sport and
+  the Arts, *National Key Freight Routes Map*: point layers Major Seaport, Major Airport, Intermodal Terminal (2022; the
+  data.gov.au resources are dated 10 Feb 2022, the seaport file re-uploaded 12 Feb 2025).
+- Direct download URL(s) (key-free; plain curl works):
+  - Service: `https://spatial.infrastructure.gov.au/server/rest/services/KeyFreightRoutes/Key_Freight_Routes/MapServer?f=json`
+    (layers 0 Major Airport, 1 Major Seaport, 2 Intermodal Terminal, 3 Road Train Assembly Area, 4 Secondary Freight Route –
+    road, 5 Key Freight Route – road, 6 Key Freight Route – rail, 7 NLTN 2020 Road; `maxRecordCount` 10000; formats JSON,
+    geoJSON, PBF).
+  - Seaports: `.../MapServer/1/query?where=1%3D1&outFields=*&outSR=4326&f=geojson`
+  - Airports: `.../MapServer/0/query?...` (same parameters); intermodal terminals: `.../MapServer/2/query?...`
+  - Shapefile fallback (Web Mercator): data.gov.au `key-freight-route-seaports` →
+    `https://data.gov.au/data/dataset/070adadb-e0be-4585-9748-4c0f1822d782/resource/7260f104-167d-47e1-aab6-c0635274b604/download/major_seaport.zip`
+- Format & approx size: GeoJSON points, 8 KB (seaports), 2.6 KB (airports). Fields `OBJECTID, state, name` only.
+- Licence: CC BY 4.0 (see notes).
+- Counts: **47 seaports** (WA 21, Qld 8, SA 5, Vic 4, Tas 4, NSW 3, NT 2 incl. Amrun, which is in Qld but filed NT),
+  14 airports, 40 intermodal terminals.
+- Fields → concept: seaport `name`, `state` (upper-case abbreviations; Amrun's state is wrong), point → infrastructure.json
+  `ports[]` with `type` "coastal" for all.
+- Caveats: the list is a policy map of "nationally significant" freight places, not a throughput ranking. It includes
+  offshore oil and gas island terminals (Barrow, Varanus, Airlie, Thevenard Island; Koolan and Cockatoo Island iron ore)
+  that may have no land hex within 2 rings; Port Pirie, Eden, Cairns, Lucinda, Karumba and Gove are not in it. No
+  update since 2022.
+- Verified on 2026-12-01: service JSON (layer list above), `returnCountOnly` for layers 0, 1, 2, 4, 5, 6, field lists,
+  GeoJSON queries for layers 0 and 1; downloaded and parsed the three shapefile zips (same names and counts).
+
+### Port throughput: no scriptable official source (decision needed)
+usaciv ranks ports by tonnage. The Australian equivalents all exist but none is reachable by a script:
+- **BITRE *Australian Sea Freight 2023-24*** (Aug 2025; international 2014-15 to 2023-24, coastal only to 2020-21; per
+  search results it has chapter table ZIPs and a "principal ports" figure) is on `bitre.gov.au` (blocked).
+- **ABS international trade by Australian port with tonnes** is offered only through the National Freight Data catalogue
+  ("ABS data for International Merchandise Trade", licence "not specified" per search results) (blocked). The ABS Data
+  API's `MERCH_EXP`/`MERCH_IMP` dataflows have no port dimension (checked: `COMMODITY_SITC, COUNTRY_DEST, STATE_ORIGIN, FREQ`).
+- **Ports Australia** trade statistics: the old page 404s; `/state-of-trade` has only national headline figures (1.6 bn t,
+  $650 bn) and PDF reports; terms not open.
+- State sources (Qld TMR, WA DoT, Pilbara Ports, NSW Ports) are partial, in different formats, and Qld/TMR returned 403/WAF.
+**Recommendation:** M4 ports = the 47 `kfr_points` seaports with `tons: null` and `rank: null`, labelled "Key freight
+port (National Key Freight Routes Map, 2022)", drawn with one icon size. Then ask BITRE (bitre@infrastructure.gov.au) for
+a scriptable copy of the ASF port tables. A hand-copied table vendored into the repo would break the "every download
+through `Source.download()`" rule, so it needs the user's explicit OK.
+
+### kfr_routes  (replaces: faf5 [trade routes] as drawn lines; natural_earth_roads stays the base road/rail art)
+- Publisher / dataset / vintage: same service as `kfr_points`; layers **5 Key Freight Route – road** (357 features),
+  **6 Key Freight Route – rail** (426), 4 Secondary Freight Route – road (12). 2022.
+- Direct download URL(s): `.../MapServer/5/query?where=1%3D1&outFields=*&outSR=4326&maxAllowableOffset=0.01&geometryPrecision=3&f=geojson`
+  (543,666 bytes, all 357 features, no `exceededTransferLimit`); layer 6 the same (317,021 bytes, 426 features).
+  Shapefile fallbacks: `key_freight_route_road.zip` (7.8 MB), `key_freight_route_rail.zip` (4.5 MB) on data.gov.au.
+- Format: GeoJSON MultiLineString. Road fields `state, name, RouteNumbe, Manager, Shape_Length`
+  ("Great Eastern Highway", "M1", "Main Roads Western Australia"); rail fields `state, Shape_Length` only (no line names;
+  41 rail features have an empty `state`; road `state` mixes "Qld"/"QLD").
+- Licence: CC BY 4.0.
+- Fields → concept: rasterise to hex links exactly as infrastructure.json does for roads/rail (new road class / rail tier
+  "Key freight route", or a separate `freight` link list). **No volumes, values or origin–destination pairs.**
+- Verified on 2026-12-01: queries and counts above; parsed the shapefile DBFs (field values above).
+
+### Freight flows (trade.json): dropped
+There is **no official, open, scriptable origin–destination freight table** for Australia:
+- ABS *Survey of Motor Vehicle Use* (last 2020, ceased) and *Road Freight Movements* (2014) O-D data are TableBuilder only
+  (application/login).
+- BITRE *Freightline*, interstate corridor tables and the *Australian aggregate freight forecasts* are PDFs/XLSX on
+  `bitre.gov.au` (blocked); the forecasts are national totals by mode anyway.
+- The National Freight Data Hub catalogue and data hub are blocked; its data.gov.au organisation has only rest areas,
+  roadworks, traffic counts and the forecasts PDF.
+So **trade.json (FAF-style valued flows between zones) is dropped for M4**; the Commerce advisor's "trade routes" are
+the Key Freight Routes lines (no volumes) plus, optionally, air passenger routes:
+
+### bitre_domestic_city_pairs  (optional; air passenger routes, not freight)
+- Publisher / dataset / vintage: BITRE, *Domestic Airlines – Top Routes and Totals* (data.gov.au
+  `domestic-airlines-top-routes-and-totals`), monthly Jan 1984 – **July 2026** (modified 15 Oct 2026).
+- Direct download URL: `https://data.gov.au/data/dataset/c5029f2a-39b3-4aef-8ae1-73e7962f6170/resource/677d307f-6a1f-4de4-9b85-5e1aa7074423/download/dom_citypairs_web.csv`
+  (2.2 MB). Same package: `dom_cargo_web.csv` (domestic air cargo, five cities, monthly tonnes from 2010).
+- Fields: `City1, City2, Month, Passenger_Trips, Aircraft_Trips, Passenger_Load_Factor, Distance_GC_(km), RPKs, ASKs,
+  Seats, Year, Month_num`. City names match `bitre_airport_traffic` `AIRPORT`.
+- Licence: CC BY 3.0 AU.
+- Counts: FY2023-24 has 78 city pairs (BITRE publishes "top routes" only); 40 have ≥ 250,000 passengers a year, 28 ≥
+  500,000. FY2025-26: 80 pairs (Melbourne–Sydney 8,080,486; Brisbane–Sydney 4,429,241; Brisbane–Melbourne 3,696,255).
+- Use (proposal): Commerce advisor "Air routes" layer: pairs ≥ 250,000 passengers/yr, drawn as great-circle arcs with width
+  by passengers, in the same year as the airport file. It must be labelled "air passengers", never "freight".
+- Verified on 2026-12-01: CKAN `package_show`; downloaded and aggregated.
+
+### Commerce: thresholds and expected counts (proposal)
+| Layer | Source | Measure (unit) | Year | Inclusion rule | Expected count |
+|---|---|---|---|---|---|
+| Airports | `bitre_airport_traffic` + `ga_major_aviation_terminals` (+ SAL ≈ for 2) | passenger movements (count); aircraft movements; international freight (t) | FY2023-24 | **≥ 100,000 passenger movements**, plus any airport with **≥ 1,000 t international freight** (adds Toowoomba Wellcamp, placed from `kfr_points`) | **48** |
+| Airport tiers (`hub`) | same | passenger movements | FY2023-24 | L ≥ 10 M (4: Syd, Mel, Bne, Per); M 1–10 M (10); S 250 k–1 M (15); N 100–250 k (18); Wellcamp `null` | — |
+| Ports | `kfr_points` | none (tonnes null) | 2022 list | every Major Seaport whose point has a land cell within 2 hexes | ≈ 41–47 |
+| Freight routes | `kfr_routes` | none | 2022 | all key freight road + rail lines, rasterised to hex links | 357 road + 426 rail features |
+| Air routes (optional) | `bitre_domestic_city_pairs` | passengers/yr | FY2023-24 | ≥ 250,000 | 40 |
+| Freight flows | — | — | — | dropped (no open O-D data) | 0 |
+
+usaciv's primary-airport cut (10,000 enplanements) on a grid 15× larger gives about 380 airports; ≥ 100,000 movements
+(≈ 50,000 passengers) keeps every regional hub people would recognise without filling the outback with mine strips.
+
+---
+
+### Defence bases (military.json `installations`)
+
+#### Inclusion rule (proposal)
+**One site per entry in Defence's "Base induction" directory** (`https://www.defence.gov.au/about/locations-property/base-induction`),
+which is Defence's own public list of its bases (the directory reports "1 - 12 of **64** bases", per a 2026 search
+snippet; an older snippet says 65). Branch from the base's name or Defence page: "RAAF Base/RAAF …" → `air_force`,
+"HMAS …" → `navy`, "… Barracks", "… Military Area", "Lavarack/Gallipoli/…" → `army`, multi-service precincts (e.g.
+"Edinburgh Defence Precinct", "Metropolitan Adelaide and Regional Sites", "Metropolitan Perth and Regional Sites",
+"Tasmania") → `joint` with the name Defence uses. Drop entries that are not bases (the "National base induction" form)
+and overseas entries (the directory has an "International" filter). Expected **≈ 55–64 sites**, i.e. tens, not hundreds.
+Show nothing but name, branch, state and point; no `tier`, `area_km2`, `ranges` or personnel per base.
+- Cross-check lists, same publisher: Defence Annual Report web table **D.7 "Major Defence establishments and bases"**
+  (by state and federal electorate; 2022-23 edition at `.../sites/default/files/2023-11/Defence-Annual-Report-2022-23-web-table-D7.pdf`),
+  Defence's **"Air bases"** page (`.../about/locations-property/aircraft-noise/air-bases`, grouped as main operating,
+  forward operating and training bases), and Defence's statement (2026-27 estate document, per search) that the estate
+  has "70 major bases".
+- **The list could not be read in this pass**: every defence.gov.au/army/navy/airforce page refuses scripted clients and
+  the fetch tool (see M4 notes). Individual Base induction pages are indexed (seen in search results: Edinburgh Defence
+  Precinct, Gallipoli Barracks, Kokoda Barracks, RAAF Darwin, RAAF Tindal, HMAS Cairns, Singleton Military Area,
+  Puckapunyal Military Area, Albury Wodonga Military Area, Metropolitan Adelaide and Regional Sites, Metropolitan Perth
+  and Regional Sites, Tasmania). The full list must be copied by a person from the directory into a frozen, cited
+  pipeline config (like `lng_plants`), with the date read. **Count UNVERIFIED.**
+- Defence Estate Audit / "Delivering the Future Estate" divestments (2026) may remove bases: freeze the list with its date.
+
+#### Licence of the Defence websites
+defence.gov.au's copyright page (per search results; page unreachable, **UNVERIFIED** by direct reading): material is
+© Commonwealth, **all rights reserved** beyond the Copyright Act; unaltered reproduction for personal, non-commercial use
+only; no use implying Defence endorsement; imagery licences via imagery.copyright@defence.gov.au. **No Creative Commons
+licence.** The airpower.airforce.gov.au and dst.defence.gov.au copyright pages are similar. Base names, branches and
+towns are **facts**, which this does not restrict, so the list itself is usable; do not copy page text, crests, badges,
+photos or descriptions. Almanac: "Base names from the Department of Defence Base induction directory (read <date>);
+positions are locality centroids (ABS), not base boundaries."
+
+#### abs_sal_points  (coordinates for bases, ≈; also the 2 airports GA lacks)
+- Publisher / dataset / vintage: ABS, ASGS 2021 **Suburbs and Localities (SAL)**, point layer `SAL_PT`.
+- Direct download URL: `https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/SAL/MapServer/2/query?where=sal_name_2021%20IN%20(...)&outFields=sal_code_2021,sal_name_2021,state_code_2021&outSR=4326&f=json`
+  (15,353 SAL points; query by name, never all at once).
+- Licence: CC BY 4.0 (`copyrightText`; ABS notes at the top of this file).
+- Method: each base → the SAL named in its Defence page title or street address (several bases are SALs themselves:
+  "Singleton Military Area", "Holsworthy", "Puckapunyal", "Kapooka", "Bandiana", "Enoggera", "Amberley", "Tindal",
+  "Edinburgh", "Garden Island (WA)", "Nowra Hill", "Crib Point", "Campbell" (Duntroon/ADFA), "Russell" (Defence HQ)).
+  Mark every point ≈ (`estimates: ["point"]`) and set `point_basis: "locality"`. Disambiguate duplicates by state (SAL
+  names carry a "(WA)" style suffix).
+- Caveats: a SAL point is the locality's area centroid; for large SALs (Singleton Military Area, Puckapunyal) it is inside
+  the training area, which is right; for town SALs the base may be several km away (fine at 50 km hexes).
+- Verified on 2026-12-01: service JSON (layers 0 SAL, 1 SAL_GEN, 2 SAL_PT; copyright CC BY 4.0), field list, count, and a
+  name query returning the 15 SALs above with points (e.g. Singleton Military Area 151.180, −32.705; Tindal 132.380, −14.526).
+
+#### Official Defence spatial data found (airfields only; cross-check, not the primary source)
+- **Defence Airfields – Australian Noise Exposure Forecast (ANEF)**, Department of Defence, data.gov.au
+  `defence-airfields-australian-noise-exposure-forecast-anef`, KML 5.0 MB (2021),
+  `https://data.gov.au/data/dataset/ed102748-0701-4d38-b2eb-a8b1d009ee9f/resource/08c1fe7b-b3b3-4da7-b098-724c51cb77e1/download/australian-defence-airfields-anef-anec.kml`,
+  **CC BY 3.0 AU**. 190 contour placemarks for 14 airfields (RAAF Amberley, Darwin, East Sale, Edinburgh, Gingin, Pearce,
+  Point Cook, Richmond, Scherger, Tindal, Townsville, Williamtown; HMAS Albatross; Oakey Army Aviation Centre). Some
+  placemarks are mislabelled (the "Amberley" and "Townsville" contour bounding boxes centre near −30.1° and −23.4°), so
+  it is **not safe** as a coordinate source without checking each contour.
+- **Defence Aviation Area Regulations** (data.gov.au `defence-aviation-area-regulations`, KML 3.1 MB, May 2021, CC BY 3.0
+  AU): height-limit zones; placemark names are rule text ("All Structures higher than 45m require approval"), not bases.
+- No public Defence estate point or boundary dataset (a MIRTA equivalent) was found on data.gov.au or GA eCat; GA's
+  Composite Gazetteer licence is still unresolved (see M0 `ga_composite_gazetteer`), so SAL points are recommended.
+
+#### military.json state and national figures: reuse Census G22
+- `abs_census_gcp_2021` (already vetted), table **G22** "Australian Defence Force service by age by sex":
+  `P_Current_ADF_Regular_Tot`, `P_Current_ADF_Reserves_Tot`, `P_Prev_ADF_Ncs_Tot`, `P_Tot_Tot` (checked in the GCCSA pack:
+  Greater Sydney 9,985 regular, 3,207 reserves of 4,267,941 aged 15+). Also on the ABS Data API as `C21_G22_SA2` (+ LGA,
+  SUA, UCL …), dimension `ADFP` codes 1 Regular, 2 Reserves, 3 Previously served.
+- Use: `states[*].personnel` → **serving ADF members by place of residence, Census 2021** (regular / reserves / total),
+  replacing DMDC; city Encampment test (b) uses the same columns (the ACS `B23025_006` equivalent). Mark the vintage.
+- **Dropped:** per-base personnel (never published, and out of scope by user decision), Defence civilian workforce by
+  state and Defence spending by state (the Annual Report has workforce tables, but defence.gov.au is unreachable, and
+  there is no OLDCC-style spending-by-state dataset), `ranges`, `tier` by area.
+
+---
+
+### Advisor data needs beyond M1–M3
+| Advisor | Needs | Source | Status |
+|---|---|---|---|
+| Economy | GSP growth over time per state | `abs_state_accounts` 5220001 `Data1`: "<State> ; Gross state product: Chain volume measures ;" and "... - Percentage changes ;" (also per capita and real gross state income), FY1989-90 to 2025-26 (column A serials 33025 → 46174, 37 years) | **covered by the M1 file**; no new download |
+| Economy | metro growth vs output | `abs_erp_regional` (2001–2025) + the ≈ city GDP | covered |
+| Prosperity & Housing | rent, income, dwelling prices | M1/M2 sources | covered |
+| Commerce | ports, airports, freight | this section | new (above) |
+| Energy & Resources | sites by state | resources.json (M3) | covered |
+| People | growth, density, age, born abroad | `abs_erp_regional`, GCP | covered |
+| Knowledge | degrees | GCP G49 | covered (broadband dropped in M2) |
+| Culture | wonders, faith, wellbeing | M2/M3 | covered |
+| Culture | disasters by year and type (usaciv: FEMA + NOAA $1B events) | `nema_drfa_activations`: `disaster_start_date`, `hazard_type`, `STATE`, `agrn` give activations per year and hazard per state since Sept 2017 | **covered by the M2 file**; NOAA-style **costs dropped** (ICA catastrophe list is not openly licensed; terms in its website disclaimer, **UNVERIFIED**) |
+| Land | land cover shares | world.json | covered |
+| Military | bases, serving members | this section (G22 reused) | new list (manual), data reused |
+| Explorer | any field above | — | covered |
+
+No new statistical dataset is needed beyond the commerce and defence entries above.
+
+### M4 summary: what is dropped and why
+- **Port tonnage / TEU and port rank:** BITRE, the freight data catalogue and Ports Australia are not scriptable → ports
+  shown without throughput (null) unless the user approves a vendored table or BITRE provides access.
+- **Freight flows with volumes (trade.json):** no open O-D data → dropped; key freight routes drawn without volumes.
+- **Domestic air cargo by airport:** published for five cities only → airport cargo = international freight only.
+- **FY2024-25 airport figures:** only on bitre.gov.au (blocked) → FY2023-24 from data.gov.au.
+- **Per-base anything beyond name, branch, place:** out of scope (user decision); Defence spending/civilians by state:
+  no reachable source.
+- **Disaster costs (NOAA equivalent):** no openly licensed national dataset.
+
+### M4 open issues (need a human decision or more work)
+1. **Defence base list:** a person must copy the Base induction directory (≈ 64 entries) into a dated pipeline config;
+   decide how to treat multi-site entries (one point at the principal base vs one per named site; recommended: one).
+2. **Ports without tonnage** (recommended for M4) vs a hand-vendored BITRE *Australian Sea Freight* table (needs explicit
+   OK) vs contacting BITRE.
+3. **Airport vintage:** FY2023-24 for all 48 (recommended, one year) vs FY2025-26 for the 21 monthly airports only.
+4. **Air passenger routes** as a Commerce layer: include (labelled, not freight) or leave out.
+5. **Contract changes for au-pipeline-engineer / UI:** airports `enplanements` holds passenger movements (two per domestic
+   trip), + `cargo_t` (international freight, t) replacing `cargo_lbs`, + `movements`; ports `tons` null; trade.json not
+   written; military.json without `ranges`/`tier`/spending, + `point_basis` / `estimates`. All need DATA_CONTRACTS.md first.
+6. **BITRE/Defence licence pages** could not be read directly (attribution wording UNVERIFIED).
+
+## Rejected or unusable for M4 (checked 2026-12-01)
+- **bitre.gov.au** (airport traffic workbook, Australian Sea Freight, Yearbook tables, Freightline): host resets or hangs
+  for scripted clients and the fetch tool.
+- **defence.gov.au, army.gov.au, navy.gov.au, airforce.gov.au:** same; usable only for a person to read.
+- **catalogue.data.infrastructure.gov.au** (ABS trade by port with tonnes, ASF data): Azure WAF HTTP 403.
+- **datahub.freightaustralia.gov.au:** no response.
+- **Ports Australia trade statistics:** old page 404; current pages have national headline numbers only.
+- **ABS Data API MERCH_EXP / MERCH_IMP:** no port dimension.
+- **ABS SMVU / Road Freight Movements O-D:** TableBuilder only (login), last 2020 / 2014.
+- **Airport traffic "years ended December" files:** stop at 2020.
+- **Domestic Aviation Activity – Cities and Regions** (data.gov.au): ends 2020-21, ASGS 2016 region classes only.
+- **ICA catastrophe list:** not openly licensed.
+- **Defence ANEF KML as a coordinate source:** mislabelled contours (see above); cross-check only.
 
 ## Rejected or unusable for M3 (checked 2026-12-01)
 - **whc.unesco.org list XML/XLS/syndication:** Cloudflare JavaScript challenge (HTTP 403) → use data.unesco.org `whc001`.
