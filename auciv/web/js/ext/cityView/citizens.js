@@ -271,7 +271,7 @@ export function citizensHtml(m, data) {
   return `
     <div class="cv-cz-top">
       ${chip(med, usMed, (v) => v.toFixed(1), "median age", A ? `Median age (${vint})` : "Median age (ACS B01002)")}
-      ${chip(ba, usBa, (v) => pct(v, 0), "have a degree", A ? `People 25+ with a bachelor degree or higher (${vint})` : "Adults 25+ with a bachelor's degree or higher (ACS C15003)")}
+      ${chip(ba, usBa, (v) => pct(v, 0), A ? "of 25+ have a degree" : "have a degree", A ? `People aged 25+ with a bachelor degree or higher (${vint}). ABS QuickStats quotes people aged 15+, so its figure differs.` : "Adults 25+ with a bachelor's degree or higher (ACS C15003)")}
       ${chip(fb, usFb, (v) => pct(v, 0), A ? "born overseas" : "born abroad", A ? `Residents born overseas (${vint}, country of birth; not stated left out)` : "Residents born in another country (ACS B05002)")}
     </div>
     ${great}
