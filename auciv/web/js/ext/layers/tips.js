@@ -47,7 +47,7 @@ function heritageTip(x) {
 
 const isAU = (m) => m?.w?.region === "au";
 const APPROX = (x) => Array.isArray(x?.estimates) && x.estimates.includes("point");
-const approxLine = (x) => (APPROX(x) ? muted("≈ Approximate position (gazetteer point for the place name)") : null);
+const approxLine = (x) => (APPROX(x) ? muted("≈ Approximate position (a gazetteer or locality point)") : null);
 
 /** "2024-25" (machine text) → "2024–25" (en dash); else the year the financial year ends, as "2024–25". */
 function fy(period, year) {
@@ -74,11 +74,17 @@ function auPort(p, m) {
   const infra = m.data.infrastructure || {};
   const lines = [
     `<b>${esc(p.name)}</b> ${muted(`Port, ${esc(p.state || "")}`)}`,
-    !p.unit || p.unit === "t"
-      ? `#${esc(p.rank)} by cargo throughput · <b>${tonnes(p.throughput ?? p.tons)}</b> ${muted("(metric tonnes)")}`
-      : `#${esc(p.rank)} by cargo throughput · <b>${num(p.throughput)} ${esc(p.unit)}</b>`,
-    fyText(p),
   ];
+  const tp = p.throughput ?? p.tons;
+  const rank = p.rank != null ? `#${esc(p.rank)} by cargo throughput · ` : "";
+  if (tp == null) {
+    lines.push(muted("Cargo tonnage by port is not openly published, so ports are not sized or ranked by it."));
+  } else {
+    lines.push(!p.unit || p.unit === "t"
+      ? `${rank}<b>${tonnes(tp)}</b> ${muted("(metric tonnes)")}`
+      : `${rank}<b>${num(tp)} ${esc(p.unit)}</b>`);
+    if (p.year != null || p.period != null) lines.push(fyText(p));
+  }
   // optional figures: only those the source publishes for this port (null = not published, never shown as 0)
   const pairs = (list) => list.filter(([, v]) => v != null).map(([k, v]) => `${k} ${tonnes(v)}`).join(" · ");
   const trade = pairs([["Imports", p.imports], ["Exports", p.exports]]);
@@ -88,7 +94,7 @@ function auPort(p, m) {
   if (p.teu != null) lines.push(`Containers <b>${num(p.teu)}</b> TEU ${muted("(twenty-foot equivalent units)")}`);
   const ap = approxLine(p);
   if (ap) lines.push(ap);
-  const t = infra.thresholds?.ports?.text;
+  const t = infra.thresholds?.ports?.text || infra.rules?.ports;
   if (t) lines.push(muted(esc(t)));
   return lines.join("<br>");
 }
@@ -131,13 +137,18 @@ function auRoute(rt, m) {
   const modes = Object.entries(r.modes || {}).filter(([, v]) => v >= 0.05).sort((p, q) => q[1] - p[1])
     .map(([k, v]) => `${esc(modeName(k))} ${Math.round(v * 100)}%`).join(" · ");
   const unit = t.unit ? ` ${esc(t.unit)}` : "";
+  // AU trade.json may hold air passenger routes (unit "passengers") rather than freight flows
+  const pax = t.unit === "passengers" || (Array.isArray(t.routes) && t.routes.length > 0 && t.routes.every((x) => x.top_mode === "air"));
   const lines = [
-    `<b>${esc(a)} ${t.directed ? "→" : "⇄"} ${esc(b)}</b> ${muted(`freight route #${esc(r.rank)}`)}`,
-    `<b>${int(r.volume)}${unit}</b>${t.units?.volume ? ` ${muted(`(${esc(t.units.volume)})`)}` : ""}${t.period || t.year ? ` · ${esc(fy(t.period, t.year))}` : ""}`,
+    `<b>${esc(a)} ${t.directed ? "→" : "⇄"} ${esc(b)}</b> ${muted(`${pax ? "air passenger" : "freight"} route #${esc(r.rank)}`)}`,
+    pax && (!t.unit || t.unit === "passengers")
+      ? `<b>${num(r.volume)} passengers</b> a year${t.period || t.year ? ` · ${esc(fy(t.period, t.year))}` : ""}`
+      : `<b>${int(r.volume)}${unit}</b>${t.units?.volume ? ` ${muted(`(${esc(t.units.volume)})`)}` : ""}${t.period || t.year ? ` · ${esc(fy(t.period, t.year))}` : ""}`,
   ];
-  if (modes) lines.push(modes);
+  if (modes && !pax) lines.push(modes);
   if (r.commodity) lines.push(`Commodity: ${esc(r.commodity)}`);
   lines.push(muted(t.directed ? "One direction, origin to destination." : "Both directions summed."));
+  if (pax && t.rule) lines.push(muted(esc(t.rule)));
   if (t.path_note) lines.push(muted(esc(t.path_note)));
   return lines.join("<br>");
 }

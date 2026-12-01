@@ -88,7 +88,13 @@ let current = PROFILES[REGION.US];
 
 // AU M3: a source's sources.json `used_for` names the file it feeds ("Districts: jobs by place of work …", "Wonders:
 // World Heritage properties", DATA_CONTRACTS.md "AU M3" sources.json), so a build whose sources cite it wrote that file.
-const USED_FOR = { districts: /^Districts\b/i, wonders: /^Wonders\b/i };
+// AU M4 (DATA_CONTRACTS.md "AU M4" sources.json): "Commerce: …" sources feed infrastructure.json, and one that names
+// routes or trade.json feeds trade.json; a source whose used_for starts with "Military:" feeds military.json (the
+// gazetteer's "Commerce: … Military: …" alone does not), so an absent military.json or trade.json is never requested.
+const USED_FOR = {
+  districts: /^Districts\b/i, wonders: /^Wonders\b/i,
+  infrastructure: /^Commerce\b/i, trade: /^Commerce\b.*(\broutes?\b|trade\.json)/i, military: /^Military\b/i,
+};
 const usedFor = (sources, re) => (Array.isArray(sources) ? sources : []).some((s) =>
   (Array.isArray(s?.used_for) ? s.used_for : [s?.used_for]).some((u) => re.test(String(u ?? "").trim())));
 

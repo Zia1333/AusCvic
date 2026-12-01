@@ -15,13 +15,19 @@ import { L } from "../../app/locale.js";
 // file: the optional data file the switch needs (docs/DATA_CONTRACTS.md, "Optional map-layer files").
 // au*: the AU wording (DATA_CONTRACTS.md "AU M4"); has(model): the switch shows only when its layer has something to
 // draw (AU infrastructure.json may carry `roads: []` and `rail: []`).
+// AU trade.json may hold air passenger routes (unit "passengers", every route by air) instead of freight flows.
+export const airPassengers = (m) => {
+  const t = m?.data?.trade;
+  return !!t && (t.unit === "passengers" || ((t.routes || []).length > 0 && t.routes.every((r) => r.top_mode === "air")));
+};
 const TOGGLES = [
-  { id: "roads", file: "infrastructure", label: "Roads", icon: "t-road", def: true, title: "Interstates and major highways (Natural Earth, as map art)", auTitle: "Highways and major roads (as map art)", layers: ["roads"], has: (m) => m.net?.counts.roads > 0 },
-  { id: "rail", file: "infrastructure", label: "Railroads", auLabel: "Railways", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", auTitle: "Main and secondary railway lines (as map art)", layers: ["rail"], has: (m) => m.net?.counts.rail > 0 },
+  { id: "roads", file: "infrastructure", label: "Roads", auLabel: "Key freight routes (road)", icon: "t-road", def: true, title: "Interstates and major highways (Natural Earth, as map art)", auTitle: "National Key Freight Routes, road, drawn on hex links (no volumes)", layers: ["roads"], has: (m) => m.net?.counts.roads > 0 },
+  { id: "rail", file: "infrastructure", label: "Railroads", auLabel: "Key freight routes (rail)", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", auTitle: "National Key Freight Routes, rail, drawn on hex links (no volumes)", layers: ["rail"], has: (m) => m.net?.counts.rail > 0 },
   { id: "hubs", file: "infrastructure", label: "Ports & airports", icon: "d-harbor", def: true, title: "USACE principal ports by tonnage, FAA primary and cargo airports", auTitle: "Ports by cargo throughput (tonnes) and airports by passengers, sized by class", layers: ["hubs"], has: (m) => m.ports.length + m.airports.length > 0 },
   { id: "military", file: "military", label: "Military", auLabel: "Defence bases", icon: "m-army", auIcon: "m-base", def: true, title: "DoD installations as forts, the largest ranges as restricted ground", auTitle: "Major bases named by the Department of Defence, by service only", layers: ["forts", "restricted", "plates"], has: (m) => m.installations.length + m.ranges.length > 0 },
   { id: "wonders", file: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Most-visited parks, top research universities and curated landmarks", auTitle: "UNESCO World Heritage properties", layers: ["wonders", "protected", "plates"] },
-  { id: "trade", file: "trade", label: "Trade routes", auLabel: "Freight routes", icon: "t-trade", def: false, title: "The 40 largest freight flows between states (FAF5 estimates)", auTitle: "The largest freight flows by volume (lines are a drawing aid)", layers: ["trade"], has: (m) => m.routes.length > 0 },
+  { id: "trade", file: "trade", label: "Trade routes", auLabel: (m) => (airPassengers(m) ? "Major air passenger routes" : "Freight routes"), icon: "t-trade", def: false, title: "The 40 largest freight flows between states (FAF5 estimates)",
+    auTitle: (m) => (airPassengers(m) ? "City pairs with the most air passengers a year (arcs between airports)" : "The largest freight flows by volume (lines are a drawing aid)"), layers: ["trade"], has: (m) => m.routes.length > 0 },
 ];
 
 export function install(app) {
@@ -31,9 +37,10 @@ export function install(app) {
   for (const l of layers) app.registerStaticLayer(l);
 
   const au = () => L().region === "au";
+  const val = (v) => (typeof v === "function" ? v(model) : v);
   const addToggle = (t) => app.ui.addMapToggle({
-    id: t.id, label: (au() && t.auLabel) || t.label, icon: (au() && t.auIcon) || t.icon,
-    title: (au() && t.auTitle) || t.title, default: t.def,
+    id: t.id, label: (au() && val(t.auLabel)) || t.label, icon: (au() && t.auIcon) || t.icon,
+    title: (au() && val(t.auTitle)) || t.title, default: t.def,
     get: () => on[t.id],
     set: (v) => {
       on[t.id] = !!v;

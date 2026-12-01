@@ -60,7 +60,8 @@ const RING = ring(0.52), CITY_RING = ring(0.64);
 // Zoom rules (hex radius in css px) and sizes (css px), per site kind. Exported for the gallery and the docs.
 export const SITE_RULES = {
   port: {
-    minRpx: (p) => (p.rank <= 12 ? 10 : p.rank <= 50 ? 22 : 40),
+    // A port with no rank (AU: tonnage not openly published, so no ranking) shows from the region view in, like a top port.
+    minRpx: (p) => (p.rank == null ? 10 : p.rank <= 12 ? 10 : p.rank <= 50 ? 22 : 40),
     size: (tier, Rpx) => clamp(Rpx * [1.0, 0.86, 0.72][tier], 13, [66, 58, 50][tier]),
   },
   airport: {
@@ -89,7 +90,7 @@ export function createModel(w) {
     if (name === "infrastructure") {
       m.net = data ? prepareNetwork(w, data) : null;
       m.ports = (data?.ports || []).filter(okCell(w)).map((p) => ({
-        kind: "port", data: p, cell: p.cell, tier: portTier(p), approx: isApprox(p), prio: 300 + (p.rank || 999),
+        kind: "port", data: p, cell: p.cell, tier: portTierFor(w, p), approx: isApprox(p), prio: 300 + (p.rank || 999),
         minRpx: SITE_RULES.port.minRpx(p), pref: waterAngle(w, p),
       }));
       m.airports = (data?.airports || []).filter(okCell(w)).map((a, k) => {
@@ -121,6 +122,10 @@ export function createModel(w) {
   };
   return m;
 }
+
+// AU M4: with `tons` null (no open tonnage by port) every port is drawn at one fixed "major port" tier (1), not as
+// the smallest; the US keeps portTier (a null there still means the smallest tier).
+const portTierFor = (w, p) => (w.region === "au" && p?.tons == null ? 1 : portTier(p));
 
 // AU M4: a site placed at a gazetteer point (estimates ["point"]) is drawn and described with ≈.
 export const isApprox = (x) => Array.isArray(x?.estimates) && x.estimates.includes("point");

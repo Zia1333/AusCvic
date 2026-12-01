@@ -1287,7 +1287,9 @@ function renderSitesAU() {
     "blocks round a parade square; Navy: a wharf with bollards; Air Force: a runway strip, hangar and windsock; Joint: a " +
     "gold-ringed pad with a three-band service key). No weapons, ships, aircraft, flags, roundels, badges or other insignia, " +
     "and no size or tier variants. <b>Ports</b> by throughput tier in metric tonnes (<code>portTier</code>: 100 Mt+, 25–100 Mt, " +
-    "under 25 Mt) and <b>airports</b> by the AU passenger class (L 10M+, M 2–10M, S 0.5–2M, N under 0.5M). The <b>≈ chip</b> " +
+    "under 25 Mt); with <code>tons</code> null (no open tonnage by port) every AU port is drawn at the fixed \"major port\" " +
+    "tier (the middle one). <b>Airports</b> by the AU passenger class L/M/S/N (thresholds and labels from infrastructure.json " +
+    "<code>hubs</code>). The <b>≈ chip</b> " +
     "(from R 22 px) marks a site at a gazetteer point (<code>estimates: [\"point\"]</code>).");
   const ground = "rgb(170,150,96)";
   const groups = [
@@ -1295,7 +1297,7 @@ function renderSitesAU() {
       ["army", "army"], ["navy", "navy"], ["air_force", "air"], ["joint", "joint"],
     ].map(([c, k]) => ({ label: AU_BASE_KINDS[k].name, kind: "base", f: k, comp: c })) },
     { name: "Ports (metric tonnes) and airports (AU passenger class)", items: [
-      ...["100 Mt+", "25–100 Mt", "under 25 Mt"].map((l, t) => ({ label: `port ${l}`, kind: "port", tier: t })),
+      ...["100 Mt+", "25–100 Mt, major", "under 25 Mt"].map((l, t) => ({ label: `port ${l}`, kind: "port", tier: t })),
       ...["L", "M", "S", "N"].map((h, t) => ({ label: `airport ${h}`, kind: "airport", tier: t })),
       { label: "port ≈ point", kind: "port", tier: 1, approx: true },
       { label: "base ≈ point", kind: "base", f: "army", approx: true },
