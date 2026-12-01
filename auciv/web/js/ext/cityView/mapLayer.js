@@ -96,7 +96,7 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
 // 0.6 again (the still / reduced-motion value).
 const ANIM_MS = Math.round(520 * (2 * Math.PI + Math.asin(0.2))); // ≈ 3.37 s
 
-export function createMapLayer(app, { focusRect = () => null } = {}) {
+export function createMapLayer(app, { focusRect = () => null, bannerRects = () => [] } = {}) {
   let view = null; // {model, edge, fill}
   let focusCell = -1;
   let animT0 = 0;
@@ -175,6 +175,8 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     const onScreen = (sx, sy, pad) => sx > -pad && sy > -pad && sx < cam.w + pad && sy < cam.h + pad;
     ctx.textBaseline = "middle";
     const banner = cam === app.cam ? focusRect(ctx, cam) : null; // measured for the live view only
+    // The faded neighbour plates (live view only): a tile-yield pill never covers another city's banner.
+    const neighbours = cam === app.cam ? bannerRects(ctx, cam).filter((r) => r.city !== m.city) : [];
     // Draw `fn` in this pass? Under the banner → the "under" pass; else the "over" pass; "all" draws both.
     const mine = (rect) => pass === "all" || (pass === "under") === !!(banner && overlaps(rect, banner));
 
@@ -264,7 +266,8 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
         const sy = sy0 + Rpx * (m.placed.some((d) => d.cell === t.cell) ? 0.74 : 0.56);
         const W = pillWidth(ctx, t, full), h = full ? 16 : 13;
         const rect = { x: sx - W / 2 - 2, y: sy - h / 2 - 2, w: W + 4, h: h + 4 };
-        if (taken.some((o) => overlaps(o, rect)) || plaqueRects.some((o) => overlaps(o, rect))) continue;
+        if (taken.some((o) => overlaps(o, rect)) || plaqueRects.some((o) => overlaps(o, rect))
+          || neighbours.some((o) => overlaps(o, rect))) continue;
         taken.push(rect);
         obstacles.push(rect);
         if (mine(rect)) pill(ctx, sx, sy, t, full);
