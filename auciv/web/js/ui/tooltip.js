@@ -21,7 +21,7 @@ function residentsText(n) {
 function densityText(v) {
   const a = Math.abs(v);
   const num = a >= 10 ? Math.round(v).toLocaleString("en-US") : a >= 1 ? v.toFixed(1) : String(+v.toPrecision(2));
-  return `≈ ${num} /km²`;
+  return `≈ ${num} people/km²`;
 }
 
 export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
@@ -59,10 +59,13 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
     }
     if (lens) {
       const v = lens.values[i];
-      const nat = v != null && nationalText(lens) ? ` <span class="muted">· ${esc(nationalText(lens))}</span>` : "";
+      // The national value goes on its own line ("Australia: A$375"), so a long lens line never wraps into an orphan.
+      const nat = v != null && nationalText(lens) ? `<span class="muted">${esc(nationalText(lens, ": "))}</span>` : "";
       // SEIFA deciles, when the lens carries them per hex (optional `deciles` array, 1 = most disadvantaged).
       const dec = Array.isArray(lens.deciles) && Number.isFinite(lens.deciles[i]) ? ` <span class="muted">· decile ${lens.deciles[i]} of 10</span>` : "";
-      lines.push(`${glyph(lens, 13)} ${esc(lens.name)}: <b>${esc(lensValueText(lens, v))}</b>${dec}${nat}`);
+      // Icon and name in one inline box (the gap is CSS), so the svg never adds a second space before the name.
+      lines.push(`<span class="tt-lens">${glyph(lens, 13)}${esc(lens.name)}</span>: <b>${esc(lensValueText(lens, v))}</b>${dec}`);
+      if (nat) lines.push(nat);
     }
   } else if (o === FOREIGN) {
     lines.push(`<span class="muted">Beyond the borders (not mapped)</span>`);
