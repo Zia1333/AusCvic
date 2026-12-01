@@ -519,6 +519,21 @@ export function drawWonder(ctx, kind, x, y, size, { variant = 0, rank = null, mo
   stamp(ctx, `site:wonder:${kind}:${mo}:${top}`, x, y, size, { x0: -1.2, y0: -1.45, x1: 1.2, y1: 1.1 }, (g, upx) => paintWonder(g, upx, kind, mo, top));
 }
 
+function slab(g, upx, pal) {
+  // a soft ground shadow, then a low flat slab: a dark front face, a lighter top strip, a straight kind-coloured edge
+  g.fillStyle = "rgba(18,12,4,.28)";
+  g.fillRect(-0.98, 0.5, 1.96, 0.1);
+  g.beginPath(); g.rect(-0.92, 0.36, 1.84, 0.16);
+  g.fillStyle = "#5a4a32"; g.fill();
+  ink(g, upx, 1);
+  g.beginPath(); g.rect(-0.92, 0.26, 1.84, 0.1);
+  g.fillStyle = pal.base; g.fill();
+  ink(g, upx, 0.8);
+  g.strokeStyle = pal.ring;
+  g.lineWidth = Math.max(1.2 / upx, 0.04);
+  g.beginPath(); g.moveTo(-0.9, 0.36); g.lineTo(0.9, 0.36); g.stroke();
+}
+
 function plinth(g, upx, pal, top) {
   groundShadow(g, 0.66, 1.05, 0.3, 0.35);
   // drum
@@ -542,7 +557,10 @@ function plinth(g, upx, pal, top) {
 
 function paintWonder(g, upx, kind, motif, top) {
   const pal = WONDER_KINDS[kind] || WONDER_KINDS.landmark;
-  plinth(g, upx, pal, top);
+  // The plain `country` emblem stands on a flat rectangular slab, not the round plinth: the plinth's oval, gold rim
+  // and shadow ring read as concentric ovals, which the respect rule (STYLE_AU 5.3) keeps away from these properties.
+  if (motif === "country") slab(g, upx, pal);
+  else plinth(g, upx, pal, top);
   (MOTIF_PAINT[motif] || MOTIF_PAINT.obelisk)(g, upx);
   if (top) {
     // a small gold star for the top three of a rule
