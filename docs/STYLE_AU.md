@@ -173,22 +173,29 @@ Sown pasture should be at least 30% of the paddocks south of 30°S and east of 1
 
 ## 4. Lens colour scales
 
-Lenses replace the terrain colour (`world.js applyLens`). Rules:
-- **Sequential ramps change monotonically in lightness** (checked in greyscale), and hue never carries the meaning
-  alone.
-- **Direction.** Every lens declares `higher_is: "better" | "worse" | "neutral"`. The ramp is chosen by direction, but
-  dark and saturated always means *more of the measure*. Good and bad come from the legend's ▲/▼ caption and the ramp
-  family, never from a red/green pair.
-  - better → **cool**: `#f1eedc → #b9d3c2 → #6fa7a8 → #3b7596 → #1f3f6e`
-  - worse → **warm**: `#f6edd5 → #ecc98f → #d9925a → #b45a34 → #6e2a1c`
-  - neutral → **dusk**: `#f3e9c8 → #c4b48a → #8f7f8e → #5a4f7c → #2b2550`
+Lenses replace the terrain colour (`world.js applyLens`). Rules (revised in the M2 review to match the usaciv lens look
+and the real-data ramps in `lenses.json`):
+- **Sequential ramps run dark to light.** Low values are dark and high values bright, with CIE L\* rising steadily from
+  at most 20 to at least 85 (checked in greyscale). Hue never carries the meaning alone.
+- **Direction.** Every lens declares `higher_is: "good" | "bad" | "neutral"`. Whether higher is better or worse is said
+  by the legend's ▲/▼ caption, never by a red/green pair.
+- **Index lenses** (SEIFA) follow the published direction of the index. For IRSD a high score means less
+  disadvantaged and is drawn light, so dark always means more disadvantaged. Every index lens carries the "ranks
+  areas, not people" caveat.
+- **Domain.** A lens domain covers both the area and the population distribution (the union of p2–p98 of hexes and
+  p2–p98 of residents) and always contains the national value. At most 10% of residents may sit in the end colours of
+  either side.
 - **Diverging** (change, growth, z-scores): `#2f6aa3 → #9cc0dc → #ece6d4 → #e3a46a → #b2532a`. Blue–orange stays
   separable for protan, deutan and tritan viewers. Never red–green.
-- **No data** `#55534d`; out-of-band dimming as in the code now.
-- Test each new ramp with a deuteranopia and protanopia simulation and a greyscale pass at country zoom; the five stops
+- **Categorical lenses** ("largest religion" and the like) use at most 9 colours, every pair at least ΔE 14 apart
+  (CIE76) and no two from the same hue family, and every category gets a legend label. Leftover groups ("Other") are
+  grey `#9a9aa8`, never to be confused with no data.
+- **No data** `#55534d`, at least ΔE 20 from every ramp's lowest colour; out-of-band dimming as in the code now.
+- **Map context.** With a lens on, the coastline stays visible as a 1 px light line (`rgba(239,228,198,.55)`), state
+  borders stay at least 0.7 opacity, and banners keep their normal styling.
+- **Units.** Lens units, legends and tooltips use A$ and "people/km²". No bare `$` and no "US" wording.
+- Test each new ramp with a deuteranopia and protanopia simulation and a greyscale pass at country zoom; the stops
   must stay in order.
-- Categorical lenses ("largest tradition" and the like) use at most 8 hues from: `#4e79a7 #f28e2b #59a14f #b07aa1
-  #edc948 #76b7b2 #9c755f #bab0ac`, and every category also gets a legend label.
 
 ## 5. Guidance for M1 and later
 
@@ -384,3 +391,5 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
 - 2026-12-01: §5.1 state names take precedence over banners at the national view (M1 re-review).
 - 2026-12-01: §5.4 addendum: AU-keyed figure painters, AU props, origins without emblems, no protected emblems,
   region wording in tooltips, gallery first, generic government building (M1 AU icon audit).
+- 2026-12-01: §4 lens rules rewritten for M2 (dark-to-light ramps, index direction, population-aware domains,
+  categorical limits, map context, units).
