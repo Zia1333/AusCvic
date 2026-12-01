@@ -201,29 +201,9 @@ function bannerCells(w) {
   return set;
 }
 
-// Hexes a big city's banner plate can cover at mid zoom (the row above the city tile, three hexes either side, and
-// the tile's own row two either side): a cluster avoids them where it can, so the plate does not hide it.
-let plateCache = null;
-function plateZone(w) {
-  if (plateCache?.w === w) return plateCache.set;
-  const { grid } = w;
-  const set = new Set();
-  for (const [cell, city] of w.cityByCell) {
-    if (!(city.population >= BANNER_POP)) continue;
-    const c = cell % grid.cols, r = (cell / grid.cols) | 0;
-    for (const [dr, span] of [[-1, 3], [0, 2]]) {
-      for (let dc = -span; dc <= span; dc++) {
-        const rr = r + dr, cc = c + dc;
-        if (rr >= 0 && cc >= 0 && cc < grid.cols && rr < grid.rows) set.add(rr * grid.cols + cc);
-      }
-    }
-  }
-  plateCache = { w, set };
-  return set;
-}
-
 // The hex for a cluster: the locality's own hex; on a city tile, the nearest free hex of that city's footprint (then
-// any free neighbour); with a Navy member, a coastal hex wins over an inland one.
+// any free neighbour), preferring the tile's own row or below (a city's banner plate stands above its tile); with a
+// Navy member, a coastal hex wins over an inland one unless it is much further.
 function chooseClusterCell(m, c, blocked, load) {
   const { w } = m;
   const { grid } = w;
@@ -232,12 +212,12 @@ function chooseClusterCell(m, c, blocked, load) {
   // and the hexes under big cities' banners are off limits
   const own = new Set(Array.isArray(w.cityByCell.get(c.cell)?.footprint) ? w.cityByCell.get(c.cell).footprint : []);
   const free = (x) => x >= 0 && !w.water?.[x] && (!blocked.has(x) || (own.has(x) && !w.cityByCell.has(x) && !bannerCells(w).has(x)));
-  const navyBad = (x) => (c.navy && !coastal(x) ? 3 : 0);
+  const navyBad = (x) => (c.navy && !coastal(x) ? 1.5 : 0);
+  const above = (x) => (((x / grid.cols) | 0) < ((c.cell / grid.cols) | 0) ? 1.5 : 0);
   if (free(c.cell) && !navyBad(c.cell)) return c.cell;
   const city = w.cityByCell.get(c.cell);
   const cand = new Set(Array.isArray(city?.footprint) ? city.footprint : []);
   for (let d = 0; d < 6; d++) cand.add(grid.neighbour(c.cell, d));
-  for (const x of [...cand]) if (x >= 0) for (let d = 0; d < 6; d++) cand.add(grid.neighbour(x, d));
   if (free(c.cell)) cand.add(c.cell);
   // with a Navy member, look one ring further for a free coastal hex (a big coastal city fills its own shore). When
   // there is none (Sydney: its shore hexes are city tiles or under Wollongong's banner) the cluster stays inland and its
@@ -248,8 +228,8 @@ function chooseClusterCell(m, c, blocked, load) {
   let best = -1, bestS = Infinity;
   for (const x of cand) {
     if (!free(x)) continue;
-    const sc = Math.hypot(grid.cx(x) - grid.cx(c.cell), grid.cy(x) - grid.cy(c.cell)) / grid.R + navyBad(x) + (load.get(x) || 0) * 0.7 +
-      (plateZone(w).has(x) ? 2 : 0);
+    const sc = Math.hypot(grid.cx(x) - grid.cx(c.cell), grid.cy(x) - grid.cy(c.cell)) / grid.R + navyBad(x) + above(x) +
+      (load.get(x) || 0) * 0.7;
     if (sc < bestS) { bestS = sc; best = x; }
   }
   return best >= 0 ? best : chooseCell(m, c, blocked, load);
