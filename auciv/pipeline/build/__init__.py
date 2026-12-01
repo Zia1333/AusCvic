@@ -21,6 +21,17 @@ from types import ModuleType
 from ..core import region as regions
 
 
+def web_region(web_dir) -> str:
+    """The region of the world.json in web_dir ("us" when absent, unreadable or unmarked), for builder checks."""
+    import json
+    from pathlib import Path
+
+    try:
+        return json.loads((Path(web_dir) / "world.json").read_text()).get("region") or "us"
+    except (OSError, ValueError, AttributeError):
+        return "us"
+
+
 def runs_in(mod: ModuleType, region_key: str) -> bool:
     return region_key in getattr(mod, "REGIONS", (region_key,))
 

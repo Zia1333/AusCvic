@@ -1,4 +1,6 @@
 // Share popover: copy a link to the current view, or download a 1600×900 PNG of it with a caption strip.
+import { drawBrandMark } from "../render/art/brand.js";
+import { L } from "./locale.js";
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 
@@ -100,25 +102,13 @@ export function composeImage(info, { height = IMG_H } = {}) {
 
   // Emblem + title
   const ex = 64;
-  ctx.beginPath();
-  ctx.arc(ex, cy, 30, 0, Math.PI * 2);
-  ctx.fillStyle = "#120d06";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(ex, cy, 28, 0, Math.PI * 2);
-  ctx.fillStyle = "#c9a45c";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(ex, cy, 24.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#2a4d8f";
-  ctx.fill();
-  star(ctx, ex, cy + 1, 14, 6, "#f8f0d8");
+  drawBrandMark(ctx, ex, cy, 32); // the plain gold hex medallion (render/art/brand.js)
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ecd08e";
   ctx.font = `bold 36px ${SERIF}`;
   spaced(ctx, 5);
-  ctx.fillText(String(info.brand || "United States").toUpperCase(), 112, cy + 2);
+  ctx.fillText(String(info.brand || L().brand).toUpperCase(), 112, cy + 2); // region brand by default ("Australia")
   spaced(ctx, 0);
   ctx.fillStyle = "#b9ab88";
   ctx.font = `italic 17px ${SERIF}`;
@@ -192,18 +182,6 @@ function fit(ctx, text, maxW) {
   let t = text;
   while (t.length > 3 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
   return t + "…";
-}
-
-function star(ctx, x, y, R, r, color) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 ? r : R;
-    ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
 }
 
 /**

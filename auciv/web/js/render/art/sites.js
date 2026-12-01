@@ -3,8 +3,13 @@
 // All original art drawn in code; painted once per (kind, size bucket) into sprites (render/art/sprites.js) and
 // stamped into the CACHED static map by ext/layers/ (never per frame).
 //
-//   FORT_KINDS, fortKind(component) → "army" | "navy" | "air" | "marines" | "guard" | "air_guard" | "reserve" | "other"
+//   FORT_KINDS, fortKind(component) → "army" | "navy" | "air" | "marines" | "guard" | "air_guard" | "reserve" | "joint" | "other"
 //   drawFort(ctx, kind, x, y, size, {tier, joint, muted, coastal})   size = glyph width in ctx user units
+//   drawBaseCluster(ctx, kind, x, y, size), drawCountBadge(ctx, x, y, text)   AU base clusters (3+ bases in a hex)
+//   drawReefRibbon(ctx, cells, grid, vp, o)                     the Great Barrier Reef's offshore patches (§5.3)
+//   AU_BASE_KINDS, drawBaseAU(ctx, kind, x, y, size)              AU M4 defence base: one generic glyph per base by
+//                                                                 branch (army, navy, air, joint); no weapons, craft,
+//                                                                 insignia or roundels
 //   drawRestricted(ctx, hatch, vp, o)                            hatched hexes + dashed boundary (see prepareCellSet)
 //   prepareCellSet(w, cells) → {path: Path2D, edges: Path2D, bbox}   hex area and its outer boundary, world km
 //   drawProtected(ctx, set, vp, o)                               protected land: soft green wash + dotted boundary
@@ -69,6 +74,7 @@ export const FORT_KINDS = {
   guard: { name: "Army National Guard", wall: "#a8a28c", accent: "#6a6a52", flag: "#cfc3a0", pad: "rgba(110,110,84,.55)" },
   air_guard: { name: "Air National Guard", wall: "#aeb0b2", accent: "#5a6a7a", flag: "#b9c8d8", pad: "rgba(90,106,122,.55)" },
   reserve: { name: "Reserve", wall: "#a49e92", accent: "#6a6258", flag: "#d8cfba", pad: "rgba(106,98,88,.5)" },
+  joint: { name: "Joint", wall: "#b4ab98", accent: "#5a5f6e", flag: "#e6c46a", pad: "rgba(96,92,110,.55)" },
   other: { name: "Defense agency", wall: "#a2a2a2", accent: "#4a4a5a", flag: "#d0d0d0", pad: "rgba(74,74,90,.5)" },
 };
 
@@ -82,6 +88,7 @@ export function fortKind(component) {
     case "army_guard": return "guard";
     case "air_guard": return "air_guard";
     case "army_reserve": case "navy_reserve": case "air_force_reserve": case "marine_reserve": return "reserve";
+    case "joint": return "joint"; // AU M4: a base Defence describes as shared by the services
     default: return "other";
   }
 }
@@ -97,6 +104,303 @@ export function drawFort(ctx, kind, x, y, size, { tier = "base", joint = false, 
   const sea = kind === "navy" && coastal && !air ? 1 : 0;
   const key = `site:fort:${kind}:${tier}:${joint ? 1 : 0}:${muted ? 1 : 0}:${sea}:${air}`;
   stamp(ctx, key, x, y, size, { x0: -1.25, y0: -1.35, x1: 1.25, y1: 1.15 }, (g, upx) => paintFort(g, upx, kind, tier, joint, muted, !!sea, !!air));
+}
+
+// --- AU defence bases (M4) -----------------------------------------------------------------------------------------
+//
+// DATA_CONTRACTS.md "AU M4" military.json: only that a base exists and which service it belongs to. So each base is one
+// neutral, generic glyph: a fenced compound on a tinted ground pad with a low gabled office and a bare flagpole, and
+// one plain civil cue for the branch. Nothing implies a unit, capability or size: no weapons, vehicles, ships or
+// aircraft, no flags, roundels, badges or other insignia (STYLE_AU §0.3, the user's M4 decision).
+//   army  = two rows of barrack blocks around a parade square (olive)
+//   navy  = a wharf on a strip of water with bollards (navy blue)
+//   air   = a runway strip, an arched hangar and a windsock (sky blue)
+//   joint = a gold-ringed pad with a central office and a three-band service key (olive, navy, sky)
+export const AU_BASE_KINDS = {
+  army: { name: "Army base", pad: "rgba(96,108,58,.75)", roof: "#5f6b3a", wall: "#d9cfb4" },
+  navy: { name: "Navy base", pad: "rgba(34,64,106,.62)", roof: "#2b4a74", wall: "#dcd8cc" },
+  // slate, matching the Military charts' Air Force tone (#8a9bb0), so Navy and Air Force are not both blue
+  air: { name: "Air Force base", pad: "rgba(110,124,142,.55)", roof: "#8a9bb0", wall: "#d8dce0" },
+  joint: { name: "Joint base", pad: "rgba(96,92,110,.6)", roof: "#5a5f6e", wall: "#ddd4c0" },
+};
+const AU_BASE_BOX = { x0: -1.25, y0: -1.3, x1: 1.25, y1: 1.15 };
+
+/**
+ * An AU defence base glyph; kind = fortKind(component) ("army" | "navy" | "air" | "joint"; anything else → joint).
+ * inland (Navy only): a paved yard in place of the water strip and wharf, for a base drawn on a hex with no water.
+ */
+export function drawBaseAU(ctx, kind, x, y, size, { inland = false } = {}) {
+  const k = Object.hasOwn(AU_BASE_KINDS, kind) ? kind : "joint";
+  const dry = k === "navy" && inland;
+  stamp(ctx, `site:aubase:${k}${dry ? ":dry" : ""}`, x, y, size, AU_BASE_BOX, (g, upx) => paintBaseAU(g, upx, k, dry));
+}
+
+function gabled(g, upx, x, y, w, h, roof, wall) {
+  // a low building seen from the front-left: wall box and a pitched roof
+  g.fillStyle = wall;
+  g.beginPath();
+  g.rect(x, y - h, w, h);
+  g.fill();
+  ink(g, upx, 0.9);
+  g.fillStyle = roof;
+  g.beginPath();
+  g.moveTo(x - 0.04, y - h); g.lineTo(x + w * 0.5, y - h - 0.16); g.lineTo(x + w + 0.04, y - h); g.closePath();
+  g.fill();
+  ink(g, upx, 0.9);
+}
+
+function paintBaseAU(g, upx, kind, dry = false) {
+  const pal = AU_BASE_KINDS[kind];
+  groundShadow(g, 0.62, 1.0, 0.26);
+  // tinted ground pad so the base reads on any terrain
+  g.beginPath();
+  g.ellipse(0, 0.38, 1.06, 0.48, 0, 0, TAU);
+  g.fillStyle = pal.pad;
+  g.fill();
+  ink(g, upx, 0.9, "rgba(30,20,10,.55)");
+  if (kind === "joint") {
+    g.beginPath();
+    g.ellipse(0, 0.4, 1.1, 0.5, 0, 0, TAU);
+    g.lineWidth = Math.max(1.6 / upx, 0.1);
+    g.strokeStyle = "#e6c46a";
+    g.stroke();
+    ink(g, upx, 0.7, "rgba(80,56,10,.8)");
+  }
+  // the compound: a pale yard inside a fence (dashed line)
+  g.beginPath();
+  g.moveTo(-0.86, 0.36); g.lineTo(-0.5, 0.02); g.lineTo(0.82, 0.02); g.lineTo(0.86, 0.36); g.lineTo(0.5, 0.72); g.lineTo(-0.82, 0.72); g.closePath();
+  g.fillStyle = "rgba(226,214,184,.82)";
+  g.fill();
+  g.setLineDash([0.07, 0.05]);
+  ink(g, upx, 0.9, "rgba(40,32,20,.8)");
+  g.setLineDash([]);
+
+  if (kind === "army") {
+    // a parade square between two rows of barrack blocks
+    g.fillStyle = "#b9a878";
+    g.beginPath(); g.rect(-0.3, 0.3, 0.6, 0.22); g.fill(); ink(g, upx, 0.7, "rgba(40,32,20,.6)");
+    for (const bx of [-0.66, -0.28, 0.1]) gabled(g, upx, bx, 0.22, 0.32, 0.16, pal.roof, pal.wall);
+    for (const bx of [-0.58, 0.42]) gabled(g, upx, bx, 0.62, 0.28, 0.14, pal.roof, pal.wall);
+  } else if (kind === "navy") {
+    if (dry) {
+      // inland: a paved yard in front with a row of bollards, no water and no wharf
+      g.fillStyle = "#9a978e";
+      g.beginPath();
+      g.moveTo(-0.9, 0.6); g.lineTo(0.9, 0.6); g.lineTo(0.8, 0.86); g.lineTo(-0.8, 0.86); g.closePath();
+      g.fill();
+      ink(g, upx, 0.7, "rgba(40,32,20,.6)");
+      g.fillStyle = "#2a2520";
+      for (const bx of [-0.4, -0.1, 0.2, 0.5]) { g.beginPath(); g.arc(bx, 0.73, 0.04, 0, TAU); g.fill(); }
+      gabled(g, upx, -0.7, 0.42, 0.5, 0.24, pal.roof, pal.wall);
+      gabled(g, upx, 0.12, 0.34, 0.38, 0.18, pal.roof, pal.wall);
+    } else {
+    // a strip of water in front with a wharf and bollards
+    g.fillStyle = "#3f7fa6";
+    g.beginPath();
+    g.moveTo(-1.1, 0.62); g.lineTo(1.1, 0.62); g.lineTo(1.0, 0.98); g.lineTo(-1.0, 0.98); g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(230,240,245,.55)";
+    g.lineWidth = Math.max(0.8 / upx, 0.03);
+    g.beginPath(); g.moveTo(-0.7, 0.82); g.quadraticCurveTo(-0.45, 0.76, -0.2, 0.82); g.moveTo(0.3, 0.88); g.quadraticCurveTo(0.55, 0.82, 0.8, 0.88); g.stroke();
+    // the wharf: a timber deck out over the water
+    g.fillStyle = "#8a6e4a";
+    g.beginPath(); g.rect(-0.12, 0.5, 0.9, 0.2); g.fill(); ink(g, upx, 0.9);
+    g.fillStyle = "#2a2520";
+    for (const bx of [0.02, 0.32, 0.62]) { g.beginPath(); g.arc(bx, 0.6, 0.045, 0, TAU); g.fill(); }
+    gabled(g, upx, -0.7, 0.42, 0.5, 0.24, pal.roof, pal.wall);
+    gabled(g, upx, 0.12, 0.34, 0.38, 0.18, pal.roof, pal.wall);
+    }
+  } else if (kind === "air") {
+    // a runway strip (centre dashes), an arched hangar and a windsock
+    g.save();
+    g.translate(0.08, 0.5);
+    g.rotate(-0.16);
+    g.fillStyle = "#5a5d62";
+    g.beginPath(); g.rect(-0.95, -0.09, 1.9, 0.18); g.fill(); ink(g, upx, 0.8);
+    g.strokeStyle = "#f2efe4";
+    g.lineWidth = Math.max(0.9 / upx, 0.03);
+    g.setLineDash([0.12, 0.09]);
+    g.beginPath(); g.moveTo(-0.8, 0); g.lineTo(0.8, 0); g.stroke();
+    g.setLineDash([]);
+    g.restore();
+    g.fillStyle = pal.wall;
+    g.beginPath();
+    g.moveTo(-0.62, 0.3); g.lineTo(-0.62, 0.12); g.bezierCurveTo(-0.58, -0.28, 0.06, -0.28, 0.1, 0.12); g.lineTo(0.1, 0.3); g.closePath();
+    g.fill();
+    ink(g, upx, 1);
+    g.fillStyle = pal.roof;
+    g.beginPath(); g.rect(-0.44, 0.12, 0.36, 0.18); g.fill();
+    // windsock: a pole and a striped cone, blowing east
+    g.strokeStyle = "#3a2c1c";
+    g.lineWidth = Math.max(1 / upx, 0.04);
+    g.beginPath(); g.moveTo(0.5, 0.3); g.lineTo(0.5, -0.32); g.stroke();
+    const cone = (x0, x1, h0, h1, col) => {
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(x0, -0.3 - h0); g.lineTo(x1, -0.27 - h1); g.lineTo(x1, -0.27 + h1); g.lineTo(x0, -0.3 + h0); g.closePath(); g.fill();
+    };
+    cone(0.5, 0.64, 0.1, 0.085, "#e8742e");
+    cone(0.64, 0.78, 0.085, 0.07, "#f4efe4");
+    cone(0.78, 0.9, 0.07, 0.055, "#e8742e");
+    g.beginPath(); g.moveTo(0.5, -0.4); g.lineTo(0.9, -0.325); g.lineTo(0.9, -0.215); g.lineTo(0.5, -0.2); g.closePath();
+    ink(g, upx, 0.8);
+  } else {
+    // joint: a central office and a three-band key of the services (olive, navy, sky), no emblem
+    gabled(g, upx, -0.42, 0.5, 0.84, 0.3, pal.roof, pal.wall);
+    g.fillStyle = "#3a3a44";
+    for (let c = 0; c < 4; c++) g.fillRect(-0.32 + c * 0.2, 0.32, 0.1, 0.08);
+    const bands = [AU_BASE_KINDS.army.roof, AU_BASE_KINDS.navy.roof, AU_BASE_KINDS.air.roof];
+    bands.forEach((col, j) => {
+      g.fillStyle = col;
+      g.beginPath(); g.rect(-0.36 + j * 0.24, 0.56, 0.22, 0.1); g.fill();
+    });
+    g.beginPath(); g.rect(-0.36, 0.56, 0.7, 0.1); ink(g, upx, 0.7);
+  }
+  // a bare flagpole by the office (no flag: STYLE_AU §5.4 government buildings)
+  const fx = kind === "navy" ? -0.45 : kind === "air" ? -0.82 : kind === "joint" ? 0 : 0.62;
+  const fy = kind === "joint" ? 0.04 : kind === "navy" ? 0.16 : kind === "air" ? 0.34 : 0.2;
+  g.strokeStyle = "#3a2c1c";
+  g.lineWidth = Math.max(1 / upx, 0.04);
+  g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - (kind === "joint" ? 0.72 : 0.6)); g.stroke();
+  g.fillStyle = "#e6c46a";
+  g.beginPath(); g.arc(fx, fy - (kind === "joint" ? 0.74 : 0.62), 0.045, 0, TAU); g.fill();
+}
+
+// --- AU defence base clusters (M4 art review) --------------------------------------------------------------------
+// Three or more bases in one hex draw as one neutral compound (a low office and a bare flagpole) on a plain plinth.
+// The plinth's rim is Joint gold when the branches are mixed, else that branch's tone. A count badge ("×6") and one ≈
+// chip are drawn by the layer in screen space (drawCountBadge, drawApproxChip).
+const CLUSTER_RIM = { army: "#5f6b3a", navy: "#2b4a74", air: "#8a9bb0", joint: "#e6c46a" };
+
+/** A base cluster glyph; kind = the members' one fort kind, or "joint" when mixed. size = glyph width (user units). */
+export function drawBaseCluster(ctx, kind, x, y, size) {
+  const k = Object.hasOwn(CLUSTER_RIM, kind) ? kind : "joint";
+  stamp(ctx, `site:aucluster:${k}`, x, y, size, AU_BASE_BOX, (g, upx) => paintBaseCluster(g, upx, CLUSTER_RIM[k]));
+}
+
+function paintBaseCluster(g, upx, rim) {
+  groundShadow(g, 0.66, 1.0, 0.26);
+  // plinth: a low stone drum with its rim in the branch tone
+  g.beginPath();
+  g.ellipse(0, 0.5, 1.0, 0.42, 0, 0, TAU);
+  g.fillStyle = "#8f8778";
+  g.fill();
+  g.beginPath();
+  g.ellipse(0, 0.4, 1.0, 0.42, 0, 0, TAU);
+  g.fillStyle = "#c9c0ac";
+  g.fill();
+  g.lineWidth = Math.max(2.2 / upx, 0.13);
+  g.strokeStyle = rim;
+  g.stroke();
+  ink(g, upx, 0.8, "rgba(30,20,10,.6)");
+  // a low office: two gabled wings either side of a taller centre block
+  const wall = "#e2dacb", roof = "#6a6a74";
+  for (const [bx, bw, bh] of [[-0.62, 0.42, 0.22], [0.2, 0.42, 0.22]]) {
+    g.fillStyle = wall;
+    g.beginPath(); g.rect(bx, 0.5 - bh, bw, bh); g.fill(); ink(g, upx, 0.9);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(bx - 0.03, 0.5 - bh); g.lineTo(bx + bw / 2, 0.5 - bh - 0.12); g.lineTo(bx + bw + 0.03, 0.5 - bh); g.closePath(); g.fill(); ink(g, upx, 0.8);
+  }
+  g.fillStyle = wall;
+  g.beginPath(); g.rect(-0.22, 0.14, 0.44, 0.36); g.fill(); ink(g, upx, 0.9);
+  g.fillStyle = roof;
+  g.beginPath(); g.moveTo(-0.26, 0.14); g.lineTo(0, -0.04); g.lineTo(0.26, 0.14); g.closePath(); g.fill(); ink(g, upx, 0.8);
+  g.fillStyle = "#3a3a44";
+  for (let c = 0; c < 3; c++) g.fillRect(-0.15 + c * 0.11, 0.26, 0.06, 0.07);
+  // a bare flagpole (no flag)
+  g.strokeStyle = "#3a2c1c";
+  g.lineWidth = Math.max(1 / upx, 0.04);
+  g.beginPath(); g.moveTo(0.66, 0.46); g.lineTo(0.66, -0.42); g.stroke();
+  g.fillStyle = "#e6c46a";
+  g.beginPath(); g.arc(0.66, -0.44, 0.045, 0, TAU); g.fill();
+}
+
+/** The cluster's count badge, "×6" (screen units, css px): gold sans 9 px on a dark ink pill; (x, y) = its centre. */
+export function drawCountBadge(ctx, x, y, text) {
+  ctx.save();
+  ctx.font = "600 9px -apple-system, \"Helvetica Neue\", \"Segoe UI\", system-ui, sans-serif";
+  const w = Math.ceil(ctx.measureText(text).width) + 8, h = 13;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+  ctx.fillStyle = "rgba(22,16,8,.92)";
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(201,164,92,.9)";
+  ctx.stroke();
+  ctx.fillStyle = "#ecd08e";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + 0.5);
+  ctx.restore();
+}
+
+// --- AU Great Barrier Reef ribbon (STYLE_AU §5.3) ------------------------------------------------------------------
+/**
+ * Turquoise reef patches (#4fc0c0 over the coast water) with pale sand cays in the Queensland shelf's water hexes,
+ * denser further out (the outer reef). cells = [{cell, ring}] (ring = hexes from the coast). World transform. At the
+ * far tier each hex is one dot, so the reef reads as a dotted turquoise ribbon offshore.
+ */
+export function drawReefRibbon(ctx, cells, grid, vp, o) {
+  if (!cells?.length) return;
+  const R = grid.R, pad = 2 * R;
+  const far = o.Rpx < 10;
+  ctx.save();
+  for (const { cell, ring } of cells) {
+    const cx = grid.cx(cell), cy = grid.cy(cell);
+    if (cx < vp.x0 - pad || cx > vp.x1 + pad || cy < vp.y0 - pad || cy > vp.y1 + pad) continue;
+    let h = (cell * 2654435761) >>> 0;
+    const rnd = () => ((h = (Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9) >>> 0) / 4294967296);
+    if (far) {
+      if (ring > 4) continue;
+      ctx.beginPath();
+      ctx.arc(cx + (rnd() - 0.5) * 0.4 * R, cy + (rnd() - 0.5) * 0.4 * R, 0.2 * R, 0, TAU);
+      ctx.fillStyle = "rgba(79,192,192,.8)";
+      ctx.fill();
+      continue;
+    }
+    const n = ring <= 1 ? 1 : ring <= 4 ? 3 : 1;
+    for (let k = 0; k < n; k++) {
+      const px = cx + (rnd() - 0.5) * 1.3 * R, py = cy + (rnd() - 0.5) * 1.1 * R;
+      const rx = (0.16 + 0.16 * rnd()) * R, ry = rx * (0.45 + 0.3 * rnd()), rot = rnd() * Math.PI;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx * 1.25, ry * 1.4, rot, 0, TAU);
+      ctx.fillStyle = "rgba(120,214,206,.35)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, rot, 0, TAU);
+      ctx.fillStyle = "rgba(79,192,192,.85)";
+      ctx.fill();
+      if (rnd() < 0.35) {
+        // a sand cay
+        ctx.beginPath();
+        ctx.ellipse(px + rx * 0.2, py, rx * 0.32, ry * 0.4, rot, 0, TAU);
+        ctx.fillStyle = "#efe6c8";
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** A small parchment chip with "≈" (screen units, css px): the site stands at an approximate (gazetteer) point. */
+export function drawApproxChip(ctx, x, y, size) {
+  stamp(ctx, "site:approx", x, y, size, { x0: -1.15, y0: -1.15, x1: 1.15, y1: 1.15 }, (g, upx) => {
+    g.beginPath();
+    g.arc(0, 0, 0.92, 0, TAU);
+    g.fillStyle = "#f3e6c4";
+    g.fill();
+    ink(g, upx, 1.1, "rgba(40,28,12,.85)");
+    g.strokeStyle = "#3a2a14";
+    g.lineWidth = Math.max(1.3 / upx, 0.13);
+    g.lineCap = "round";
+    g.beginPath();
+    for (const dy of [-0.2, 0.2]) {
+      g.moveTo(-0.5, dy + 0.04);
+      g.bezierCurveTo(-0.25, dy - 0.22, 0.0, dy + 0.22, 0.25, dy - 0.02);
+      g.quadraticCurveTo(0.38, dy - 0.12, 0.5, dy - 0.06);
+    }
+    g.stroke();
+    g.lineCap = "butt";
+  });
 }
 
 /** True when a military.json installation name is an air station or airfield (NAS, MCAS, outlying field …). */
@@ -128,7 +432,7 @@ function paintFort(g, upx, kind, tier, joint, muted, sea, air = false) {
   g.save();
   g.scale(k, k);
   if (air) paintAirBase(g, upx / k, pal, tier, "anchor");
-  else if (kind === "army" || kind === "other") paintStarFort(g, upx / k, pal, tier);
+  else if (kind === "army" || kind === "other" || kind === "joint") paintStarFort(g, upx / k, pal, tier);
   else if (kind === "navy") paintNavalFort(g, upx / k, pal, tier, sea);
   else if (kind === "air" || kind === "air_guard") paintAirBase(g, upx / k, pal, tier);
   else if (kind === "marines") paintPalisade(g, upx / k, pal, tier, true);

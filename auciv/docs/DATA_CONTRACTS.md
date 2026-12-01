@@ -2,6 +2,75 @@
 
 ## AU changelog
 
+* 2026-12-01 **AU M4 fact-check fixes.** military.json installations **+ `locality`** (string: the ABS locality
+  of the point, state suffix dropped; location metadata only, the closed key list gains it and nothing else); 46
+  bases "base", **11 "near"**. Airports: **Moranbah** placed by a documented override (the Queensland Government's
+  Moranbah Aerodrome polygon centroid, `point_basis` "official", new source **`airport_point_overrides`**), cell 5734
+  (was 5614 on its 3,047 km² locality's centroid); Olympic Dam stays on its locality point (cell 8347, checked).
+  The FY2023–24 airport and air-route year is stated in the sources and rules. sources.json tidy-ups:
+  `abs_sal_points` licence and vintage worded like the other ASGS entries; every vintage and title in the
+  human-readable date form (machine fields stay ISO); `lng_plants` says it is a curated list with no file and ≈
+  positions.
+* 2026-12-01 AU M4 details from the build (no shape change): base locality `basis` is "base" | **"near"** (was
+  "town"); airport GA matching rule, aliases + KALGOORLIE → Kalgoorlie-Boulder, **Canberra id CBR** (GA's 2012 file
+  says CNB, Coonamble's code), airport `name` rule; ports **45** (Barrow Island and Varanus Island have no land hex);
+  `census.bachelors` uses the citizens code (exactly `bachelors_plus`; the lens formula differs by perturbation, e.g.
+  Mount Gambier 0.1445 vs 0.1457).
+* 2026-12-01 **AU M4, vetted sources and final decisions** (revises the AU M4 entry below; the map branch built on
+  `a5a9a18`, the UI on dev). Changes since `a5a9a18`:
+  * **Sources** final (`docs/m4-sources`): `bitre_airport_traffic`, `bitre_intl_city_pairs`,
+    `bitre_domestic_city_pairs`, `ga_major_aviation_terminals`, `kfr_points`, `kfr_routes`, `abs_sal_points`.
+    **Removed** ids: `bitre_ports`, `bitre_intl_airfreight`, `bitre_freight`, `au_site_points`, `ga_gazetteer`;
+    `natural_earth_roads` is not used in AU.
+  * **`point_basis`** values are now `"official"` | **`"locality"`** (≈ ABS SAL point; was `"gazetteer"`), in
+    infrastructure.json and military.json; `estimates: ["point"]` exactly for `"locality"`.
+  * infrastructure.json **ports**: the 47 Key Freight Routes Map Major Seaports (official points), **`rank` and every
+    throughput field null** (`throughput`, `unit`, `tons`, `imports`, `exports`, `domestic`, `foreign`, `teu`),
+    `year` 2022, sorted by state then name, `state` = owner of the cell; `thresholds.ports` `{min: null, unit: null,
+    measure: "listed"}`. Tooltip and Almanac: port tonnage is not openly published.
+  * infrastructure.json **airports**: BITRE FY2023–24 (`year` 2024, `period` "2023-24"); `passengers` = passenger
+    movements (a domestic trip counts at both ends; `units.passengers` says so); **+ `passengers_intl`**; `movements`;
+    `freight_t` = international freight (BITRE city pairs); inclusion ≥ 100,000 passengers **or** ≥ 1,000 t freight
+    (**+ `thresholds.airports_freight`**): 48; **`hub` tiers L ≥ 10 M, M ≥ 1 M, S ≥ 250 k, N ≥ 100 k**, null below
+    (Wellcamp); new `hubs` labels; ids = GA IATA code or `x-<slug>`; points GA 2012 terminals, Wellcamp from
+    `kfr_points`, Moranbah and Olympic Dam ≈ `locality`. `units` drops `throughput`/`teu`.
+  * infrastructure.json **roads/rail**: the National Key Freight Routes (road layers 5, 4; rail layer 6), `road_classes`
+    `key_freight`, `secondary_freight`; `rail_tiers` `key_freight` only; labelled "key freight routes"; no volumes.
+  * **trade.json = air passenger routes only**: + `title` "Major air passenger routes", `unit` "passengers",
+    modes `[air]`, zone kind **`"airport"`** (id = airport id), `national` null, routes ≥ 250,000 passenger trips
+    FY2023–24 (≈ 40, at most **50**), `dist_km` = BITRE's great-circle distance, `path` = the two airport cells.
+  * **military.json built in M4** from Defence's Base induction directory, read by hand on 2026-12-01 (64 entries →
+    **57 bases**: 4 offices and 3 regional groupings out), config `pipeline/config/defence_bases_2026-12-01.csv`,
+    source `defence_bases`; component from the service filter (several services or "Department of Defence" only →
+    `joint`); points = ABS SAL locality (`abs_sal_points`, ≈) via a documented locality table; unplaceable bases left
+    off; `state` = the directory's state; `ref` = the directory URL; sorted by component then name. Schema closed.
+  * sources.json: `bitre_domestic_city_pairs` `used_for` "Commerce: major air passenger routes (trade.json)";
+    `defence_bases` "Military: …"; **AEMO licence confirmed** on `nemweb_registration` and `wem_facilities`
+    (no longer UNVERIFIED).
+  * **New blocks** on cities.json, states.json, nation.json `nation`: **`census`** {year, source, `median_age`,
+    `veterans`, `bachelors`, `faith`, `health`, `transit`} (official Census 2021 values, the M2 lens formulas);
+    states and nation: **`gdp_volume`** {measure, unit, source, series} (GSP/GDP chain volume by FY end year) and
+    **`disasters`** {source, since, total, by_year, by_hazard} (DRFA activations).
+  * Advisors: People, Knowledge, Culture, Military read the `census` fields instead of ≈ hex averages (the hex
+    average stays for `irsd`, `disasters`); Economy + `gdp_volume`; Culture + `disasters`; Commerce gating on
+    `airports`; Military ungated (military.json).
+  * Checks updated to all of the above; fixture regenerated (airports with passengers, movements, freight, a locality
+    point; listed ports with null tonnage; air passenger routes; bases with locality points).
+
+* 2026-12-01 **AU M4 contract** (advisors, commerce, defence bases), see "AU M4" under "Australian region (AU)".
+  infrastructure.json written in AU: ports + `throughput`, `unit`, `teu`, `period`, `point_basis`, `estimates`,
+  `source` (`tons` kept, metric tonnes); airports + `passengers`, `passengers_prev`, `movements`, `freight_t`,
+  `period`, `point_basis`, `estimates`, `source`, `hub` = AU passenger class (`enplanements`, `cargo_lbs` absent);
+  top level + `thresholds`, `units`, `rules.points`; roads and rail optional (`[]`). trade.json written only if a
+  freight source is vetted: volumes not dollars (+ `unit`, `units`, `directed`, `national`, zone `kind`, route
+  `volume`, `commodity`; modes road/rail/sea/air; `value_musd` and the FAF keys absent), else the file is absent.
+  military.json written in AU with closed key lists: bases named on Defence's public pages, `component`
+  army/navy/air_force/joint, `point_basis`, `estimates`, `source`, `ref`; no capability, unit, personnel, area,
+  ranges, states, national or cities. Advisors: all 10 read existing M1–M3 keys (table), no new fields; "Who
+  specialises in what" reads districts.json `divisions`/`subdivisions` LQs; city/state lens values are a ≈ hex
+  average. sources.json: proposed ids, `used_for` "Commerce:"/"Military:". Items marked [R] await `docs/m4-sources`.
+  Fixture: `tests/fixtures/m4_fixture/`.
+
 * 2026-12-01 **AU M3, fact-check and QA fixes** (additive unless marked). resources.json items + `data_note`,
   + `register` {source, refs, status}; WA (SWIS) station status and MW from **`wem_facilities`** (new source), NEM
   stations sum every current unit of the AEMO stations matching the GA name (Poatina in, 300 MW); stations outside
@@ -1351,6 +1420,356 @@ sources.json id.
 * cities/states/nation (once `gdp_by_industry` is non-null): the 20 keys; the sum equals `gdp`; `gdp_estimated` =
   the non-null keys; `estimates` as above.
 
+### AU M4: advisors, commerce (airports, ports, key freight routes, air routes) and defence bases
+
+Milestone M4 writes infrastructure.json and trade.json (air passenger routes) for Australia, adds three blocks to
+cities.json / states.json / nation.json (`census`, `gdp_volume`, `disasters`), and rebuilds **all 10 advisors** for
+Australia, and writes military.json from a hand transcription of Defence's Base induction directory. Every key keeps its US name and meaning unless a rule below says otherwise;
+**(new)** keys are optional for US readers. A hand-made fixture with fake values is in
+`auciv/tests/fixtures/m4_fixture/` (never copy it to `web/data/`). Release polish (phone layout, wording) follows later.
+
+**Sources (vetted: `docs/AU_SOURCES.md` "M4", branch `docs/m4-sources`).** Only hosts that answer scripts are used
+(data.gov.au, spatial.infrastructure.gov.au, geo.abs.gov.au, abs.gov.au, GA); bitre.gov.au, infrastructure.gov.au and
+the Defence sites refuse scripted clients and are never worked around.
+
+| id | publisher, dataset | licence | used for |
+|---|---|---|---|
+| `bitre_airport_traffic` | BITRE, Airport traffic data (data.gov.au), years ended June, FY2023–24 | CC BY 3.0 AU | airports `passengers`, `passengers_prev`, `passengers_intl`, `movements` |
+| `bitre_intl_city_pairs` | BITRE, International airlines: traffic by city pairs (data.gov.au), FY2023–24 summed | CC BY 3.0 AU | airports `freight_t` (international freight, in + out) |
+| `bitre_domestic_city_pairs` | BITRE, Domestic airlines: top routes and totals (data.gov.au), FY2023–24 summed | CC BY 3.0 AU | trade.json air passenger routes |
+| `ga_major_aviation_terminals` | Geoscience Australia, Major Aviation Terminals (2012) | CC BY 4.0 | airport points (official), IATA codes |
+| `kfr_points` | Department of Infrastructure, National Key Freight Routes Map (2022): Major Seaport and Major Airport layers | CC BY 4.0 | ports (list and points); the Toowoomba Wellcamp point |
+| `kfr_routes` | same map: Key Freight Route road and rail, Secondary Freight Route road | CC BY 4.0 | infrastructure.json `roads`, `rail` |
+| `abs_sal_points` | ABS ASGS 2021 Suburbs and Localities points (SAL_PT) | CC BY 4.0 | ≈ points for Olympic Dam airport and for every base |
+| `airport_point_overrides` | auciv (curated): a documented point table; today Moranbah Aerodrome from the Queensland Government's Airport areas layer | CC BY 4.0 (Queensland) | the Moranbah airport point |
+| `defence_bases` | Department of Defence, Base induction directory, transcribed by hand on 2026-12-01 (names, services, states only) into `pipeline/config/defence_bases_2026-12-01.csv` | © Commonwealth, all rights reserved (facts only copied) | military.json bases, branch, state |
+| `abs_census_gcp_2021` | (M1) + the GCCSA, SUA, STE and AUS packs' tables G14, G20, G22, G37 | CC BY 4.0 | the `census` blocks |
+| `abs_state_accounts` | (M1) 5220001 `Data1` GSP chain volume measures | CC BY 4.0 | `gdp_volume` |
+| `nema_drfa_activations` | (M2) | CC BY 2.5 AU | `disasters` blocks |
+
+The BITRE attribution wording is UNVERIFIED (BITRE's copyright page is unreachable); sources.json `license` says so.
+
+#### infrastructure.json (AU M4, eager)
+
+The US shape ("infrastructure.json" below) with AU values. `prepareNetwork`, the hubs layer and `airportTier` keep
+working (airports keep `hub`); ports have no tonnage, so `portTier` gets `tons: null` (its smallest tier).
+
+```jsonc
+{
+  "version": 1,
+  "vintage": {"ports": "National Key Freight Routes Map (2022)", "airports": "BITRE Airport traffic data 2023–24",
+              "roads": "National Key Freight Routes Map (2022)", "rail": "National Key Freight Routes Map (2022)"},
+  "sources": ["kfr_points", "kfr_routes", "bitre_airport_traffic", "bitre_intl_city_pairs",
+              "ga_major_aviation_terminals", "abs_sal_points", "airport_point_overrides"],
+  "rules": {"ports": "…", "airports": "…", "roads": "…", "rail": "…", "points": "…"},   // quotable texts
+  "thresholds": {                                            // (new) the inclusion rules as numbers
+    "ports":    {"min": null, "unit": null, "measure": "listed",
+                 "text": "Every Major Seaport on the National Key Freight Routes Map (2022) with a land hex within 2 hexes. Port tonnage is not openly published."},
+    "airports": {"min": 100000, "unit": "passengers", "measure": "passengers",
+                 "text": "Airports with at least 100,000 passenger movements in 2023–24 …"},
+    "airports_freight": {"min": 1000, "unit": "t", "measure": "freight_t",
+                 "text": "… and any airport with at least 1,000 t of international air freight in 2023–24."}
+  },
+  "units": {"passengers": "passenger movements: revenue passengers arriving plus departing on scheduled services (a domestic trip counts at both ends)",
+            "movements": "aircraft movements (arrivals plus departures, scheduled services)",
+            "freight_t": "tonnes of international air freight, inbound plus outbound"},   // (new)
+  "road_classes": [{"id": "key_freight", "name": "Key freight route"},
+                   {"id": "secondary_freight", "name": "Secondary freight route"}],
+  "rail_tiers":   [{"id": "key_freight", "name": "Key freight route"}],
+  "hubs": {"L": "Major airport (10 million+ passenger movements)", "M": "Large airport (1–10 million)",
+           "S": "Medium airport (250,000–1 million)", "N": "Regional airport (100,000–250,000)"},   // AU labels
+  "roads": [[3721, 3722, 0, "Hume Highway"]],   // as the US: [a, b, class, name|null]
+  "rail":  [[3721, 3845, 0]],                   // as the US: [a, b, tier]
+  "ports": [{
+    "id": "port-port-hedland",               // "port-" + slug of the map's name; unique
+    "name": "Port Hedland", "type": "coastal",   // type: always "coastal" in AU (the art key)
+    "rank": null,                            // no throughput ranking (tonnage not openly published)
+    "throughput": null, "unit": null, "tons": null, "imports": null, "exports": null,
+    "domestic": null, "foreign": null, "teu": null,   // all null in M4 (kept so a later tonnage source slots in)
+    "year": 2022, "period": "2022",          // the map's year
+    "x": 0.0, "y": 0.0, "cell": 0, "point_basis": "official", "estimates": [],
+    "county": "…" | null, "cbsa": "…" | null, "state": "WA", "source": "kfr_points"
+  }],
+  "airports": [{
+    "id": "SYD",                             // GA's IATA code; an airport GA lacks: "x-" + slug of its BITRE name
+    "name": "Sydney Airport",                // GA's name; else the BITRE name in title case
+    "city": "Sydney",                        // BITRE's AIRPORT name in title case (the place served)
+    "hub": "L",                              // passenger class (below); null only for a freight-only inclusion
+    "passengers": 40567873,                  // (new) passenger movements FY2023–24 (units.passengers); null if not in BITRE's file
+    "passengers_prev": 39000000 | null,      // (new) FY2022–23, same basis
+    "passengers_intl": 15847476 | null,      // (new) of which international (Int_Pax_Total)
+    "movements": 300000 | null,              // (new) aircraft movements FY2023–24 (Acm_Total)
+    "freight_t": 520440 | null,              // (new) international freight, t; null = no international services in the file
+    "year": 2024, "period": "2023-24",       // year = the year the financial year ends
+    "x": 0.0, "y": 0.0, "cell": 0,
+    "point_basis": "official",               // (new) "official" | "locality" (≈ ABS SAL point)
+    "estimates": [],                         // (new) ["point"] exactly when point_basis is "locality"
+    "county": "…" | null, "cbsa": "1GSYD" | null, "state": "NSW",
+    "source": "bitre_airport_traffic"        // the row's figures
+  }]
+}
+```
+
+* **Absent in AU** (US-only meanings): airport `enplanements`, `enplanements_prev` (FAA boardings) and `cargo_lbs`
+  (FAA landed weight). Readers use `passengers` (labelled "passenger movements", with the double-count note from
+  `units.passengers`), `passengers_prev`, `freight_t`.
+* **Year.** Airports and air routes are both FY2023–24 **by design**: BITRE's annual airport file on data.gov.au
+  stops at 2023–24 (its newer workbook is on bitre.gov.au, which refuses scripts), although the city-pairs files run
+  to July 2026. `rules.airports`, trade.json `rule` and both sources' descriptions say so.
+* **Airports.** Every airport in BITRE's FY2023–24 file with `passengers` ≥ 100,000 (47), plus every airport with
+  `freight_t` ≥ 1,000 t (adds Toowoomba Wellcamp): **48**. Avalon is not in BITRE's file (commercial in confidence).
+  Sorted by `passengers`, descending (null last). **`hub`** is a size class from `passengers`, not an official
+  designation (`rules.airports` says so): `L` ≥ 10,000,000, `M` ≥ 1,000,000, `S` ≥ 250,000, `N` ≥ 100,000; `null`
+  below 100,000 (Wellcamp). `freight_t` = Σ `Freight_Total_(tonnes)` over FY2023–24 (July 2023 – June 2024) for the
+  airport's `AustralianPort`, rounded to whole tonnes; domestic air freight by airport is not published.
+* **Airport points.** GA Major Aviation Terminals by BITRE name (GA `NAME` equal to it, or it followed by " -",
+  " (" or " International": terminal rows; "Brisbane-Archerfield" and the like are other airports), with the
+  researcher's aliases (NEWCASTLE → Williamtown NTL, THURSDAY ISLAND → Horn Island HID, KALGOORLIE →
+  Kalgoorlie-Boulder); one point per airport (the mean of its terminals); `point_basis` "official". `id` = the
+  terminals' IATA code, with one documented correction: GA's 2012 file codes Canberra "CNB" (Coonamble's code), so
+  Canberra is **CBR**. `name` = GA's name without its terminal suffix, with " Airport" added unless it ends in
+  "Airport" or "International" ("Williamtown Airport", "Cairns International"). Toowoomba Wellcamp (built 2014, not
+  in GA's 2012 file): the Major Airport point of `kfr_points` ("official"). **Moranbah** (not in GA's file; its
+  locality covers 3,047 km² and its centroid lies 25.6 km from the airfield, in another hex): a documented override,
+  the centroid of the "Moranbah Aerodrome" polygon in the Queensland Government's Airport areas layer (CC BY 4.0), in
+  `pipeline/config/airport_point_overrides.csv`, source **`airport_point_overrides`** ("official"). **Olympic Dam**
+  (not in GA's file): the ABS SAL point of its locality ("locality", ≈, `estimates: ["point"]`); 282 of the
+  locality's 284 km², and all of Roxby Downs, lie in its hex. An airport that cannot be placed is left out and printed (none expected).
+* **Ports.** Every Major Seaport of `kfr_points` (47) whose point has an AU land cell within 2 rings: **45**
+  (Barrow Island Port and Port Varanus Island have none and are left out, named in `rules.ports`). Sorted by `state`, then `name`. `rank` and
+  every throughput field are `null`: BITRE's Australian Sea Freight and the ABS port tables are not reachable by script,
+  and `rules.ports` and the Almanac say "port tonnage is not openly published". `state` = the owner of `cell` (the map
+  files Amrun under NT; it is in Queensland).
+* **Placement (ports, airports, bases: one rule).** `x`, `y` = the true point, map km. `point_basis`: `"official"` =
+  the publisher's coordinates (GA, Key Freight Routes; later a Defence dataset); `"locality"` = the ABS SAL point of the
+  site's locality (`abs_sal_points`), shown with ≈, `estimates: ["point"]`. `cell` = the AU land cell (`owner >= 0`) at
+  the point, else the nearest AU land cell within 2 rings (`x`, `y` stay true). `county` = world.json
+  `counties[county[cell]].geoid` or null; `cbsa` = the AU M3 footprint rule; `state` = the source's state as a postal
+  abbr, else the owner of `cell` (ports: always the owner).
+* **Roads and rail: the National Key Freight Routes (no volumes).** `kfr_routes` road layers 5 (Key Freight Route,
+  class 0 `key_freight`) and 4 (Secondary Freight Route, class 1 `secondary_freight`), rail layer 6 (tier 0
+  `key_freight`), rasterised to hex links with the US rules (4 km samples, hex walk, corner clips dropped; at least
+  one end on AU land, no foreign end; a pair once with its best class). Road names: the map's `name`, else its
+  `RouteNumbe`, else null; several names on one link → the most frequent. The UI labels both layers "key freight
+  routes" (a 2022 policy map of nationally significant freight routes): no tonnage, values or origin–destination.
+* Size ≤ 300 kB (eager).
+
+#### trade.json (AU M4, eager): major air passenger routes
+
+No open, scriptable origin–destination **freight** table exists, so trade.json holds **air passenger routes only**,
+from `bitre_domestic_city_pairs`. The UI title is `title` ("Major air passenger routes"); it never says freight.
+
+```jsonc
+{
+  "version": 1, "title": "Major air passenger routes",   // title: (new)
+  "vintage": "BITRE Domestic airlines: top routes 2023–24", "year": 2024, "period": "2023-24",
+  "sources": ["bitre_domestic_city_pairs"],
+  "rule": "Domestic city pairs with at least 250,000 passenger trips in 2023–24 (BITRE publishes its top routes only), both directions.",
+  "path_note": "Drawn as arcs between the two airports: not flight paths. Passengers, not freight.",
+  "unit": "passengers",                    // (new) the unit of every `volume`
+  "units": {"volume": "passenger trips a year, both directions"},   // (new)
+  "directed": false,                       // (new) both directions in one figure, a < b
+  "modes": [{"id": "air", "name": "Air passengers"}],
+  "national": null,                        // (new) no national total is published with the top routes
+  "zones": [{"id": "SYD", "kind": "airport", "name": "Sydney Airport", "short": "Sydney", "states": ["NSW"],
+             "cities": ["1GSYD"], "anchor": {"cell": 9937, "x": 0.0, "y": 0.0, "city": "1GSYD" | null}}],
+  "routes": [{"a": "MEL", "b": "SYD", "rank": 1, "volume": 8080486, "modes": {"air": 1}, "top_mode": "air",
+              "commodity": null, "dist_km": 705, "path": [11123, 9937]}]
+}
+```
+
+* **Zones** are airports (`kind` **"airport"**, `id` = the infrastructure.json airport `id`, `anchor` = its cell and
+  point, `anchor.city` = its `cbsa`); `cities` = `[cbsa]` or `[]`. The kinds `state`, `city` and `port` stay valid
+  for a later freight source. A BITRE city name matches the airport file's `AIRPORT` name (same publisher).
+* **Routes**: every FY2023–24 pair with Σ `Passenger_Trips` ≥ 250,000 (about 40), both airports in infrastructure.json;
+  at most 50; `rank` 1..N by `volume`; `a < b`; `dist_km` = BITRE's `Distance_GC_(km)`; `path` = `[a cell, b cell]`
+  (drawn as an arc, as the US draws its route arcs).
+* **Absent in AU**: `national_musd`, `commodities`, route `value_musd`, `tons_k`, `tmiles_m`, `top_commodity`, zone
+  `faf`, `counties`, `partners`, `totals_musd`. Readers that size routes by `value_musd` use `volume`.
+
+#### Census, GDP-volume and disasters blocks (cities.json, states.json, nation.json; AU M4)
+
+The advisors used ≈ hex averages for six measures that the Census publishes for each city, state and Australia. These
+**official** values are added, from the GCCSA, SUA, STE and AUS GCP DataPacks (`abs_census_gcp_2021`), with exactly
+the formulas of the M2 lenses of the same name (so the AUS values equal the lenses' `national` values):
+
+```jsonc
+"census": {                       // (new) on every cities.json row, states.json row and nation.json `nation`
+  "year": 2021, "source": "abs_census_gcp_2021",
+  "median_age": 38.0,             // G02 median age of persons, years (1 decimal); 0 → null
+  "veterans": 0.0254,             // G22 previously served ÷ (persons 15+ − ADF service not stated)
+  "bachelors": 0.32,              // adults 25+ with a bachelor degree or higher: the citizens rule (au_census), so it
+                                  // equals citizens.json education.bachelors_plus exactly
+  "faith": 56.0,                  // affiliated per 100 who answered (G14), 1 decimal
+  "health": 0.3165,               // age-standardised share with one or more long-term conditions (G20, 2021 Australian weights)
+  "transit": 0.0672               // public transport share of people who travelled to work (G62), as the commute lens
+}
+```
+
+Shares have 4 decimals. A value is null where the ratio's denominator is under 50 or the ABS publishes no figure.
+Cities: the GCCSA row (capitals) or the SUA row (others; a cross-border SUA is one row); states: the STE row (not
+Jervis Bay); nation: the AUS row. These are not estimates (no `estimates` entry, no ≈).
+
+```jsonc
+"gdp_volume": {                   // (new) states.json rows and nation.json `nation`; cities have none
+  "measure": "chain volume measures", "unit": "aud", "source": "abs_state_accounts",
+  "series": {"1990": 4.1e11, "…": 0, "2026": 7.9e11}   // year = the year the financial year ends; A$, nearest million
+}
+```
+
+From 5220001 `Data1`: "<State> ; Gross state product: Chain volume measures ;" and "Australia ; Gross domestic
+product: Chain volume measures ;", every year published (FY1989–90 to 2025–26). Real growth = ratio of two years;
+chain volume components are not additive across states (never sum them).
+
+```jsonc
+"disasters": {                    // (new) states.json rows and nation.json `nation`
+  "source": "nema_drfa_activations", "since": "2017-09-08", "total": 120,
+  "by_year": {"2017": 3, "…": 0, "2026": 9},          // calendar year of disaster_start_date; every year since, 0 kept
+  "by_hazard": {"Flood": 40, "Bushfire": 30, "…": 0} // hazard_type as NEMA writes it (first named hazard)
+}
+```
+
+Distinct DRFA activations (`agrn`) with at least one LGA row in the state (LGA rows with a hazard type, start date on
+or after 8 Sep 2017, as the `disasters` lens). The state is the LGA code's first digit. An activation is counted once
+per state it names; the nation counts each `agrn` once (so states can sum to more than the nation). `by_hazard` keys
+are the hazard types found (an activation with several listed takes the first). Same caveat as the lens: an
+administrative funding decision, not a measure of damage.
+
+#### military.json (AU M4, eager)
+
+**Rule (user decision): only the major bases that the Department of Defence names on its public website, one generic
+site per base, with its service branch, and nothing more.** The list is Defence's **Base induction directory**
+(https://www.defence.gov.au/about/locations-property/base-induction), which scripts cannot read. With the user's
+approval it was read in a browser on **2026-12-01** with the page's own service-group and state filters and
+transcribed by hand (name, services, state; no page text, crests or images: the site is all rights reserved) into the
+dated config `pipeline/config/defence_bases_2026-12-01.csv`, cited as source `defence_bases`. 64 entries.
+
+* **Inclusion: one site per named base or establishment.** Excluded (7): the office-only entries Defence Plaza
+  Melbourne, Defence Plaza Sydney, Campbell Park and Russell Office; and the regional groupings that are not single
+  places, "Tasmania", "Metropolitan Perth and Regional Sites" and "Metropolitan Adelaide and Regional Sites". **57
+  bases.** A later reading of the directory is a new dated config and a changelog line.
+* **Component** (from the directory's service filter): exactly one of Navy, Army, Air Force → `navy`, `army`,
+  `air_force`; several services, or listed only under "Department of Defence" → `joint`.
+* **Point**: the ABS SAL point (`abs_sal_points`) of the base's locality, `point_basis: "locality"`,
+  `estimates: ["point"]`, via a documented locality table in the builder
+  (`pipeline/config/defence_base_localities.csv`: base name → SAL name, with `basis` "base" when the base lies in
+  that locality (46 bases), or "near" (11 bases) when it is the nearest named locality or the town the base is known by, the base within
+  about 30 km, e.g. RAAF Curtin → Derby (WA), RAAF Scherger → Weipa Airport). Every SAL name is checked against the
+  ABS service. A base whose locality cannot be found is **left off** (printed, and listed in `rules.points`), never
+  guessed.
+* `state` = the directory's state filter as a postal abbr (HMAS Creswell is filed under ACT: it is in the Jervis Bay
+  Territory, whose hex NSW owns). `ref` = the directory URL.
+
+```jsonc
+{
+  "version": 1,
+  "vintage": "Department of Defence, Base induction directory (read 1 Dec 2026)",
+  "sources": ["defence_bases", "abs_sal_points"],
+  "rule": "Bases and establishments named in the Department of Defence's Base induction directory, one site per base, with the service it belongs to. Offices and regional groupings are left out.",
+  "rules": {"installations": "…", "points": "…"},
+  "caveats": "Shows only that a base exists and which service it belongs to: no units, capabilities or personnel. Positions are locality centroids (≈), not base boundaries.",
+  "components": [{"id": "army", "name": "Army"}, {"id": "navy", "name": "Navy"},
+                 {"id": "air_force", "name": "Air Force"}, {"id": "joint", "name": "Joint"}],
+  "installations": [{
+    "id": "lavarack-barracks", "name": "Lavarack Barracks",   // name as the directory gives it
+    "component": "army",                   // "army" | "navy" | "air_force" | "joint"
+    "joint": false,                        // = (component == "joint")
+    "status": "act", "tier": "major",      // always these in AU (kept for the forts layer)
+    "x": 0.0, "y": 0.0, "cell": 0,
+    "point_basis": "locality",             // "official" | "locality" (≈ ABS SAL point)
+    "estimates": ["point"],                // ["point"] exactly for a locality point
+    "locality": "Townsville City",         // (new) the ABS locality whose centre is the point, without its state
+                                           // suffix ("Derby (WA)" → "Derby"): location metadata for the tooltip
+                                           // ("≈ placed at the centre of Derby"), never anything about the base
+    "county": "…" | null, "cbsa": "3017" | null, "state": "QLD",
+    "source": "defence_bases",
+    "ref": "https://www.defence.gov.au/about/locations-property/base-induction"
+  }]                                       // sorted by component (army, navy, air_force, joint), then name
+}
+```
+
+* **The key lists are closed.** Top level: exactly the 8 keys above. Installation: exactly the keys above. **Absent in
+  AU**: `flagships`, `ranges`, `states`, `national`, `cities` (no Encampment), installation `area_km2`, `cells`,
+  `parts`, `components`, `name_mirta`, `state_filed`, `curated`. No key anywhere may name personnel, capabilities,
+  units, squadrons, ships, aircraft, headcounts or spending; `pipeline check` FAILs otherwise.
+* `pipeline check` WARNs outside 10–100 bases. Serving and former ADF members by area are the Census (`veterans`
+  lens, `census.veterans`), not this file.
+
+#### Advisors (AU M4): what each one reads
+
+All 10 advisors are rebuilt for Australia. Levels in `core/data.js`: **States** (8), **Cities** (50), **Small areas
+(SA2)** (counties.json: the 9 AU M2 columns + `irsd`, `irsd_decile`). City, state and national values of median age,
+veterans, degrees, religion, long-term conditions and public transport come from the **`census`** blocks (official).
+For any other lens measure at city or state level the advisors use a **hex average (derived, ≈)**: the
+residents-weighted mean of the lens's hex values over the city's `footprint` (state: its cells), labelled "≈ hex
+average" with the lens's `note` (in M4 this applies to `irsd` and `disasters`).
+
+| advisor (id) | reads | new in M4 |
+|---|---|---|
+| **Economy** (`economy`) | nation `gdp`, `gdp_year`, `gdp_by_industry` (≈), `industries`, `gdp_note`; states `gdp`, `gdp_by_industry`, **`gdp_volume`** (real growth over time); cities `gdp`, `gdp_by_state`, `population`, `growth`, `estimates`. GDP circles (area = `gdp`, colour = per person), leading cities (largest / per person ≥ 100,000 people / fastest growing), growth-vs-output scatter, **"Who specialises in what"** (below) | `gdp_volume` |
+| **Prosperity & Housing** (`prosperity`) | `median_income`, `median_rent`, `median_mortgage`, `home_value` + basis, `rent_burden`, `unemployment`, `unemployment_latest`; lenses `income`, `rent`, `irsd`; counties `income`, `irsd`, `irsd_decile` | none |
+| **Commerce** (`commerce`) | infrastructure.json airports (passenger movements, aircraft movements, international freight, classes), ports (listed, no tonnage: say so), `roads`/`rail` as "key freight routes"; trade.json "Major air passenger routes"; districts.json subdivisions 48 and 49 | infrastructure.json, trade.json |
+| **Energy & Resources** (`energy`) | resources.json, states `energy` | none |
+| **People** (`people`) | `population`, `pop_series`, `growth`, `census_population`, **`census.median_age`**; lenses `density`, `age`, `foreign_born`, `veterans`, `residents`; citizens age and nativity; counties `population`, `density` | `census` |
+| **Knowledge** (`knowledge`) | **`census.bachelors`**, citizens education, `yields.science`, the knowledge district (54, 59, 70, 81); lens `bachelors` | `census` |
+| **Culture** (`culture`) | wonders.json; **`census.faith`**, **`census.health`**; lenses `faith`, `faith_tradition`, `health`, `disasters`; states/nation **`disasters`** (activations by year and hazard) | `census`, `disasters` |
+| **Land** (`land`) | world.json `cover`, `pct`, `tables.cover`; states `land`; lenses `forest`, `farmland`, `developed`; `yields.food` | none |
+| **Military** (`military`) | military.json (bases by branch and state, map sites, table); **`census.veterans`**; lens `veterans`. No troops, spending, ranges or Encampment | military.json, `census` |
+| **Explorer** (`explorer`) | every column above at the three levels, incl. the `census` fields, airports/ports counted per city (`cbsa`) and state | none |
+
+The People and Explorer advisors may also show **`census.transit`** (public transport share).
+
+**"Who specialises in what" (Economy, AU).** Location quotients from **districts.json** (Census 2021 jobs by place of
+work): picker = the 19 divisions (nation.json `industries` without `dwellings`), then the subdivisions under their
+division (districts.json `industries` with `level: "subdivision"`); per city `cities[id].divisions[key]` /
+`.subdivisions[code]` = `[jobs, LQ]`; null LQ prints "–" and sorts last; label "jobs located in the city (place of
+work, Census 2021)"; map: city circles coloured by LQ, log scale centred on 1.
+
+**Gating.** The front end drops `commerce` and `military` from `LATER_AU` and `infrastructure`, `trade`, `military`
+from the AU `absentData`. `HAS.commerce` = infrastructure.json `airports` non-empty; `HAS.military` = military.json
+`installations` non-empty. Military's council group label is "Defence" in AU.
+
+#### sources.json (AU M4)
+
+Shape unchanged. Adds `bitre_airport_traffic`, `bitre_intl_city_pairs`, `bitre_domestic_city_pairs`,
+`ga_major_aviation_terminals`, `kfr_points`, `kfr_routes`, `abs_sal_points`, `defence_bases` (publisher Department
+of Defence, `license` "© Commonwealth of Australia, all rights reserved; names, services and states only, transcribed
+by hand (facts)", the directory URL and the config file); `abs_census_gcp_2021`, `abs_state_accounts` and
+`nema_drfa_activations` gain uses. Each M4 entry's `used_for` starts with "Commerce:" (airports, ports, key freight
+routes, air routes) or "Military:" (bases); the extended uses start "People:", "Economy:" or "Culture:" as fits.
+**`bitre_domestic_city_pairs`'s `used_for` is "Commerce: major air passenger routes (trade.json)"**: the map requests
+trade.json only when some "Commerce:" line mentions routes or trade.json. `defence_bases`'s starts "Military:".
+**AEMO licence (confirmed 2026-12-01)** on `nemweb_registration` and `wem_facilities`: "AEMO confirms its general
+permission for anyone to use AEMO Material for any purpose, but only with accurate and appropriate attribution of the
+relevant AEMO Material and AEMO as its author (https://aemo.com.au/privacy-and-legal-notices/copyright-permissions,
+read 1 Dec 2026). Source: Australian Energy Market Operator (AEMO), <dataset>, accessed 2026-12-01." (no longer
+UNVERIFIED). BITRE entries say "attribution wording UNVERIFIED" in `license`. Every `sources` id and row
+`source` of infrastructure.json and trade.json is a sources.json id.
+
+#### Checks (pipeline/check.py, region `au`, active once the M4 data exists)
+
+`check_au_m4` runs on whichever M4 file or block exists and adds nothing before. The US builders' own `check()`
+(infrastructure.py, trade.py, military.py) return a NOTE on AU files.
+
+* infrastructure.json: top-level keys; `thresholds` (`ports.min` may be null), `units`; `hubs` keys L/M/S/N; road
+  and rail links (neighbours, `a < b`, an AU land end, no foreign end, class in range, unique); ports: `port-<slug>`
+  ids, `type` "coastal", `rank` 1..N by throughput or all null, `tons` = `throughput` when the unit is "t" else null,
+  figures null or ≥ 0; airports: IATA or `x-<slug>` ids, sorted by `passengers`, each at or above the passenger
+  threshold or the freight threshold, `hub` = its class (null only below 100,000), no `enplanements`/`cargo_lbs`;
+  every site: `year` 1990–2026, `period`, a cell on AU land, `point_basis` official/locality with `estimates` ["point"]
+  exactly for locality, `county`, `cbsa` by the footprint rule, `state`, `source` in `sources`. Counts are printed.
+* trade.json: top-level keys, `unit` (incl. "passengers"), `directed`; mode ids ⊆ road/rail/sea/air in order; zones
+  (kind state/city/port/airport, ids that exist); routes: known zones, `a < b` and unique, `rank` 1..N by volume,
+  `volume` > 0, shares sum to 1, `top_mode` the largest, ≤ 50, `path` from anchor to anchor (air: 2 cells), no US keys.
+* `census` blocks: shape and ranges on every city, state and the nation; the nation's values equal the lenses'
+  `national` values (median age ±0.5, shares ±0.001, faith ±0.1); `census.bachelors` = citizens
+  `education.bachelors_plus` ±0.001 where both exist. `gdp_volume`: years ascending to `gdp_year`, numbers > 0.
+  `disasters`: `total` = Σ `by_year` = Σ `by_hazard`, the nation's total ≤ Σ states and ≥ the largest state.
+* military.json (when present): the closed key lists, `components` exactly the four, branch/`joint` consistency,
+  no forbidden keys, placement as above (every base `locality` unless official), a WARN outside 10–100 bases; the
+  57 bases of the config's inclusion rule, minus the ones printed as unplaceable.
+* sources.json: every cited id exists and its `used_for` names "Commerce:" or "Military:".
+
 ## cities.json
 
 A list sorted by population, descending:
@@ -2107,7 +2526,7 @@ hash), e.g. an advisor's "show roads, rail and forts" button; false if no toggle
   `{kind: "fort"|"range"|"port"|"airport"|"wonder"|"route", data}` (route items: `data.route` with `a`/`b`); the
   advisors rely on that shape for map-to-dashboard links, so keep it.
 
-**Who reads which fields.** The advisors read every counties.json column after `cell`, military.json `states`, districts.json
+**Who reads which fields.** (AU: see "AU M4" › Advisors.) The advisors read every counties.json column after `cell`, military.json `states`, districts.json
 `cities` and `counties`, and citizens.json `cities`; the City View reads citizens.json, districts.json, military.json
 `cities`, trade.json zones and infrastructure.json `cbsa`. Update `web/js/ext/advisors` and `web/js/ext/cityView`
 when renaming a field in those files.

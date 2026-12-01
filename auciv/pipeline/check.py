@@ -1510,6 +1510,526 @@ def quality_au_m3_registers(r: Report, resources, interim_dir: Path) -> None:
              "of the item's fuel, every WEM facility registered")
 
 
+# ---------------------------------------------------------------- AU M4 (infrastructure, trade, military)
+
+AU_M4_FILES = ["infrastructure.json", "trade.json", "military.json"]  # checked by check_au_m4 when present (AU)
+AU_ABBRS = {"NSW", "VIC", "QLD", "SA", "WA", "TAS", "NT", "ACT"}
+AU_M4_POINT_BASIS = {"official", "locality"}
+AU_M4_YEARS = (1990, 2026)
+AU_M4_HUBS = [("L", 10_000_000), ("M", 1_000_000), ("S", 250_000), ("N", 100_000)]  # passenger class lower bounds
+AU_M4_INFRA_KEYS = ["version", "vintage", "sources", "rules", "thresholds", "units", "road_classes", "rail_tiers",
+                    "hubs", "roads", "rail", "ports", "airports"]
+AU_M4_SITE_KEYS = ["id", "name", "year", "period", "x", "y", "cell", "point_basis", "estimates", "county", "cbsa",
+                   "state", "source"]
+AU_M4_PORT_KEYS = AU_M4_SITE_KEYS + ["type", "rank", "throughput", "unit", "tons", "imports", "exports", "domestic",
+                                     "foreign", "teu"]
+AU_M4_AIRPORT_KEYS = AU_M4_SITE_KEYS + ["city", "hub", "passengers", "passengers_prev", "passengers_intl",
+                                        "movements", "freight_t"]
+AU_M4_US_AIRPORT_KEYS = {"enplanements", "enplanements_prev", "cargo_lbs"}
+AU_M4_PORT_ID = re.compile(r"^port-[a-z0-9]+(-[a-z0-9]+)*$")
+AU_M4_AIRPORT_ID = re.compile(r"^([A-Z]{3}|x-[a-z0-9]+(-[a-z0-9]+)*)$")  # GA IATA code, else x-<slug>
+AU_M4_SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+AU_M4_TRADE_KEYS = ["version", "title", "vintage", "year", "period", "sources", "rule", "path_note", "unit", "units", "directed",
+                    "modes", "national", "zones", "routes"]
+AU_M4_TRADE_UNITS = {"t", "kt", "Mt", "tkm", "btkm", "passengers"}
+AU_M4_MODES = ["road", "rail", "sea", "air"]
+AU_M4_ZONE_KINDS = {"state", "city", "port", "airport"}
+AU_M4_US_TRADE_KEYS = {"national_musd", "commodities", "value_musd", "tons_k", "tmiles_m", "top_commodity", "faf",
+                       "counties", "partners", "totals_musd"}
+AU_M4_MAX_ROUTES = 50
+AU_M4_MIL_KEYS = ["version", "vintage", "sources", "rule", "rules", "caveats", "components", "installations"]
+AU_M4_MIL_ITEM_KEYS = ["id", "name", "component", "joint", "status", "tier", "x", "y", "cell", "point_basis",
+                       "estimates", "locality", "county", "cbsa", "state", "source", "ref"]
+AU_M4_COMPONENTS = [("army", "Army"), ("navy", "Navy"), ("air_force", "Air Force"), ("joint", "Joint")]
+AU_M4_MIL_FORBIDDEN = re.compile(r"personnel|capabilit|unit|squadron|regiment|battalion|brigade|fleet|ship|aircraft|"
+                                 r"headcount|troop|staff|spending|budget|area_km2|range", re.I)
+AU_M4_BASES_RANGE = (10, 100)  # WARN outside this many bases (complete files only)
+
+
+def _hub_class(passengers) -> str | None:
+    if not is_num(passengers):
+        return None
+    return next((h for h, lo in AU_M4_HUBS if passengers >= lo), None)
+
+
+def _grid_of(ctx: dict | None):
+    if not ctx or not isinstance(ctx.get("grid"), dict):
+        return None
+    from .core.hexgrid import HexGrid
+    try:
+        return HexGrid(**ctx["grid"])
+    except TypeError:
+        return None
+
+
+def _check_au_m4_site(r: Report, what: str, s: dict, ctx: dict | None, foot: dict, own: dict, sources) -> None:
+    """The placement and provenance rules shared by ports, airports and bases (contract "AU M4" › Placement)."""
+    owner = ctx.get("owner") if ctx else None
+    n = ctx.get("n") if ctx else None
+    geoids = {c.get("geoid") for c in (ctx or {}).get("counties") or [] if isinstance(c, dict)}
+    if not (is_num(s.get("x")) and is_num(s.get("y"))):
+        r.fail(f"{what}: x, y must be numbers (map km)")
+    cell = s.get("cell")
+    if not is_int(cell) or (n is not None and not 0 <= cell < n) or (owner and owner[cell] < 0):
+        r.fail(f"{what}: cell {cell!r} must be an AU land cell")
+    pb, est = s.get("point_basis"), s.get("estimates")
+    if pb not in AU_M4_POINT_BASIS:
+        r.fail(f"{what}: point_basis must be official|locality (got {pb!r})")
+    elif est != (["point"] if pb == "locality" else []):
+        r.fail(f"{what}: estimates must be ['point'] exactly for a locality point, else [] (got {est!r})")
+    if s.get("county") is not None and (not AU_SA2.match(str(s["county"])) or (geoids and s["county"] not in geoids)):
+        r.fail(f"{what}: county {s['county']!r} must be a world.json SA2 geoid or null")
+    if is_int(cell) and (foot or own) and s.get("cbsa") != _au_cbsa(cell, foot, own):
+        r.fail(f"{what}: cbsa {s.get('cbsa')!r} breaks the footprint rule (expected {_au_cbsa(cell, foot, own)!r})")
+    if s.get("state") not in AU_ABBRS:
+        r.fail(f"{what}: state {s.get('state')!r} is not an AU abbr")
+    if not isinstance(s.get("source"), str) or (sources is not None and s["source"] not in sources):
+        r.fail(f"{what}: source {s.get('source')!r} must be one of the file's sources")
+
+
+def _check_au_m4_year(r: Report, what: str, s: dict) -> None:
+    y = s.get("year")
+    if not (is_int(y) and AU_M4_YEARS[0] <= y <= AU_M4_YEARS[1]) or not isinstance(s.get("period"), str):
+        r.fail(f"{what}: year must be a number in {AU_M4_YEARS[0]}–{AU_M4_YEARS[1]} with a period string")
+
+
+def _check_au_m4_links(r: Report, key: str, links, ncls: int, ctx: dict | None, grid) -> None:
+    if not isinstance(links, list):
+        r.fail(f"infrastructure.json (AU M4) {key}: must be a list")
+        return
+    owner, n = (ctx or {}).get("owner"), (ctx or {}).get("n")
+    bad, pairs = [], set()
+    for link in links:
+        why = None
+        if not isinstance(link, list) or len(link) < 3 or not all(is_int(v) for v in link[:3]):
+            why = "shape"
+        else:
+            a, b, c = link[:3]
+            if n is not None and not 0 <= a < b < n:
+                why = "order/range"
+            elif grid is not None and b not in grid.neighbours(a):
+                why = "not neighbours"
+            elif owner and (owner[a] < 0 and owner[b] < 0 or -2 in (owner[a], owner[b])):
+                why = "needs an AU land end and no foreign end"
+            elif not 0 <= c < ncls:
+                why = "class"
+            elif (a, b) in pairs:
+                why = "duplicate"
+            else:
+                pairs.add((a, b))
+        if why:
+            bad.append((link, why))
+    if bad:
+        r.fail(f"infrastructure.json (AU M4) {key}: {len(bad)} bad links (e.g. {bad[:2]})")
+
+
+def check_au_m4_infrastructure(r: Report, doc: dict, ctx: dict | None, cities: list, source_ids=None) -> None:
+    """AU M4 infrastructure.json: top level, thresholds, ports, airports, links and placement."""
+    fails = r.count("FAIL")
+    if not need_keys(r, "infrastructure.json (AU M4)", doc, AU_M4_INFRA_KEYS):
+        return
+    if doc["version"] != 1:
+        r.fail("infrastructure.json (AU M4): version must be 1")
+    srcs = doc["sources"] if isinstance(doc["sources"], list) else []
+    if source_ids is not None and set(srcs) - source_ids:
+        r.fail(f"infrastructure.json (AU M4): sources missing from sources.json: {sorted(set(srcs) - source_ids)}")
+    th = doc["thresholds"]
+    for k, unit in (("ports", None), ("airports", "passengers"), ("airports_freight", "t")):
+        t = th.get(k) if isinstance(th, dict) else None
+        listed = k == "ports" and isinstance(t, dict) and t.get("min") is None and t.get("unit") is None
+        if not (isinstance(t, dict) and t.get("text") and t.get("measure")
+                and (listed or is_num(t.get("min")) and isinstance(t.get("unit"), str)
+                     and (unit is None or t["unit"] == unit))):
+            r.fail(f"infrastructure.json (AU M4): thresholds.{k} must be {{min, unit, measure, text}} "
+                   "(ports may be listed: min and unit null)")
+    if not isinstance(doc["units"], dict):
+        r.fail("infrastructure.json (AU M4): units must be an object")
+    if not isinstance(doc["rules"], dict) or not all(doc["rules"].get(k) for k in ("ports", "airports", "points")):
+        r.fail("infrastructure.json (AU M4): rules needs ports, airports and points texts")
+    if not isinstance(doc["hubs"], dict) or set(doc["hubs"]) != {h for h, _ in AU_M4_HUBS}:
+        r.fail("infrastructure.json (AU M4): hubs must label exactly L, M, S, N")
+    grid = _grid_of(ctx)
+    _check_au_m4_links(r, "roads", doc["roads"], len(doc["road_classes"] or []), ctx, grid)
+    _check_au_m4_links(r, "rail", doc["rail"], len(doc["rail_tiers"] or []), ctx, grid)
+    foot, own = _footprint_city(cities or [])
+    pth = th.get("ports") if isinstance(th, dict) else {}
+    ath = th.get("airports") if isinstance(th, dict) else {}
+    ports = [p for p in doc["ports"] if isinstance(p, dict)] if isinstance(doc["ports"], list) else []
+    ranked = any(p.get("rank") is not None for p in ports)
+    abbr_of = [s.get("abbr") for s in (ctx or {}).get("states") or []]
+    owner = (ctx or {}).get("owner")
+    ids = set()
+    for i, p in enumerate(ports):
+        what = f"infrastructure.json port {p.get('id')}"
+        if not need_keys(r, what, p, AU_M4_PORT_KEYS):
+            continue
+        if not AU_M4_PORT_ID.match(str(p["id"])) or p["id"] in ids:
+            r.fail(f"{what}: id must be a unique 'port-<slug>'")
+        ids.add(p["id"])
+        if p["type"] != "coastal":
+            r.fail(f"{what}: type must be 'coastal' in AU")
+        if p["rank"] != (i + 1 if ranked else None):
+            r.fail(f"{what}: rank {p['rank']!r} must be {i + 1 if ranked else None} (1..N by throughput, or all null)")
+        if ranked and (not is_num(p["throughput"])
+                       or isinstance(pth, dict) and is_num(pth.get("min")) and p["throughput"] < pth["min"]):
+            r.fail(f"{what}: a ranked port's throughput must be a number at or above thresholds.ports.min")
+        if is_int(p.get("cell")) and owner and abbr_of and 0 <= p["cell"] < len(owner) and owner[p["cell"]] >= 0 \
+                and p["state"] != abbr_of[owner[p["cell"]]]:
+            r.fail(f"{what}: state must be the owner of its cell ({abbr_of[owner[p['cell']]]})")
+        if isinstance(pth, dict) and p["unit"] != pth.get("unit"):
+            r.fail(f"{what}: unit {p['unit']!r} must be thresholds.ports.unit")
+        if p["tons"] != (p["throughput"] if p["unit"] == "t" else None):
+            r.fail(f"{what}: tons must equal throughput when unit is 't', else null")
+        for k in ("imports", "exports", "domestic", "foreign", "teu"):
+            if p[k] is not None and not (is_num(p[k]) and p[k] >= 0):
+                r.fail(f"{what}: {k} must be null or a number ≥ 0")
+        _check_au_m4_year(r, what, p)
+        _check_au_m4_site(r, what, p, ctx, foot, own, srcs)
+    tp = [p.get("throughput") for p in ports]
+    if ranked and all(is_num(v) for v in tp) and tp != sorted(tp, reverse=True):
+        r.fail("infrastructure.json (AU M4): ports must be ranked by throughput, descending")
+    order = [(str(p.get("state")), str(p.get("name"))) for p in ports]
+    if not ranked and order != sorted(order):
+        r.fail("infrastructure.json (AU M4): unranked ports must be sorted by state, then name")
+    airports = [a for a in doc["airports"] if isinstance(a, dict)] if isinstance(doc["airports"], list) else []
+    ids = set()
+    for a in airports:
+        what = f"infrastructure.json airport {a.get('id')}"
+        if not need_keys(r, what, a, AU_M4_AIRPORT_KEYS):
+            continue
+        if not AU_M4_AIRPORT_ID.match(str(a["id"])) or a["id"] in ids:
+            r.fail(f"{what}: id must be a unique IATA code or x-<slug>")
+        ids.add(a["id"])
+        if set(a) & AU_M4_US_AIRPORT_KEYS:
+            r.fail(f"{what}: US keys {sorted(set(a) & AU_M4_US_AIRPORT_KEYS)} are absent in AU")
+        fth = th.get("airports_freight") if isinstance(th, dict) else {}
+        pax_ok = is_num(a["passengers"]) and isinstance(ath, dict) and a["passengers"] >= (ath.get("min") or 0)
+        frt_ok = is_num(a["freight_t"]) and isinstance(fth, dict) and is_num(fth.get("min")) and a["freight_t"] >= fth["min"]
+        if not (pax_ok or frt_ok):
+            r.fail(f"{what}: needs passengers ≥ thresholds.airports.min or freight_t ≥ thresholds.airports_freight.min")
+        if a["hub"] != _hub_class(a["passengers"]):
+            r.fail(f"{what}: hub {a['hub']!r} must be the passenger class {_hub_class(a['passengers'])!r}")
+        if a["passengers"] is not None and not (is_num(a["passengers"]) and a["passengers"] >= 0):
+            r.fail(f"{what}: passengers must be null or a number ≥ 0")
+        for k in ("passengers_prev", "passengers_intl", "movements", "freight_t"):
+            if a[k] is not None and not (is_num(a[k]) and a[k] >= 0):
+                r.fail(f"{what}: {k} must be null or a number ≥ 0")
+        _check_au_m4_year(r, what, a)
+        _check_au_m4_site(r, what, a, ctx, foot, own, srcs)
+    pax = [a.get("passengers") if is_num(a.get("passengers")) else -1 for a in airports]
+    if pax != sorted(pax, reverse=True):
+        r.fail("infrastructure.json (AU M4): airports must be sorted by passengers, descending")
+    if r.count("FAIL") == fails:
+        r.ok(f"infrastructure.json (AU M4): {len(ports)} ports, {len(airports)} airports, {len(doc['roads'])} road and "
+             f"{len(doc['rail'])} rail links; "
+             f"{sum(1 for s in ports + airports if s.get('point_basis') == 'locality')} ≈ locality points; airports by "
+             f"class {dict(sorted(Counter(str(a.get('hub')) for a in airports).items()))}")
+
+
+def check_au_m4_trade(r: Report, doc: dict, ctx: dict | None, cities: list, infra=None, source_ids=None) -> None:
+    """AU M4 trade.json: volumes by mode between state, city and port zones, with drawing paths."""
+    fails = r.count("FAIL")
+    if not need_keys(r, "trade.json (AU M4)", doc, AU_M4_TRADE_KEYS):
+        return
+    if doc["version"] != 1:
+        r.fail("trade.json (AU M4): version must be 1")
+    if source_ids is not None and set(doc["sources"] or []) - source_ids:
+        r.fail(f"trade.json (AU M4): sources missing from sources.json: {sorted(set(doc['sources']) - source_ids)}")
+    if doc["unit"] not in AU_M4_TRADE_UNITS:
+        r.fail(f"trade.json (AU M4): unit must be one of {sorted(AU_M4_TRADE_UNITS)}")
+    if not isinstance(doc["directed"], bool):
+        r.fail("trade.json (AU M4): directed must be true or false")
+    if not is_int(doc["year"]) or not AU_M4_YEARS[0] <= doc["year"] <= AU_M4_YEARS[1]:
+        r.fail("trade.json (AU M4): year must be a number")
+    modes = [m.get("id") for m in doc["modes"] or [] if isinstance(m, dict)]
+    if not modes or [m for m in AU_M4_MODES if m in modes] != modes:
+        r.fail(f"trade.json (AU M4): modes must be a non-empty subset of {AU_M4_MODES} in that order (got {modes})")
+    nat = doc["national"]
+    if nat is not None and not (isinstance(nat, dict) and is_num(nat.get("volume"))
+                                and isinstance(nat.get("by_mode"), dict) and set(nat["by_mode"]) <= set(modes)):
+        r.fail("trade.json (AU M4): national must be null or {volume, by_mode (mode ids), scope}")
+    city_ids = {c.get("id") for c in cities or []}
+    port_ids = {p.get("id") for p in (infra or {}).get("ports") or [] if isinstance(p, dict)} if infra else None
+    airport_ids = {a.get("id") for a in (infra or {}).get("airports") or [] if isinstance(a, dict)} if infra else None
+    n = (ctx or {}).get("n")
+    zones = {}
+    for z in doc["zones"] or []:
+        what = f"trade.json zone {z.get('id') if isinstance(z, dict) else z!r}"
+        if not need_keys(r, what, z, ["id", "kind", "name", "short", "states", "cities", "anchor"]):
+            continue
+        if z["id"] in zones:
+            r.fail(f"{what}: duplicate id")
+        zones[z["id"]] = z
+        ok = {"state": z["id"] in AU_ABBRS, "city": z["id"] in city_ids,
+              "port": AU_M4_PORT_ID.match(str(z["id"])) and (port_ids is None or z["id"] in port_ids),
+              "airport": AU_M4_AIRPORT_ID.match(str(z["id"])) and (airport_ids is None or z["id"] in airport_ids),
+              }.get(z["kind"])
+        if z["kind"] not in AU_M4_ZONE_KINDS or not ok:
+            r.fail(f"{what}: kind {z['kind']!r} and id must match (state abbr, cities.json id, infrastructure.json "
+                   "port or airport id)")
+        an = z["anchor"]
+        if an is not None and not (isinstance(an, dict) and is_int(an.get("cell")) and (n is None or 0 <= an["cell"] < n)
+                                   and (an.get("city") is None or an["city"] in city_ids)):
+            r.fail(f"{what}: anchor must be null or {{cell on the grid, x, y, city: a cities.json id or null}}")
+    grid = _grid_of(ctx)
+    owner = (ctx or {}).get("owner")
+    routes = [x for x in doc["routes"] or [] if isinstance(x, dict)]
+    if len(routes) > AU_M4_MAX_ROUTES:
+        r.fail(f"trade.json (AU M4): {len(routes)} routes (at most {AU_M4_MAX_ROUTES})")
+    pairs = set()
+    for i, rt in enumerate(routes):
+        what = f"trade.json route {rt.get('a')}–{rt.get('b')}"
+        if not need_keys(r, what, rt, ["a", "b", "rank", "volume", "modes", "top_mode", "dist_km", "path"]):
+            continue
+        if set(rt) & AU_M4_US_TRADE_KEYS:
+            r.fail(f"{what}: US keys {sorted(set(rt) & AU_M4_US_TRADE_KEYS)} are absent in AU")
+        a, b = rt["a"], rt["b"]
+        if a not in zones or b not in zones or a == b:
+            r.fail(f"{what}: a and b must be two different zones")
+            continue
+        key = (a, b) if doc["directed"] is True else tuple(sorted((a, b)))
+        if doc["directed"] is not True and not str(a) < str(b) or key in pairs:
+            r.fail(f"{what}: an undirected pair is stored once with a < b")
+        pairs.add(key)
+        if rt["rank"] != i + 1:
+            r.fail(f"{what}: rank {rt['rank']!r} must be {i + 1} (routes in rank order)")
+        if not (is_num(rt["volume"]) and rt["volume"] > 0):
+            r.fail(f"{what}: volume must be a number > 0")
+        sh = rt["modes"] if isinstance(rt["modes"], dict) else {}
+        if not sh or not set(sh) <= set(modes) or not all(is_num(v) and 0 <= v <= 1 for v in sh.values()) \
+                or abs(sum(sh.values()) - 1) > 0.01:
+            r.fail(f"{what}: modes must be shares of mode ids summing to 1")
+        elif rt["top_mode"] != max(sh, key=sh.get):
+            r.fail(f"{what}: top_mode must be the largest share")
+        path = rt["path"]
+        ends = (zones[a].get("anchor") or {}).get("cell"), (zones[b].get("anchor") or {}).get("cell")
+        if not isinstance(path, list) or len(path) < 2 or not all(is_int(c) and (n is None or 0 <= c < n) for c in path):
+            r.fail(f"{what}: path must be at least 2 grid cells")
+            continue
+        if (path[0], path[-1]) != ends:
+            r.fail(f"{what}: path must run from a's anchor cell to b's")
+        if rt["top_mode"] == "air":
+            if len(path) != 2:
+                r.fail(f"{what}: an air route's path is its two anchor cells")
+            continue
+        if grid is not None and any(q not in grid.neighbours(p) for p, q in zip(path, path[1:])):
+            r.fail(f"{what}: path cells must be neighbours")
+        if owner and rt["top_mode"] in ("road", "rail") and any(owner[c] < 0 for c in path):
+            r.fail(f"{what}: a road or rail path runs over AU land cells only")
+        if owner and grid is not None and rt["top_mode"] == "sea":
+            near = set(ends)
+            ring = set(ends)
+            for _ in range(2):
+                ring = {q for c in ring if is_int(c) for q in grid.neighbours(c) if q >= 0}
+                near |= ring
+            if any(owner[c] >= 0 and c not in near for c in path):
+                r.fail(f"{what}: a sea path runs over water, with land only within 2 rings of an end")
+        if owner and any(owner[c] == -2 for c in path):
+            r.fail(f"{what}: path crosses foreign land")
+    vols = [x.get("volume") for x in routes]
+    if all(is_num(v) for v in vols) and vols != sorted(vols, reverse=True):
+        r.fail("trade.json (AU M4): routes must be ranked by volume, descending")
+    if r.count("FAIL") == fails:
+        r.ok(f"trade.json (AU M4): {len(routes)} routes between {len(zones)} zones, unit {doc['unit']}, "
+             f"modes {', '.join(modes)}")
+
+
+def _forbidden_keys(o, path="") -> list[str]:
+    out = []
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if AU_M4_MIL_FORBIDDEN.search(str(k)):
+                out.append(f"{path}.{k}")
+            out += _forbidden_keys(v, f"{path}.{k}")
+    elif isinstance(o, list):
+        for v in o:
+            out += _forbidden_keys(v, f"{path}[]")
+    return out
+
+
+def check_au_m4_military(r: Report, doc: dict, ctx: dict | None, cities: list, source_ids=None,
+                         complete: bool = True) -> None:
+    """AU M4 military.json: closed key lists (major bases and branch only), placement, provenance."""
+    fails = r.count("FAIL")
+    if not need_keys(r, "military.json (AU M4)", doc, AU_M4_MIL_KEYS):
+        return
+    extra = set(doc) - set(AU_M4_MIL_KEYS)
+    if extra:
+        r.fail(f"military.json (AU M4): keys not in the AU contract: {sorted(extra)}")
+    bad = _forbidden_keys(doc)
+    if bad:
+        r.fail(f"military.json (AU M4): no capability, unit, personnel or area fields allowed: {_sample(bad)}")
+    if doc["version"] != 1:
+        r.fail("military.json (AU M4): version must be 1")
+    srcs = doc["sources"] if isinstance(doc["sources"], list) else []
+    if source_ids is not None and set(srcs) - source_ids:
+        r.fail(f"military.json (AU M4): sources missing from sources.json: {sorted(set(srcs) - source_ids)}")
+    comps = [(c.get("id"), c.get("name")) for c in doc["components"] or [] if isinstance(c, dict)]
+    if comps != AU_M4_COMPONENTS:
+        r.fail(f"military.json (AU M4): components must be exactly {AU_M4_COMPONENTS}")
+    foot, own = _footprint_city(cities or [])
+    items = [it for it in doc["installations"] or [] if isinstance(it, dict)]
+    ids = set()
+    for it in items:
+        what = f"military.json base {it.get('id')}"
+        if not need_keys(r, what, it, AU_M4_MIL_ITEM_KEYS):
+            continue
+        if set(it) - set(AU_M4_MIL_ITEM_KEYS):
+            r.fail(f"{what}: keys not in the AU contract: {sorted(set(it) - set(AU_M4_MIL_ITEM_KEYS))}")
+        if not AU_M4_SLUG.match(str(it["id"])) or it["id"] in ids:
+            r.fail(f"{what}: id must be a unique slug")
+        ids.add(it["id"])
+        if it["component"] not in dict(AU_M4_COMPONENTS):
+            r.fail(f"{what}: component must be army|navy|air_force|joint")
+        if it["joint"] is not (it["component"] == "joint"):
+            r.fail(f"{what}: joint must be true exactly for component 'joint'")
+        if (it["tier"], it["status"]) != ("major", "act"):
+            r.fail(f"{what}: tier must be 'major' and status 'act' in AU")
+        if not (isinstance(it["locality"], str) and it["locality"].strip() and not it["locality"].endswith(")")):
+            r.fail(f"{what}: locality must be the locality name, without its state suffix")
+        if it["ref"] is not None and not str(it["ref"]).startswith("https://"):
+            r.fail(f"{what}: ref must be null or an https URL")
+        _check_au_m4_site(r, what, it, ctx, foot, own, srcs)
+    comp_order = [c for c, _ in AU_M4_COMPONENTS]
+    order = [(comp_order.index(it["component"]) if it.get("component") in comp_order else 9, str(it.get("name")))
+             for it in items]
+    if order != sorted(order):
+        r.fail("military.json (AU M4): bases must be sorted by component (army, navy, air_force, joint), then name")
+    lo, hi = AU_M4_BASES_RANGE
+    if complete and not lo <= len(items) <= hi:
+        r.warn(f"military.json (AU M4): {len(items)} bases (expected {lo}–{hi})")
+    if r.count("FAIL") == fails:
+        by = Counter(it.get("component") for it in items)
+        r.ok(f"military.json (AU M4): {len(items)} bases ({', '.join(f'{k} {v}' for k, v in by.items())}), "
+             f"{sum(1 for it in items if it.get('point_basis') == 'locality')} ≈ locality points, no capability fields")
+
+
+def _used_for(s) -> list[str]:
+    u = (s or {}).get("used_for")
+    return [str(x) for x in u] if isinstance(u, list) else [str(u or "")]
+
+
+def check_au_m4_sources(r: Report, sources, docs: dict) -> None:
+    """Every source an M4 file cites exists and has a used_for line starting with its area ("Commerce:" /
+    "Military:"); trade.json's must name routes or trade.json (the map loads trade.json on that line)."""
+    if not isinstance(sources, list):
+        return
+    by_id = {s.get("id"): s for s in sources if isinstance(s, dict)}
+    bad = []
+    for name, area in (("infrastructure.json", "Commerce:"), ("trade.json", "Commerce:"), ("military.json", "Military:")):
+        doc = docs.get(name)
+        for sid in (doc.get("sources") or []) if isinstance(doc, dict) else []:
+            # abs_sal_points places both airports and bases: one area line is enough for a shared source
+            if sid not in by_id or not any(u.startswith(("Commerce:", "Military:")) for u in _used_for(by_id[sid])):
+                bad.append(f"{name}: {sid}")
+        if isinstance(doc, dict) and not any(u.startswith(area) for sid in doc.get("sources") or []
+                                             for u in _used_for(by_id.get(sid))):
+            bad.append(f"{name}: no source with a used_for line starting {area!r}")
+    tr = docs.get("trade.json")
+    if isinstance(tr, dict) and not any(u.startswith("Commerce:") and re.search(r"route|trade\.json", u, re.I)
+                                        for sid in tr.get("sources") or [] for u in _used_for(by_id.get(sid))):
+        bad.append("trade.json: no source whose used_for starts 'Commerce:' and names routes or trade.json")
+    if bad:
+        r.fail(f"sources.json (AU M4): used_for lines missing: {_sample(bad)}")
+
+
+AU_M4_CENSUS_KEYS = ["year", "source", "median_age", "veterans", "bachelors", "faith", "health", "transit"]
+AU_M4_CENSUS_LENS = {"median_age": ("age", 0.5), "veterans": ("veterans", 0.001), "bachelors": ("bachelors", 0.001),
+                     "faith": ("faith", 0.1), "health": ("health", 0.001), "transit": ("commute", 0.001)}
+
+
+def _check_census(r: Report, what: str, c) -> bool:
+    if not need_keys(r, f"{what} census", c, AU_M4_CENSUS_KEYS):
+        return False
+    ok = c["year"] == 2021 and c["source"] == "abs_census_gcp_2021"
+    for k in AU_M4_CENSUS_KEYS[2:]:
+        v = c[k]
+        hi = 120 if k == "median_age" else 100 if k == "faith" else 1
+        if v is not None and not (is_num(v) and 0 <= v <= hi):
+            ok = False
+    if not ok:
+        r.fail(f"{what} census: year 2021, source abs_census_gcp_2021, values null or in range")
+    return ok
+
+
+def check_au_m4_blocks(r: Report, docs: dict) -> None:
+    """The AU M4 census, gdp_volume and disasters blocks on cities, states and the nation (active once present)."""
+    cities = [c for c in docs.get("cities.json") or [] if isinstance(c, dict)]
+    states = [s for s in docs.get("states.json") or [] if isinstance(s, dict)]
+    nat_doc = docs.get("nation.json") if isinstance(docs.get("nation.json"), dict) else {}
+    nat = nat_doc.get("nation") if isinstance(nat_doc.get("nation"), dict) else {}
+    fails = r.count("FAIL")
+    rows = [(f"cities.json {c.get('id')}", c) for c in cities] + [(f"states.json {s.get('abbr')}", s) for s in states]
+    rows.append(("nation.json nation", nat))
+    if any("census" in o for _, o in rows):
+        for what, o in rows:
+            if "census" not in o:
+                r.fail(f"{what}: census block missing (every city, state and the nation has one)")
+            else:
+                _check_census(r, what, o["census"])
+        lenses = {l.get("id"): l for l in (docs.get("lenses.json") or {}).get("lenses") or [] if isinstance(l, dict)}
+        nc = nat.get("census") or {}
+        for k, (lid, tol) in AU_M4_CENSUS_LENS.items():
+            lv = ((lenses.get(lid) or {}).get("national") or {}).get("value")
+            if is_num(lv) and is_num(nc.get(k)) and abs(lv - nc[k]) > tol:
+                r.fail(f"nation.json census.{k} {nc[k]} differs from the {lid} lens national value {lv}")
+        cz = (docs.get("citizens.json") or {}).get("cities") or {}
+        for c in cities:
+            bp = ((cz.get(c.get("id")) or {}).get("education") or {}).get("bachelors_plus")
+            v = (c.get("census") or {}).get("bachelors")
+            if is_num(bp) and is_num(v) and abs(bp - v) > 0.001:
+                r.fail(f"cities.json {c.get('id')}: census.bachelors {v} ≠ citizens bachelors_plus {bp}")
+    srows = [(f"states.json {s.get('abbr')}", s) for s in states] + [("nation.json nation", nat)]
+    if any("gdp_volume" in o for _, o in srows):
+        for what, o in srows:
+            g = o.get("gdp_volume")
+            if not need_keys(r, f"{what} gdp_volume", g, ["measure", "unit", "source", "series"]):
+                continue
+            ser = g["series"]
+            years = [int(y) for y in ser] if isinstance(ser, dict) and all(str(y).isdigit() for y in ser) else []
+            if (g["source"] != "abs_state_accounts" or not years or years != sorted(years)
+                    or (is_int(o.get("gdp_year")) and years[-1] != o["gdp_year"])
+                    or not all(is_num(v) and v > 0 for v in ser.values())):
+                r.fail(f"{what} gdp_volume: source abs_state_accounts, ascending years ending at gdp_year, values > 0")
+    if any("disasters" in o for _, o in srows):
+        totals = {}
+        for what, o in srows:
+            d = o.get("disasters")
+            if not need_keys(r, f"{what} disasters", d, ["source", "since", "total", "by_year", "by_hazard"]):
+                continue
+            ok = (d["source"] == "nema_drfa_activations" and is_int(d["total"])
+                  and isinstance(d["by_year"], dict) and isinstance(d["by_hazard"], dict)
+                  and sum(d["by_year"].values()) == d["total"] == sum(d["by_hazard"].values()))
+            if not ok:
+                r.fail(f"{what} disasters: total = Σ by_year = Σ by_hazard (source nema_drfa_activations)")
+            totals[what] = d.get("total") if is_int(d.get("total")) else 0
+        st = [v for k, v in totals.items() if k.startswith("states")]
+        n = totals.get("nation.json nation")
+        if n is not None and st and not max(st) <= n <= sum(st):
+            r.fail(f"nation.json disasters total {n} must lie between the largest state and the sum of states")
+    if r.count("FAIL") == fails and any(k in o for _, o in rows for k in ("census", "gdp_volume", "disasters")):
+        nc = nat.get("census") or {}
+        r.ok("AU M4 blocks: census on every row (Australia: " + ", ".join(f"{k} {nc.get(k)}" for k in AU_M4_CENSUS_KEYS[2:])
+             + f"); gdp_volume and disasters on {len(states)} states and the nation")
+
+
+def check_au_m4(r: Report, docs: dict, ctx: dict | None, complete: bool = True) -> None:
+    """Run the AU M4 checks on whichever M4 files exist (inactive before the M4 data does, as for M2 and M3)."""
+    cities = [c for c in docs.get("cities.json") or [] if isinstance(c, dict)]
+    srcs = docs.get("sources.json")
+    source_ids = {s.get("id") for s in srcs if isinstance(s, dict)} if isinstance(srcs, list) else None
+    infra = docs.get("infrastructure.json") if isinstance(docs.get("infrastructure.json"), dict) else None
+    if infra:
+        check_au_m4_infrastructure(r, infra, ctx, cities, source_ids)
+    if isinstance(docs.get("trade.json"), dict):
+        check_au_m4_trade(r, docs["trade.json"], ctx, cities, infra, source_ids)
+    if isinstance(docs.get("military.json"), dict):
+        check_au_m4_military(r, docs["military.json"], ctx, cities, source_ids, complete=complete)
+    if any(isinstance(docs.get(n), dict) for n in AU_M4_FILES):
+        check_au_m4_sources(r, srcs, docs)
+    check_au_m4_blocks(r, docs)
+
+
 # ---------------------------------------------------------------- date text (STYLE_AU §5.4, region au)
 
 DATE_TEXT_SKIP = {"retrieved", "url", "file", "sha256", "homepage", "period", "id", "geoid"}  # machine fields
@@ -2023,9 +2543,12 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     if ctx and ctx["region"] == "au":
         m3 = {n: _load(r, web_dir, n, False) for n in AU_M3_FILES}
         check_au_m3(r, dict(docs, **m3), ctx, {n: _size(web_dir / n) for n in AU_M3_FILES})
+        m4 = {n: _load(r, web_dir, n, False) for n in AU_M4_FILES}
+        cz = _load(r, web_dir, "citizens.json", False) if (web_dir / "citizens.json").exists() else None
+        check_au_m4(r, dict(docs, **m4, **{"citizens.json": cz}), ctx)
         extra = {p.name: _load(r, web_dir, p.name, False) for p in sorted(web_dir.glob("*.json"))
-                 if p.name not in docs and p.name not in m3}
-        check_date_text(r, {**docs, **m3, **extra})
+                 if p.name not in docs and p.name not in m3 and p.name not in m4}
+        check_date_text(r, {**docs, **m3, **m4, **extra})
 
     r.section("data quality")
     if ctx is None:

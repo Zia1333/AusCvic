@@ -22,6 +22,7 @@ from pathlib import Path
 
 from ..core.geo import MapProjection, Shape, ShapeIndex
 from ..core.hexgrid import HexGrid
+from . import web_region
 from ..core.paths import WEB_DATA
 from ..core.store import load_interim, load_interim_payload, write_web
 
@@ -599,6 +600,8 @@ def check(web_dir) -> list[tuple[str, str]]:
     path = Path(web_dir) / "military.json"
     if not path.exists():
         return [("NOTE", "military.json not built (optional)")]
+    if web_region(web_dir) == "au":  # the AU file has its own contract, checked by pipeline/check.py (AU M4)
+        return [("NOTE", "military.json: AU file, checked by pipeline/check.py check_au_m4")]
     out: list[tuple[str, str]] = []
     bad = []
     d = json.loads(path.read_text())

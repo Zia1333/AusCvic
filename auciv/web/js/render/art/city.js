@@ -48,8 +48,10 @@ import { rng } from "./sprites.js";
 import { newCanvas } from "../canvasLoss.js";
 
 /** Cities draw as a dot (on top of the terrain) rather than a full tile when hexes are small. */
+// cityIsDot's zoom thresholds (css px of hex radius). terrain.js keys its stamp plans by the band between them.
+export const CITY_DOT_RPX = Object.freeze([9, 18, 26]);
 export const cityIsDot = (city, Rpx) =>
-  Rpx < 9 || (Rpx < 18 && city.population < 2.5e5) || (Rpx < 26 && city.population < 1e5);
+  Rpx < CITY_DOT_RPX[0] || (Rpx < CITY_DOT_RPX[1] && city.population < 2.5e5) || (Rpx < CITY_DOT_RPX[2] && city.population < 1e5);
 
 // --- metro spill ----------------------------------------------------------------------------------------------
 const SPILL_MIN_POP = 1.5e6;

@@ -45,6 +45,8 @@ async function loadJSON(name, optional = false) {
 // others only when something asks for them (app.loadData(name)). A missing file (404) loads as null.
 const EAGER_DATA = ["infrastructure", "military", "wonders", "trade"];
 const DATA_NAME = /^[a-z0-9_-]+$/;
+// Lens ids that were renamed: links that carry the old id still read (an advisor's own lens is re-applied by it).
+const LENS_ALIAS = { "adv-au-metros-growth": "adv-au-cities-growth" };
 
 // render/snapshot.js draws a whole view into any canvas; optional, with a local fallback.
 const snapshotModule = import("./render/snapshot.js").catch(() => null);
@@ -109,7 +111,7 @@ async function main() {
   let animTimer = 0;
   let lastCamSig = "";
   let lastUrlCamSig = "";
-  const perf = { static: [], frame: [], warm: [], recoveries: [] }; // ms per static render / frame / idle warm-up strip
+  const perf = { static: [], frame: [], warm: [], recoveries: [], slow: [], slowStatic: [] }; // ms per static render / frame / idle warm-up strip
 
   const minimap = new Minimap(document.getElementById("minimap"), w, cam, (x, y) => {
     userMoved = true;
@@ -163,14 +165,18 @@ async function main() {
       cache.cv.height = H;
     }
     const hitsOut = {};
+    const timings = {};
     drawStatic(cctx, vp, w, {
       lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits: hitsOut,
-      layers: staticLayers, app,
+      layers: staticLayers, app, timings,
     });
     cache.hits = { resources: hitsOut.resources || [] };
     cache.vp = vp;
     cache.key = cacheKey();
-    record(perf.static, performance.now() - t0);
+    const ms = performance.now() - t0;
+    record(perf.static, ms);
+    // Slow renders keep their per-section times (docs/PERFORMANCE.md): app.perf.slowStatic in the console.
+    if (ms > 50) record(perf.slowStatic, { t: Math.round(t0), ms: Math.round(ms), Rpx: Math.round(w.grid.R * s * 10) / 10, ...Object.fromEntries(Object.entries(timings).filter(([, v]) => v >= 2).map(([k, v]) => [k, Math.round(v)])) });
   }
 
   // CACHE_MARGIN, or less when the cache would pass MAX_CACHE_PX / MAX_CACHE_SIDE (css px, >= 0).
@@ -291,6 +297,7 @@ async function main() {
       renderStatic(pan);
       if (!settling) scheduleWarm();
     }
+    const tS = performance.now();
 
     const vp = cache.vp;
     const k = cam.scale / vp.s;
@@ -311,11 +318,18 @@ async function main() {
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();
     state.bannerBounds = d && d.open ? { x0: d.l, x1: cam.w - d.r } : null;
+    const tB = performance.now();
     hits = drawBanners(ctx, cam, w, state, nation.yields, nation);
+    const tO = performance.now();
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMin: 100 });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const tM = performance.now();
     minimap.draw();
-    record(perf.frame, performance.now() - t0);
+    const t1 = performance.now();
+    record(perf.frame, t1 - t0);
+    // Time to first map paint, for the load budget (docs/PERFORMANCE.md; dev/perf.js load()).
+    if (perf.frame.length === 1 && !performance.getEntriesByName("auciv:first-frame").length) performance.mark("auciv:first-frame");
+    if (t1 - t0 > 50) record(perf.slow, { t: Math.round(t0), static: Math.round(tS - t0), overlay: Math.round(tB - tS), banners: Math.round(tO - tB), overlaysTop: Math.round(tM - tO), minimap: Math.round(t1 - tM) });
   }
 
   function frame(now) {
@@ -655,8 +669,14 @@ async function main() {
     const parts = [`Hex map of ${L().mapName}`, state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
     if (state.selectedCity) parts.push(`${state.selectedCity.name} selected`);
     else if (state.selectedState != null) parts.push(`${stateName(state.selectedState)} selected`);
+    // The open view (City View, an advisor's dashboard) changes what the map shows.
+    const adv = modes.mode === "advisor" ? app.advisors?.list?.find((a) => a.id === app.advisors.current) : null;
+    if (adv) parts.push(`${adv.name} advisor open`);
+    else if (modes.mode === "advisor") parts.push("advisors open");
+    else if (modes.mode === "city") parts.push("City View open");
     canvas.setAttribute("aria-label", parts.join(", "));
   }
+  events.on("mode", () => queueMicrotask(describeCanvas));
 
   const panelCtx = () => ({
     w, nation, states, cities, sources: sources || [],
@@ -752,7 +772,7 @@ async function main() {
       };
     },
     apply(p, { initial }) {
-      const lens = p.lens ? lensById.get(p.lens) || null : null;
+      const lens = p.lens ? lensById.get(LENS_ALIAS[p.lens] || p.lens) || null : null;
       if (lens !== state.lens || state.band) setLens(lens);
       if (lens) dock.remember(lens.id);
       const city = p.city ? cities.find((c) => c.id === p.city) : null;
@@ -812,6 +832,8 @@ async function main() {
     onPick(r) {
       if (r.kind === "city") selectCity(r.city, { fly: true });
       else selectState(r.index, { fly: true });
+      // Keyboard focus follows the pick into the panel it opened (not left on the page body).
+      requestAnimationFrame(focusPanel);
     },
   });
 
@@ -1047,6 +1069,15 @@ async function main() {
     }
     return null;
   }
+  // Map-layer sites in a hex (layers with sitesAt(cell) that are switched on), for the hex tooltip.
+  function sitesInCell(cell) {
+    const out = [];
+    for (const l of staticLayers) {
+      if (typeof l.sitesAt !== "function") continue;
+      try { out.push(...l.sitesAt(cell)); } catch (err) { layerError(l, "sitesAt", err); }
+    }
+    return out;
+  }
   let lastHover = { cell: -1, city: null, resource: null, layer: null, item: null };
   function emitHover(cell, city, resource, x = null, y = null, lh = null) {
     const layer = lh?.layer.id ?? null, item = lh?.item ?? null;
@@ -1097,7 +1128,7 @@ async function main() {
     }
     if (city) showCityTooltip(mx, my, city);
     else if (tip != null && tip !== "") showHtmlTooltip(mx, my, tip);
-    else if (cell >= 0) showCellTooltip(mx, my, w, cell, state.lens, state.showResources);
+    else if (cell >= 0) showCellTooltip(mx, my, w, cell, state.lens, state.showResources, sitesInCell(cell));
     else hideTooltip();
     if (events.has("hover")) emitHover(cell, city || w.cityByCell.get(cell) || null, hitResource(mx, my), mx, my, lh);
   }

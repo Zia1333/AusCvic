@@ -327,6 +327,9 @@ export async function install(app) {
         queueMicrotask(() => app.mode === MODE && app.setMode(null));
         return;
       }
+      // Where keyboard focus returns on exit: the control that opened the City View (e.g. "Open City View").
+      const ae = document.activeElement;
+      cv.opener = ae && ae !== document.body ? ae : null;
       cv.prevCam = { x: app.cam.x, y: app.cam.y, scale: app.cam.scale };
       cv.fromPreview = app.state.selectedCity === city && !!app.panels.element && !app.panels.element.hidden;
       cv.restoreCam = true;
@@ -347,6 +350,10 @@ export async function install(app) {
     },
     exit() {
       cv.exiting = true;
+      const ae = document.activeElement;
+      const hadFocus = !ae || ae === document.body || !!cv.dock?.contains(ae);
+      const opener = cv.opener;
+      cv.opener = null;
       try {
         stopAnim();
         const city = cv.city;
@@ -387,6 +394,17 @@ export async function install(app) {
       } finally {
         cv.exiting = false;
       }
+      // Focus back to the opener: the panel's "Open City View" button when the panel returns, else the control that
+      // opened it, else the panel. Only when focus was in the City View (or lost), so another mode keeps its own.
+      if (hadFocus) requestAnimationFrame(() => {
+        if (app.mode === MODE) return;
+        const panel = app.panels.element;
+        const back = (panel && !panel.hidden && panel.querySelector(".cv-open")) || (opener?.isConnected && opener.offsetParent !== null ? opener : null)
+          || (panel && !panel.hidden ? panel : null);
+        if (!back) return;
+        if (back === panel && !panel.hasAttribute("tabindex")) panel.tabIndex = -1;
+        back.focus({ preventScroll: true });
+      });
     },
   });
 
@@ -420,7 +438,7 @@ export async function install(app) {
         cv.pinned = s.item.cell ?? -1;
         layer.focus(cv.pinned);
         const row = cv.dock?.querySelector(`[data-site="${m.sites.indexOf(s)}"]`);
-        row?.scrollIntoView({ block: "center", behavior: "smooth" });
+        row?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         row?.classList.add("flash");
         setTimeout(() => row?.classList.remove("flash"), 1200);
       }

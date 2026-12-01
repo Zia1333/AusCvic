@@ -4,7 +4,8 @@ docs/DATA_CONTRACTS.md "AU M1". The city set is the frozen list in sources/abs_m
 SUAs). Population and growth come from ERP (2021–2025); the economy and citizens from Census 2021; Gold from State
 Accounts 2025-26 (states and Australia as published, cities ≈ estimated by apportioning each state's industry output
 by Census place-of-work jobs, see gdp_shares()); rent burden from the Census RAID; unemployment_latest from Labour
-Force; home values from Total Value of Dwellings. World geometry (grid, owners, projection) is read from the committed
+Force; home values from Total Value of Dwellings; the AU M4 blocks (census, gdp_volume, disasters) from
+au_m4_blocks.py. World geometry (grid, owners, projection) is read from the committed
 web/data/world.json, so M1 rebuilds without the M0 rasters.
 """
 
@@ -20,6 +21,7 @@ from ..core.store import load_interim, write_web
 from ..sources._abs_util import STE_ABBR
 from ..sources.abs_m1_city_set import CAPITALS, CITY_IDS, CITY_MIN_ERP, CITY_SET_RULE, SUAS, is_pseudo_sa2
 from . import au_census
+from .au_m4_blocks import add_blocks
 from .au_placeholders import land_shares
 from .cities import RANK_KEYS, add_ranks, free_cell, nearest_land
 from .citizens import MAX_HIGH, MAX_LOW, MIN_SHARE, SPECIALIST_HIGH, SPECIALIST_LOW
@@ -28,7 +30,7 @@ from .yields import AU_INDUSTRIES, AU_YIELDS
 
 REQUIRES = ["world.json", "abs_m1_city_set", "abs_place_points", "abs_erp_regional", "abs_census_gcp_2021",
             "abs_census_wpp_2021", "abs_state_accounts", "abs_labour_force", "abs_dwelling_prices",
-            "rdh_rent_affordability"]
+            "rdh_rent_affordability", "nema_drfa_activations"]
 PRODUCES = ["cities.json", "states.json", "nation.json", "citizens.json"]
 REGIONS = {"au"}
 
@@ -365,6 +367,7 @@ def build() -> None:
                                                c["id"]) for c in cities},
     }
 
+    add_blocks(cities, states, nat, gcp, acc, load_interim("nema_drfa_activations"))  # AU M4: census, gdp_volume, disasters
     write_web("cities.json", cities)
     write_web("states.json", states)
     write_web("nation.json", nation)

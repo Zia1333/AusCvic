@@ -1,6 +1,7 @@
 // Layout helpers shared by the advisor views: sections, controls, stat tiles, sources and caveats.
 import { esc, el, fin } from "./util.js";
 import { icon } from "../../../ui/icon.js";
+import { regionText } from "../../../app/locale.js";
 
 /** Append a titled section; returns its body element. opts: {title, note, kicker, collapsed, cls} */
 export function section(parent, { title, note = "", kicker = "", cls = "", open = true } = {}) {
@@ -16,7 +17,7 @@ export function section(parent, { title, note = "", kicker = "", cls = "", open 
 
 /** Headline tiles: [{label, value, sub, color}] → html */
 export function tiles(items) {
-  return `<div class="adv-tiles">${items.map((t) => `<div class="adv-tile"${t.color ? ` style="--tc:${esc(t.color)}"` : ""}>
+  return `<div class="adv-tiles">${items.map((t) => `<div class="adv-tile${t.color ? " tinted" : ""}${t.wrap ? " wrap" : ""}"${t.color ? ` style="--tc:${esc(t.color)}"` : ""}>
     <span class="k">${esc(t.label)}</span><b title="${esc(t.value)}">${esc(t.value)}</b>${t.sub ? `<span class="s" title="${esc(t.sub)}">${esc(t.sub)}</span>` : ""}</div>`).join("")}</div>`;
 }
 
@@ -153,7 +154,7 @@ export function sourcesHtml(data, ids, caveats = []) {
   return `<footer class="adv-sources">
     ${caveats.length ? `<h4>Read with care</h4><ul class="adv-caveats">${caveats.map((c) => `<li>${c}</li>`).join("")}</ul>` : ""}
     <h4>Sources</h4>
-    <ul>${list.map((s) => `<li><b>${esc(s.title)}</b>, ${esc(s.publisher || "")}${s.vintage ? ` <span class="v">${esc(s.vintage)}</span>` : ""}</li>`).join("")}</ul>
+    <ul>${list.map((s) => `<li><b>${esc(regionText(s.title))}</b>, ${esc(regionText(s.publisher || ""))}${s.vintage ? ` <span class="v">${esc(regionText(s.vintage))}</span>` : ""}</li>`).join("")}</ul>
     <button type="button" class="adv-link" data-pedia="Sources">All sources, files and checksums in the Almanac</button>
   </footer>`;
 }

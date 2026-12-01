@@ -74,7 +74,9 @@ class AbsCensusGcp2021(Source):
         used_for=["Food, Production, Science and Culture (workers by industry)", "City and state economy panels",
                   "City View Citizens", "Lenses: Median age, Born overseas, Veterans, Income, Median weekly rent, "
                   "Degrees, Public transport, Homeowners, Long-term conditions, Religion, Largest religion",
-                  "Member SA2 table: income"],
+                  "Member SA2 table: income",
+                  "People: official Census values for cities, states and Australia (median age, veterans, degrees, "
+                  "religion, long-term conditions, public transport; the census blocks)"],
     )
 
     def fetch(self, force=False):
@@ -89,6 +91,8 @@ class AbsCensusGcp2021(Source):
             print(f"    {level}: {len(out[level])} areas, {len(next(iter(out[level].values())))} columns")
         out["sa2"] = datapack_columns(self.raw_dir / gcp_file("sa2"), M2_COLUMNS)
         out["aus_m2"] = datapack_columns(self.raw_dir / gcp_file("aus"), M2_COLUMNS)
+        for level in ("gccsa", "sua", "ste"):  # AU M4 `census` blocks: the lens columns for cities and states
+            out[f"{level}_m2"] = datapack_columns(self.raw_dir / gcp_file(level), M2_COLUMNS)
         print(f"    sa2: {len(out['sa2'])} areas × {sum(map(len, M2_COLUMNS.values()))} lens columns; aus_m2: "
               f"{len(out['aus_m2'])} row")
         return {"vintage": "Census 2021 (GCP DataPacks, short header)",

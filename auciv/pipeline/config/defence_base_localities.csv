@@ -1,0 +1,63 @@
+# The ABS Suburbs and Localities (SAL 2021) name used to place each base of defence_bases_2026-12-01.csv
+# (docs/DATA_CONTRACTS.md "AU M4", military.json). Made by auciv, checked against the ABS SAL_PT service on
+# 2026-12-01 (every name below exists there). basis: "base" = the base lies in this locality (often the locality is
+# named after it); "near" = the nearest named locality or the town the base is known by, the base lies within about
+# 30 km (RAAF Scherger → Weipa Airport). Every point is approximate (≈). A base with no row is left off the map.
+name,sal_name,basis
+Australian Defence Force Academy,Campbell,base
+Borneo Barracks,Cabarlah,base
+Headquarters Joint Operations Command,Bungendore,near
+HMAS Albatross,Nowra Hill,base
+HMAS Cairns,Cairns City,base
+HMAS Cerberus,Crib Point,base
+HMAS Creswell,Jervis Bay,base
+HMAS Harman,Canberra Airport,near
+HMAS Kuttabul,Potts Point,base
+HMAS Moreton,Bulimba,base
+HMAS Penguin,Mosman,base
+HMAS Stirling,Garden Island (WA),base
+HMAS Waterhen,Waverton,base
+HMAS Watson,Watsons Bay,base
+Larrakeyah Defence Precinct,Larrakeyah,base
+Simpson Barracks,Yallambie,base
+Victoria Barracks Brisbane,Petrie Terrace,base
+Albury Wodonga Military Area,Bandiana,base
+Campbell Barracks,Swanbourne,base
+Edinburgh Defence Precinct,Edinburgh,base
+Gallipoli Barracks,Enoggera,base
+Holsworthy Barracks,Holsworthy,base
+Kapooka Military Area (Blamey Barracks),Kapooka,base
+Kokoda Barracks,Canungra,base
+Lavarack Barracks,Townsville City,near
+Porton Barracks,Edge Hill,near
+Puckapunyal Military Area,Puckapunyal,base
+Randwick Barracks,Randwick,base
+Robertson Barracks,Holtze,near
+Royal Military College,Campbell,base
+Singleton Military Area,Singleton Military Area,base
+Staging and Support Base Rockhampton,Rockhampton City,near
+Swartz Barracks,Oakey,base
+Taylor Barracks,Karrakatta,base
+Timor Barracks,Dundas (NSW),base
+Victoria Barracks Sydney,Paddington (NSW),base
+RAAF Amberley,Amberley,base
+RAAF Curtin,Derby (WA),near
+RAAF Darwin,Marrara,near
+RAAF East Sale,East Sale,base
+RAAF Glenbrook,Glenbrook,base
+RAAF Learmonth,Learmonth (WA),base
+RAAF Pearce,Bullsbrook,base
+RAAF Point Cook and RAAF Williams Laverton,Point Cook,base
+RAAF Richmond,Richmond (NSW),base
+RAAF Scherger,Weipa Airport,near
+RAAF Tindal,Tindal,base
+RAAF Townsville,Garbutt,base
+RAAF Wagga,Forest Hill (NSW),base
+RAAF Williamtown,Williamtown,base
+Australian Defence College,Weston (ACT),base
+Damascus Barracks,Pinkenba,near
+Defence Establishment Orchard Hills,Orchard Hills,base
+Fishermans Bend,Port Melbourne,base
+Majura Precinct,Canberra Airport,near
+Victoria Barracks Melbourne,Southbank,base
+Woomera Prohibited Area,Woomera,base
