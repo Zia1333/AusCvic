@@ -1,0 +1,1128 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m1_fixture.py). Not real data.",
+ "version": 1,
+ "vintage": "Census 2021",
+ "year": 2021,
+ "sources": [
+  "abs_census_gcp_2021"
+ ],
+ "figures": {
+  "workforce": 20,
+  "age": 10,
+  "commute": 10
+ },
+ "rows": {
+  "workforce": "Employed persons 15+ by occupation (ANZSCO 2013 major group)",
+  "age": "Usual residents by age",
+  "commute": "Employed persons by method of travel to work on Census day, 10 August 2021 (excludes did not go to work). Greater Sydney and Greater Melbourne were in COVID-19 lockdown that day, so working at home is far above normal there.",
+  "education": "Persons 25+ by highest non-school qualification",
+  "nativity": "Usual residents by country of birth"
+ },
+ "groups": {
+  "workforce": [
+   {
+    "key": "managers",
+    "label": "Managers",
+    "icon": "c-managers",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "professionals",
+    "label": "Professionals",
+    "icon": "c-professionals",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "technicians_trades",
+    "label": "Technicians & trades workers",
+    "icon": "c-technicians-trades",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "community_personal",
+    "label": "Community & personal service workers",
+    "icon": "c-community-personal",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "clerical_admin",
+    "label": "Clerical & administrative workers",
+    "icon": "c-clerical-admin",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "sales",
+    "label": "Sales workers",
+    "icon": "c-sales",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "machinery_drivers",
+    "label": "Machinery operators & drivers",
+    "icon": "c-machinery-drivers",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "labourers",
+    "label": "Labourers",
+    "icon": "c-labourers",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   }
+  ],
+  "age": [
+   {
+    "key": "child",
+    "label": "Children (0–17)",
+    "icon": "c-child",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "young",
+    "label": "Young adults (18–34)",
+    "icon": "c-young",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "midlife",
+    "label": "Middle-aged (35–64)",
+    "icon": "c-midlife",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "elder",
+    "label": "65 and over",
+    "icon": "c-elder",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   }
+  ],
+  "commute": [
+   {
+    "key": "drove_alone",
+    "label": "Car, as driver",
+    "icon": "c-drove-alone",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "carpool",
+    "label": "Car, as passenger",
+    "icon": "c-carpool",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "transit",
+    "label": "Public transport",
+    "icon": "c-transit",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "walk",
+    "label": "Walked only",
+    "icon": "c-walk",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "other",
+    "label": "Bicycle, motorbike, taxi & other",
+    "icon": "c-other",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "home",
+    "label": "Worked at home",
+    "icon": "c-home",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   }
+  ],
+  "education": [
+   {
+    "key": "no_qualification",
+    "label": "No non-school qualification",
+    "icon": "c-no-qualification",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "certificate",
+    "label": "Certificate I–IV",
+    "icon": "c-certificate",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "diploma",
+    "label": "Advanced diploma & diploma",
+    "icon": "c-diploma",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "bachelors",
+    "label": "Bachelor degree",
+    "icon": "c-bachelors",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "postgraduate",
+    "label": "Graduate diploma, certificate & postgraduate degree",
+    "icon": "c-postgraduate",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   }
+  ],
+  "nativity": [
+   {
+    "key": "australia",
+    "label": "Born in Australia",
+    "icon": "c-australia",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "english_speaking",
+    "label": "Born in a main English-speaking country",
+    "icon": "c-english-speaking",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   },
+   {
+    "key": "other_overseas",
+    "label": "Born in another country",
+    "icon": "c-other-overseas",
+    "lines": "FIXTURE (the DataPack table and columns summed go here)"
+   }
+  ]
+ },
+ "rule": {
+  "specialist_high": 1.5,
+  "specialist_low": 0.67,
+  "min_share": 0.01,
+  "max_high": 4,
+  "max_low": 2,
+  "text": "A category is a specialist when its share is at least 1.5× (up to 4, strongest first) or at most 0.67× (up to 2) the Australian share; categories under 1% both here and nationally are skipped."
+ },
+ "national": {
+  "workforce": {
+   "total": 11952960,
+   "counts": {
+    "managers": 1637555,
+    "professionals": 3012146,
+    "technicians_trades": 1494120,
+    "community_personal": 1398496,
+    "clerical_admin": 1529979,
+    "sales": 992096,
+    "machinery_drivers": 741084,
+    "labourers": 1147484
+   },
+   "shares": {
+    "managers": 0.137,
+    "professionals": 0.252,
+    "technicians_trades": 0.125,
+    "community_personal": 0.117,
+    "clerical_admin": 0.128,
+    "sales": 0.083,
+    "machinery_drivers": 0.062,
+    "labourers": 0.096
+   },
+   "figures": {
+    "managers": 3,
+    "professionals": 5,
+    "technicians_trades": 2,
+    "community_personal": 2,
+    "clerical_admin": 3,
+    "sales": 2,
+    "machinery_drivers": 1,
+    "labourers": 2
+   }
+  },
+  "age": {
+   "total": 24902000,
+   "counts": {
+    "child": 5478440,
+    "young": 5976480,
+    "midlife": 9213740,
+    "elder": 4233340
+   },
+   "shares": {
+    "child": 0.22,
+    "young": 0.24,
+    "midlife": 0.37,
+    "elder": 0.17
+   },
+   "figures": {
+    "child": 2,
+    "young": 2,
+    "midlife": 4,
+    "elder": 2
+   },
+   "median": 38.0
+  },
+  "commute": {
+   "total": 9960800,
+   "counts": {
+    "drove_alone": 5279224,
+    "carpool": 398432,
+    "transit": 498040,
+    "walk": 298824,
+    "other": 398432,
+    "home": 3087848
+   },
+   "shares": {
+    "drove_alone": 0.53,
+    "carpool": 0.04,
+    "transit": 0.05,
+    "walk": 0.03,
+    "other": 0.04,
+    "home": 0.31
+   },
+   "figures": {
+    "drove_alone": 5,
+    "carpool": 1,
+    "transit": 1,
+    "walk": 0,
+    "other": 0,
+    "home": 3
+   }
+  },
+  "education": {
+   "total": 17182380,
+   "counts": {
+    "no_qualification": 6529304,
+    "certificate": 3780124,
+    "diploma": 1890062,
+    "bachelors": 3264652,
+    "postgraduate": 1718238
+   },
+   "shares": {
+    "no_qualification": 0.38,
+    "certificate": 0.22,
+    "diploma": 0.11,
+    "bachelors": 0.19,
+    "postgraduate": 0.1
+   },
+   "bachelors_plus": 0.29
+  },
+  "nativity": {
+   "total": 23407880,
+   "counts": {
+    "australia": 16385516,
+    "english_speaking": 2106709,
+    "other_overseas": 4915655
+   },
+   "shares": {
+    "australia": 0.7,
+    "english_speaking": 0.09,
+    "other_overseas": 0.21
+   },
+   "foreign_born": 0.3
+  },
+  "specialists": []
+ },
+ "cities": {
+  "1GSYD": {
+   "workforce": {
+    "total": 2444160,
+    "counts": {
+     "managers": 324719,
+     "professionals": 716751,
+     "technicians_trades": 296276,
+     "community_personal": 277315,
+     "clerical_admin": 303387,
+     "sales": 196727,
+     "machinery_drivers": 146953,
+     "labourers": 182032
+    },
+    "shares": {
+     "managers": 0.133,
+     "professionals": 0.293,
+     "technicians_trades": 0.121,
+     "community_personal": 0.113,
+     "clerical_admin": 0.124,
+     "sales": 0.08,
+     "machinery_drivers": 0.06,
+     "labourers": 0.074
+    },
+    "figures": {
+     "managers": 3,
+     "professionals": 6,
+     "technicians_trades": 2,
+     "community_personal": 2,
+     "clerical_admin": 2,
+     "sales": 2,
+     "machinery_drivers": 1,
+     "labourers": 2
+    }
+   },
+   "age": {
+    "total": 5092000,
+    "counts": {
+     "child": 1120240,
+     "young": 1222080,
+     "midlife": 1884040,
+     "elder": 865640
+    },
+    "shares": {
+     "child": 0.22,
+     "young": 0.24,
+     "midlife": 0.37,
+     "elder": 0.17
+    },
+    "figures": {
+     "child": 2,
+     "young": 2,
+     "midlife": 4,
+     "elder": 2
+    },
+    "median": 37.0
+   },
+   "commute": {
+    "total": 2036800,
+    "counts": {
+     "drove_alone": 752642,
+     "carpool": 81148,
+     "transit": 243442,
+     "walk": 60861,
+     "other": 81147,
+     "home": 817560
+    },
+    "shares": {
+     "drove_alone": 0.37,
+     "carpool": 0.04,
+     "transit": 0.12,
+     "walk": 0.03,
+     "other": 0.04,
+     "home": 0.401
+    },
+    "figures": {
+     "drove_alone": 4,
+     "carpool": 1,
+     "transit": 1,
+     "walk": 0,
+     "other": 0,
+     "home": 4
+    }
+   },
+   "education": {
+    "total": 3513480,
+    "counts": {
+     "no_qualification": 1227135,
+     "certificate": 710446,
+     "diploma": 355223,
+     "bachelors": 736281,
+     "postgraduate": 484395
+    },
+    "shares": {
+     "no_qualification": 0.349,
+     "certificate": 0.202,
+     "diploma": 0.101,
+     "bachelors": 0.21,
+     "postgraduate": 0.138
+    },
+    "bachelors_plus": 0.3474
+   },
+   "nativity": {
+    "total": 4786480,
+    "counts": {
+     "australia": 2661796,
+     "english_speaking": 427789,
+     "other_overseas": 1696895
+    },
+    "shares": {
+     "australia": 0.556,
+     "english_speaking": 0.089,
+     "other_overseas": 0.355
+    },
+    "foreign_born": 0.4439
+   },
+   "specialists": [
+    {
+     "row": "commute",
+     "key": "transit",
+     "share": 0.12,
+     "national": 0.05,
+     "ratio": 2.39
+    },
+    {
+     "row": "nativity",
+     "key": "other_overseas",
+     "share": 0.355,
+     "national": 0.21,
+     "ratio": 1.69
+    }
+   ],
+   "reliable": true
+  },
+  "2GMEL": {
+   "workforce": {
+    "total": 2304960,
+    "counts": {
+     "managers": 304278,
+     "professionals": 643647,
+     "technicians_trades": 277626,
+     "community_personal": 259858,
+     "clerical_admin": 284289,
+     "sales": 184343,
+     "machinery_drivers": 137702,
+     "labourers": 213217
+    },
+    "shares": {
+     "managers": 0.132,
+     "professionals": 0.279,
+     "technicians_trades": 0.12,
+     "community_personal": 0.113,
+     "clerical_admin": 0.123,
+     "sales": 0.08,
+     "machinery_drivers": 0.06,
+     "labourers": 0.093
+    },
+    "figures": {
+     "managers": 3,
+     "professionals": 6,
+     "technicians_trades": 2,
+     "community_personal": 2,
+     "clerical_admin": 2,
+     "sales": 2,
+     "machinery_drivers": 1,
+     "labourers": 2
+    }
+   },
+   "age": {
+    "total": 4802000,
+    "counts": {
+     "child": 1056440,
+     "young": 1152480,
+     "midlife": 1776740,
+     "elder": 816340
+    },
+    "shares": {
+     "child": 0.22,
+     "young": 0.24,
+     "midlife": 0.37,
+     "elder": 0.17
+    },
+    "figures": {
+     "child": 2,
+     "young": 2,
+     "midlife": 4,
+     "elder": 2
+    },
+    "median": 37.0
+   },
+   "commute": {
+    "total": 1920800,
+    "counts": {
+     "drove_alone": 744170,
+     "carpool": 74885,
+     "transit": 187212,
+     "walk": 56164,
+     "other": 74885,
+     "home": 783484
+    },
+    "shares": {
+     "drove_alone": 0.387,
+     "carpool": 0.039,
+     "transit": 0.097,
+     "walk": 0.029,
+     "other": 0.039,
+     "home": 0.408
+    },
+    "figures": {
+     "drove_alone": 4,
+     "carpool": 1,
+     "transit": 1,
+     "walk": 0,
+     "other": 0,
+     "home": 4
+    }
+   },
+   "education": {
+    "total": 3313380,
+    "counts": {
+     "no_qualification": 1210658,
+     "certificate": 700907,
+     "diploma": 350454,
+     "bachelors": 605329,
+     "postgraduate": 446032
+    },
+    "shares": {
+     "no_qualification": 0.365,
+     "certificate": 0.212,
+     "diploma": 0.106,
+     "bachelors": 0.183,
+     "postgraduate": 0.135
+    },
+    "bachelors_plus": 0.3173
+   },
+   "nativity": {
+    "total": 4513880,
+    "counts": {
+     "australia": 2590967,
+     "english_speaking": 406249,
+     "other_overseas": 1516664
+    },
+    "shares": {
+     "australia": 0.574,
+     "english_speaking": 0.09,
+     "other_overseas": 0.336
+    },
+    "foreign_born": 0.426
+   },
+   "specialists": [
+    {
+     "row": "commute",
+     "key": "transit",
+     "share": 0.097,
+     "national": 0.05,
+     "ratio": 1.95
+    },
+    {
+     "row": "nativity",
+     "key": "other_overseas",
+     "share": 0.336,
+     "national": 0.21,
+     "ratio": 1.6
+    }
+   ],
+   "reliable": true
+  },
+  "3007": {
+   "workforce": {
+    "total": 325920,
+    "counts": {
+     "managers": 42124,
+     "professionals": 77483,
+     "technicians_trades": 38434,
+     "community_personal": 46767,
+     "clerical_admin": 39356,
+     "sales": 33176,
+     "machinery_drivers": 19063,
+     "labourers": 29517
+    },
+    "shares": {
+     "managers": 0.129,
+     "professionals": 0.238,
+     "technicians_trades": 0.118,
+     "community_personal": 0.143,
+     "clerical_admin": 0.121,
+     "sales": 0.102,
+     "machinery_drivers": 0.058,
+     "labourers": 0.091
+    },
+    "figures": {
+     "managers": 3,
+     "professionals": 5,
+     "technicians_trades": 2,
+     "community_personal": 3,
+     "clerical_admin": 2,
+     "sales": 2,
+     "machinery_drivers": 1,
+     "labourers": 2
+    }
+   },
+   "age": {
+    "total": 679000,
+    "counts": {
+     "child": 146883,
+     "young": 160236,
+     "midlife": 247030,
+     "elder": 124851
+    },
+    "shares": {
+     "child": 0.216,
+     "young": 0.236,
+     "midlife": 0.364,
+     "elder": 0.184
+    },
+    "figures": {
+     "child": 2,
+     "young": 2,
+     "midlife": 4,
+     "elder": 2
+    },
+    "median": 40.0
+   },
+   "commute": {
+    "total": 271600,
+    "counts": {
+     "drove_alone": 190659,
+     "carpool": 10278,
+     "transit": 12848,
+     "walk": 7709,
+     "other": 10278,
+     "home": 39828
+    },
+    "shares": {
+     "drove_alone": 0.702,
+     "carpool": 0.038,
+     "transit": 0.047,
+     "walk": 0.028,
+     "other": 0.038,
+     "home": 0.147
+    },
+    "figures": {
+     "drove_alone": 7,
+     "carpool": 0,
+     "transit": 1,
+     "walk": 0,
+     "other": 0,
+     "home": 2
+    }
+   },
+   "education": {
+    "total": 468510,
+    "counts": {
+     "no_qualification": 178034,
+     "certificate": 103072,
+     "diploma": 51536,
+     "bachelors": 89017,
+     "postgraduate": 46851
+    },
+    "shares": {
+     "no_qualification": 0.38,
+     "certificate": 0.22,
+     "diploma": 0.11,
+     "bachelors": 0.19,
+     "postgraduate": 0.1
+    },
+    "bachelors_plus": 0.29
+   },
+   "nativity": {
+    "total": 638260,
+    "counts": {
+     "australia": 460600,
+     "english_speaking": 94752,
+     "other_overseas": 82908
+    },
+    "shares": {
+     "australia": 0.722,
+     "english_speaking": 0.148,
+     "other_overseas": 0.13
+    },
+    "foreign_born": 0.2784
+   },
+   "specialists": [
+    {
+     "row": "nativity",
+     "key": "english_speaking",
+     "share": 0.148,
+     "national": 0.09,
+     "ratio": 1.65
+    },
+    {
+     "row": "commute",
+     "key": "home",
+     "share": 0.147,
+     "national": 0.31,
+     "ratio": 0.47
+    },
+    {
+     "row": "nativity",
+     "key": "other_overseas",
+     "share": 0.13,
+     "national": 0.21,
+     "ratio": 0.62
+    }
+   ],
+   "reliable": true
+  },
+  "8ACTE": {
+   "workforce": {
+    "total": 211680,
+    "counts": {
+     "managers": 27514,
+     "professionals": 70855,
+     "technicians_trades": 25104,
+     "community_personal": 23498,
+     "clerical_admin": 33419,
+     "sales": 16669,
+     "machinery_drivers": 4981,
+     "labourers": 9640
+    },
+    "shares": {
+     "managers": 0.13,
+     "professionals": 0.335,
+     "technicians_trades": 0.119,
+     "community_personal": 0.111,
+     "clerical_admin": 0.158,
+     "sales": 0.079,
+     "machinery_drivers": 0.024,
+     "labourers": 0.046
+    },
+    "figures": {
+     "managers": 3,
+     "professionals": 7,
+     "technicians_trades": 2,
+     "community_personal": 2,
+     "clerical_admin": 3,
+     "sales": 2,
+     "machinery_drivers": 0,
+     "labourers": 1
+    }
+   },
+   "age": {
+    "total": 441000,
+    "counts": {
+     "child": 97020,
+     "young": 105840,
+     "midlife": 163170,
+     "elder": 74970
+    },
+    "shares": {
+     "child": 0.22,
+     "young": 0.24,
+     "midlife": 0.37,
+     "elder": 0.17
+    },
+    "figures": {
+     "child": 2,
+     "young": 2,
+     "midlife": 4,
+     "elder": 2
+    },
+    "median": 35.0
+   },
+   "commute": {
+    "total": 176400,
+    "counts": {
+     "drove_alone": 73471,
+     "carpool": 6931,
+     "transit": 8664,
+     "walk": 5199,
+     "other": 6931,
+     "home": 75204
+    },
+    "shares": {
+     "drove_alone": 0.417,
+     "carpool": 0.039,
+     "transit": 0.049,
+     "walk": 0.029,
+     "other": 0.039,
+     "home": 0.426
+    },
+    "figures": {
+     "drove_alone": 4,
+     "carpool": 1,
+     "transit": 1,
+     "walk": 0,
+     "other": 0,
+     "home": 4
+    }
+   },
+   "education": {
+    "total": 304290,
+    "counts": {
+     "no_qualification": 105118,
+     "certificate": 60858,
+     "diploma": 30429,
+     "bachelors": 52559,
+     "postgraduate": 55326
+    },
+    "shares": {
+     "no_qualification": 0.345,
+     "certificate": 0.2,
+     "diploma": 0.1,
+     "bachelors": 0.173,
+     "postgraduate": 0.182
+    },
+    "bachelors_plus": 0.3545
+   },
+   "nativity": {
+    "total": 414540,
+    "counts": {
+     "australia": 290178,
+     "english_speaking": 37309,
+     "other_overseas": 87053
+    },
+    "shares": {
+     "australia": 0.7,
+     "english_speaking": 0.09,
+     "other_overseas": 0.21
+    },
+    "foreign_born": 0.3
+   },
+   "specialists": [
+    {
+     "row": "education",
+     "key": "postgraduate",
+     "share": 0.182,
+     "national": 0.1,
+     "ratio": 1.82
+    },
+    {
+     "row": "workforce",
+     "key": "machinery_drivers",
+     "share": 0.024,
+     "national": 0.062,
+     "ratio": 0.38
+    },
+    {
+     "row": "workforce",
+     "key": "labourers",
+     "share": 0.046,
+     "national": 0.096,
+     "ratio": 0.47
+    }
+   ],
+   "reliable": true
+  },
+  "2008": {
+   "workforce": {
+    "total": 130560,
+    "counts": {
+     "managers": 17451,
+     "professionals": 32099,
+     "technicians_trades": 19106,
+     "community_personal": 14903,
+     "clerical_admin": 16304,
+     "sales": 10572,
+     "machinery_drivers": 7897,
+     "labourers": 12228
+    },
+    "shares": {
+     "managers": 0.134,
+     "professionals": 0.246,
+     "technicians_trades": 0.146,
+     "community_personal": 0.114,
+     "clerical_admin": 0.125,
+     "sales": 0.081,
+     "machinery_drivers": 0.06,
+     "labourers": 0.094
+    },
+    "figures": {
+     "managers": 3,
+     "professionals": 5,
+     "technicians_trades": 3,
+     "community_personal": 2,
+     "clerical_admin": 2,
+     "sales": 2,
+     "machinery_drivers": 1,
+     "labourers": 2
+    }
+   },
+   "age": {
+    "total": 272000,
+    "counts": {
+     "child": 59840,
+     "young": 65280,
+     "midlife": 100640,
+     "elder": 46240
+    },
+    "shares": {
+     "child": 0.22,
+     "young": 0.24,
+     "midlife": 0.37,
+     "elder": 0.17
+    },
+    "figures": {
+     "child": 2,
+     "young": 2,
+     "midlife": 4,
+     "elder": 2
+    },
+    "median": 40.0
+   },
+   "commute": {
+    "total": 108800,
+    "counts": {
+     "drove_alone": 70322,
+     "carpool": 4083,
+     "transit": 5103,
+     "walk": 3062,
+     "other": 4082,
+     "home": 22148
+    },
+    "shares": {
+     "drove_alone": 0.646,
+     "carpool": 0.038,
+     "transit": 0.047,
+     "walk": 0.028,
+     "other": 0.038,
+     "home": 0.204
+    },
+    "figures": {
+     "drove_alone": 7,
+     "carpool": 0,
+     "transit": 1,
+     "walk": 0,
+     "other": 0,
+     "home": 2
+    }
+   },
+   "education": {
+    "total": 187680,
+    "counts": {
+     "no_qualification": 71318,
+     "certificate": 41290,
+     "diploma": 20645,
+     "bachelors": 35659,
+     "postgraduate": 18768
+    },
+    "shares": {
+     "no_qualification": 0.38,
+     "certificate": 0.22,
+     "diploma": 0.11,
+     "bachelors": 0.19,
+     "postgraduate": 0.1
+    },
+    "bachelors_plus": 0.29
+   },
+   "nativity": {
+    "total": 255680,
+    "counts": {
+     "australia": 201589,
+     "english_speaking": 22538,
+     "other_overseas": 31553
+    },
+    "shares": {
+     "australia": 0.788,
+     "english_speaking": 0.088,
+     "other_overseas": 0.123
+    },
+    "foreign_born": 0.2116
+   },
+   "specialists": [
+    {
+     "row": "nativity",
+     "key": "other_overseas",
+     "share": 0.123,
+     "national": 0.21,
+     "ratio": 0.59
+    },
+    {
+     "row": "commute",
+     "key": "home",
+     "share": 0.204,
+     "national": 0.31,
+     "ratio": 0.66
+    }
+   ],
+   "reliable": true
+  },
+  "3017": {
+   "workforce": {
+    "total": 84480,
+    "counts": {
+     "managers": 11049,
+     "professionals": 20324,
+     "technicians_trades": 10081,
+     "community_personal": 12267,
+     "clerical_admin": 10323,
+     "sales": 6694,
+     "machinery_drivers": 6000,
+     "labourers": 7742
+    },
+    "shares": {
+     "managers": 0.131,
+     "professionals": 0.241,
+     "technicians_trades": 0.119,
+     "community_personal": 0.145,
+     "clerical_admin": 0.122,
+     "sales": 0.079,
+     "machinery_drivers": 0.071,
+     "labourers": 0.092
+    },
+    "figures": {
+     "managers": 3,
+     "professionals": 5,
+     "technicians_trades": 2,
+     "community_personal": 3,
+     "clerical_admin": 2,
+     "sales": 2,
+     "machinery_drivers": 1,
+     "labourers": 2
+    }
+   },
+   "age": {
+    "total": 176000,
+    "counts": {
+     "child": 37375,
+     "young": 46888,
+     "midlife": 62857,
+     "elder": 28880
+    },
+    "shares": {
+     "child": 0.212,
+     "young": 0.266,
+     "midlife": 0.357,
+     "elder": 0.164
+    },
+    "figures": {
+     "child": 2,
+     "young": 3,
+     "midlife": 3,
+     "elder": 2
+    },
+    "median": 34.0
+   },
+   "commute": {
+    "total": 70400,
+    "counts": {
+     "drove_alone": 55423,
+     "carpool": 2699,
+     "transit": 3373,
+     "walk": 2024,
+     "other": 2698,
+     "home": 4183
+    },
+    "shares": {
+     "drove_alone": 0.787,
+     "carpool": 0.038,
+     "transit": 0.048,
+     "walk": 0.029,
+     "other": 0.038,
+     "home": 0.059
+    },
+    "figures": {
+     "drove_alone": 8,
+     "carpool": 0,
+     "transit": 1,
+     "walk": 0,
+     "other": 0,
+     "home": 1
+    }
+   },
+   "education": {
+    "total": 121440,
+    "counts": {
+     "no_qualification": 48070,
+     "certificate": 27830,
+     "diploma": 13915,
+     "bachelors": 24035,
+     "postgraduate": 7590
+    },
+    "shares": {
+     "no_qualification": 0.396,
+     "certificate": 0.229,
+     "diploma": 0.115,
+     "bachelors": 0.198,
+     "postgraduate": 0.062
+    },
+    "bachelors_plus": 0.2604
+   },
+   "nativity": {
+    "total": 165440,
+    "counts": {
+     "australia": 138485,
+     "english_speaking": 14838,
+     "other_overseas": 12117
+    },
+    "shares": {
+     "australia": 0.837,
+     "english_speaking": 0.09,
+     "other_overseas": 0.073
+    },
+    "foreign_born": 0.1629
+   },
+   "specialists": [
+    {
+     "row": "commute",
+     "key": "home",
+     "share": 0.059,
+     "national": 0.31,
+     "ratio": 0.19
+    },
+    {
+     "row": "nativity",
+     "key": "other_overseas",
+     "share": 0.073,
+     "national": 0.21,
+     "ratio": 0.35
+    }
+   ],
+   "reliable": true
+  }
+ }
+}
