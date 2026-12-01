@@ -211,9 +211,11 @@ function sa2Table(m, data) {
   const rows = data.rows.filter((r) => want.has(r[col.geoid])).sort((a, b) => (b[col.population] || 0) - (a[col.population] || 0));
   if (!rows.length) return `<p class="muted cv-note">None of ${esc(c.name)}'s ${want.size} SA2 areas is in the small-area table.</p>`;
   const maxPop = rows[0][col.population] || 1;
+  // A city in more than one state (Albury–Wodonga, Gold Coast–Tweed Heads) tags each SA2 with its state.
+  const multi = (c.states || []).length > 1;
   const dens = (v) => (v == null || !Number.isFinite(v) ? "–" : v >= 10 ? int(v) : v.toFixed(1));
   const row = (r, k) => `<div class="cv-cr" role="row"${k >= SA2_SHOWN ? " data-ct-more hidden" : ""}>
-      <span role="cell" class="cv-cn" title="SA2 ${esc(r[col.geoid])}">${esc(r[col.name])}${bar((r[col.population] || 0) / maxPop, "var(--sc, #c9a45c)")}</span>
+      <span role="cell" class="cv-cn" title="SA2 ${esc(r[col.geoid])}">${esc(r[col.name])}${multi && r[col.state] ? ` <small class="cv-st">${esc(r[col.state])}</small>` : ""}${bar((r[col.population] || 0) / maxPop, "var(--gold, #c9a45c)")}</span>
       <span role="cell">${r[col.population] != null ? compact(r[col.population]) : "–"}</span><span role="cell">${dens(r[col.density])}</span>
       <span role="cell">${money(r[col.income])}</span></div>`;
   const more = rows.length - Math.min(SA2_SHOWN, rows.length);
