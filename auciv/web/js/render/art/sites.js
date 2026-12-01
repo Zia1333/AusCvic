@@ -119,7 +119,8 @@ export function drawFort(ctx, kind, x, y, size, { tier = "base", joint = false, 
 export const AU_BASE_KINDS = {
   army: { name: "Army base", pad: "rgba(96,108,58,.75)", roof: "#5f6b3a", wall: "#d9cfb4" },
   navy: { name: "Navy base", pad: "rgba(34,64,106,.62)", roof: "#2b4a74", wall: "#dcd8cc" },
-  air: { name: "Air Force base", pad: "rgba(58,106,168,.55)", roof: "#4f7fb4", wall: "#d8dce0" },
+  // slate, matching the Military charts' Air Force tone (#8a9bb0), so Navy and Air Force are not both blue
+  air: { name: "Air Force base", pad: "rgba(110,124,142,.55)", roof: "#8a9bb0", wall: "#d8dce0" },
   joint: { name: "Joint base", pad: "rgba(96,92,110,.6)", roof: "#5a5f6e", wall: "#ddd4c0" },
 };
 const AU_BASE_BOX = { x0: -1.25, y0: -1.3, x1: 1.25, y1: 1.15 };
@@ -268,7 +269,7 @@ function paintBaseAU(g, upx, kind, dry = false) {
 // Three or more bases in one hex draw as one neutral compound (a low office and a bare flagpole) on a plain plinth.
 // The plinth's rim is Joint gold when the branches are mixed, else that branch's tone. A count badge ("×6") and one ≈
 // chip are drawn by the layer in screen space (drawCountBadge, drawApproxChip).
-const CLUSTER_RIM = { army: "#5f6b3a", navy: "#2b4a74", air: "#4f7fb4", joint: "#e6c46a" };
+const CLUSTER_RIM = { army: "#5f6b3a", navy: "#2b4a74", air: "#8a9bb0", joint: "#e6c46a" };
 
 /** A base cluster glyph; kind = the members' one fort kind, or "joint" when mixed. size = glyph width (user units). */
 export function drawBaseCluster(ctx, kind, x, y, size) {

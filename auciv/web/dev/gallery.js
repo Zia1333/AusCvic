@@ -1285,7 +1285,7 @@ function renderSitesAU() {
     "The AU M4 site glyphs at the four zoom tiers and the size the map uses (<code>SITE_RULES</code>). " +
     "<b>Defence bases</b> (<code>render/art/sites.js drawBaseAU</code>): one generic glyph per base, by branch only, as " +
     "military.json allows: a fenced compound with a low office and a bare flagpole, and one plain civil cue (Army: barrack " +
-    "blocks round a parade square; Navy: a wharf with bollards; Air Force: a runway strip, hangar and windsock; Joint: a " +
+    "blocks round a parade square; Navy: a wharf with bollards; Air Force: a runway strip, hangar and windsock, in slate #8a9bb0 as in the Military charts; Joint: a " +
     "gold-ringed pad with a three-band service key). No weapons, ships, aircraft, flags, roundels, badges or other insignia, " +
     "and no size or tier variants. <b>Ports</b> by throughput tier in metric tonnes (<code>portTier</code>: 100 Mt+, 25–100 Mt, " +
     "under 25 Mt); with <code>tons</code> null (no open tonnage by port) every AU port is drawn at the fixed \"major port\" " +
