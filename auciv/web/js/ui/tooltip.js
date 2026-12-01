@@ -2,6 +2,7 @@ import { esc, int, popShort, compact } from "../format.js";
 import { lensValueText, nationalText } from "./lenses.js";
 import { glyph } from "./icon.js";
 import { FOREIGN } from "../world.js";
+import { cityOfficial } from "../app/locale.js";
 
 const el = () => document.getElementById("tooltip");
 
@@ -65,7 +66,8 @@ function auResourceLines(res, typeById) {
   return out;
 }
 
-export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
+/** extra: more HTML lines for the hex (map-layer sites in it, e.g. an airport under a mine icon). */
+export function showCellTooltip(mx, my, w, i, lens, showResources = true, extra = []) {
   const raw = w.raw;
   const lines = [];
   const city = w.cityByCell.get(i);
@@ -124,6 +126,7 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
     }
     if (res.length > 4) lines.push(`<span class="muted">+${res.length - 4} more</span>`);
   }
+  if (extra?.length) lines.push(...extra);
   if (city) lines.push(`<span class="muted">Click to open the city</span>`);
   else if (o >= 0) lines.push(`<span class="muted">Click to open ${esc(raw.states[o].name)}</span>`);
   show(mx, my, lines.join("<br>"));
@@ -140,7 +143,8 @@ export function showHtmlTooltip(mx, my, content) {
 }
 
 export function showCityTooltip(mx, my, city) {
-  show(mx, my, `<b>${esc(city.full)}</b><br><span class="muted">Click to open the city</span>`);
+  // The short official form, as in the City View header ("Greater Sydney · GCCSA"); the full ABS name is in the panel.
+  show(mx, my, `<b>${esc(cityOfficial(city))}</b><br><span class="muted">Click to open the city</span>`);
 }
 
 function show(mx, my, html) {

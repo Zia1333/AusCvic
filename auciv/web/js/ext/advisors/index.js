@@ -7,6 +7,7 @@
 // ctx = {app, data, el, link, params, on(name, fn), bubbles(id, opts), tip, setResourceFilter, setShowResources,
 //        switchTo(id, params)} — everything registered through ctx is undone when the view goes away.
 import { buildData } from "./core/data.js";
+import { buildDataAU } from "./core/dataAu.js";
 import { createLinker, createBubbles, createMapTip } from "./core/link.js";
 import { emblem } from "./core/emblems.js";
 import { frameNation } from "./core/frame.js";
@@ -35,18 +36,28 @@ const HAS = {
 // AU: advisors whose dashboards still hold the US build's measures and wording (metros, counties, BEA, ACS) or need
 // data that is not built yet. They stay in the council as "coming in a later milestone" cards, with the reason,
 // instead of opening a US or empty dashboard (CLAUDE.md milestones: SA2 data M2, resources M3, advisors M4).
-const LATER_AU = {
-  economy: "Needs GDP by industry for cities (milestone M3); the dashboard is rebuilt for Australia with the advisors (M4).",
-  people: "Needs the SA2 small-area data (milestone M2): density, age and birthplace by area.",
-  prosperity: "Needs the SA2 small-area data (milestone M2): incomes, rents and house prices by area.",
-  knowledge: "Needs the SA2 small-area data (milestone M2): degrees and the science workforce by area.",
-  explorer: "Needs the SA2 small-area data (milestone M2) to slice states, cities and areas together.",
-  energy: "Needs the mapped mines and power stations (milestone M3).",
-  commerce: "Needs ports, airports and freight (milestone M4).",
-  culture: "Needs heritage places and wonders (M3) and the faith and wellbeing lenses (M2).",
-  military: "No public Defence estate data has been found for Australia yet.",
-};
+// (All ten are built for Australia since M4; an advisor whose file is missing is left out by HAS instead.)
+const LATER_AU = {};
 const laterReason = (id) => (L().region === "au" ? LATER_AU[id] || null : null);
+
+// The Australian dashboards (views/au/) replace the US ones in an AU build; Land and the Explorer are shared.
+const AU_VIEW = {
+  energy: () => import("./views/au/energy.js"), economy: () => import("./views/au/economy.js"),
+  people: () => import("./views/au/people.js"), prosperity: () => import("./views/au/prosperity.js"),
+  knowledge: () => import("./views/au/knowledge.js"), culture: () => import("./views/au/culture.js"),
+  commerce: () => import("./views/au/commerce.js"), military: () => import("./views/au/military.js"),
+};
+// AU wording for the council cards and titles.
+const AU_BLURB = {
+  energy: "Power stations, storage and LNG, and the mines and what lies underground.",
+  economy: "Who makes what: GDP by industry and the cities that lead it.",
+  people: "Where people live, where they are moving, how old and where they were born.",
+  prosperity: "Incomes, rents, house prices, disadvantage and who is out of work.",
+  knowledge: "Degrees, knowledge precincts and the science workforce.",
+  military: "Defence bases by state and service, and where veterans live.",
+  commerce: "Airports and air routes, the major seaports and the key freight routes.",
+  culture: "World Heritage, faith and health, and the disasters places endure.",
+};
 
 export const ADVISORS = [
   { id: "energy", name: "Energy & Resources", role: "Minister of Power", color: "#d98a2b", dark: "#3a1f08", blurb: "Where the power comes from, and what lies underground.", load: () => import("./views/energy.js") },
@@ -61,6 +72,7 @@ export const ADVISORS = [
   { id: "explorer", name: "Explorer", role: "Cartographer", color: "#9a7bc9", dark: "#1e1236", blurb: "Slice and dice every number: any level, any columns, any chart.", load: () => import("./views/explorer.js") },
 ];
 // The advisors this data build supports (set in install()); every lookup goes through these.
+const auAdvisor = (a) => ({ ...a, blurb: AU_BLURB[a.id] || a.blurb, load: AU_VIEW[a.id] || a.load });
 let avail = ADVISORS;
 let byId = new Map(ADVISORS.map((a) => [a.id, a]));
 // The council picker groups its advisors (any advisor not listed here is added to the last group).
@@ -68,7 +80,7 @@ const COUNCIL = (() => {
   const g = [
     { label: "Wealth and work", ids: ["economy", "prosperity", "commerce", "energy"] },
     { label: "People and land", ids: ["people", "knowledge", "culture", "land"] },
-    { label: "Defense", ids: ["military"] },
+    { get label() { return L().region === "au" ? "Defence" : "Defense"; }, ids: ["military"] },
     { label: "Your own questions", ids: ["explorer"] },
   ];
   const listed = new Set(g.flatMap((x) => x.ids));
@@ -88,11 +100,13 @@ function injectCss() {
 }
 
 export function install(app) {
-  avail = ADVISORS.filter((a) => {
+  const au = L().region === "au";
+  const list = au ? ADVISORS.map(auAdvisor) : ADVISORS;
+  avail = list.filter((a) => {
     if (laterReason(a.id)) return false;
     try { return HAS[a.id] ? !!HAS[a.id](app) : true; } catch { return false; }
   });
-  const later = ADVISORS.filter((a) => laterReason(a.id));
+  const later = list.filter((a) => laterReason(a.id));
   byId = new Map(avail.map((a) => [a.id, a]));
   if (!avail.length) {
     app.advisors = { list: [], open() {}, get current() { return null; }, data: () => null, ensureData: () => Promise.resolve(null) };
@@ -115,7 +129,11 @@ export function install(app) {
   const tip = createMapTip();
   const canvas = document.getElementById("map");
 
-  const ensureData = () => (dataP ??= app.loadCounties().catch(() => null).then(() => (data = buildData(app))));
+  // AU: the city Census shares (citizens.json) join the SA2 table in the data model.
+  const ensureData = () => (dataP ??= Promise.all([
+    app.loadCounties().catch(() => null),
+    au ? app.loadData("citizens").catch(() => null) : null,
+  ]).then(() => (data = au ? buildDataAU(app) : buildData(app))));
 
   // --- top-bar button ---------------------------------------------------------------------------------------------
   const btn = app.ui.addTopButton({
@@ -139,10 +157,10 @@ export function install(app) {
       <div class="adv-grip" aria-hidden="true"></div>
       <header class="adv-head">
         <button type="button" class="adv-council-btn" data-adv="council" title="All advisors">${icon("g-people", "👥", { size: 14 })}<span>Council</span></button>
-        <nav class="adv-tabs" role="tablist" aria-label="Advisors">${avail.map((a) => `<button type="button" role="tab" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
+        <nav class="adv-tabs" role="tablist" aria-label="Advisors">${avail.map((a) => `<button type="button" role="tab" id="adv-tab-${a.id}" aria-controls="adv-panel" data-adv="${a.id}" aria-selected="false" title="${esc(`${a.name}: ${a.role}`)}" style="--adv:${a.color}">${emblem(a, 30)}<span class="sr-only">${esc(a.name)}</span></button>`).join("")}</nav>
         <button type="button" class="icon-btn adv-close" aria-label="Close the advisors (Esc)" title="Close (Esc)">${icon("close", "✕", { size: 12 })}</button>
       </header>
-      <div class="adv-main" tabindex="-1"></div>`;
+      <div class="adv-main" id="adv-panel" role="tabpanel" tabindex="-1" aria-label="Council of advisors"></div>`;
     dock.appendChild(root);
     root.addEventListener("click", (e) => {
       const t = e.target.closest("button");
@@ -194,6 +212,9 @@ export function install(app) {
     // middle of the usable area in the middle). With `at=` in the hash, keep exactly the camera the link names.
     const cam = app.cam;
     const held = hashAt && !cam.moving ? { x: cam.x, y: cam.y, scale: cam.scale } : null;
+    // Keyboard focus: opening from the top-bar button, or switching from inside the dock (a council card or tab that is
+    // about to be replaced), lands on the selected tab, so keyboard users are taken into the dashboard.
+    const hadFocus = document.activeElement === btn || !!dock?.contains(document.activeElement) || document.activeElement === document.body;
     const root = shell();
     if (held && cam.moving) {
       cam.stop();
@@ -211,6 +232,11 @@ export function install(app) {
       b.tabIndex = on || (!adv && b === root.querySelector(".adv-tabs [role=tab]")) ? 0 : -1;
     });
     root.querySelector(".adv-council-btn").setAttribute("aria-pressed", String(!adv));
+    if (hadFocus && !fromHash) (root.querySelector('.adv-tabs [aria-selected="true"]') || root.querySelector(".adv-council-btn"))?.focus({ preventScroll: true });
+    // The panel is labelled by the selected tab (or names the council when no advisor is chosen).
+    const panel = root.querySelector(".adv-main");
+    if (adv) { panel.setAttribute("aria-labelledby", `adv-tab-${adv.id}`); panel.removeAttribute("aria-label"); }
+    else { panel.removeAttribute("aria-labelledby"); panel.setAttribute("aria-label", "Council of advisors"); }
     teardownView();
     // Every advisor is national in scope: frame the whole country beside the dock when one opens (or the council
     // first appears), not when the same advisor is re-shown with new parameters. An advisor restored from a hash
@@ -390,6 +416,8 @@ export function install(app) {
         const d = dock, root = d?.querySelector(".adv-root");
         dock = null;
         if (!d || !root) return;
+        // Closing with focus inside the dock returns it to the button that opens the advisors.
+        if (root.contains(document.activeElement)) (btn?.offsetParent ? btn : document.getElementById("btn-more") || btn)?.focus({ preventScroll: true });
         root.remove();
         d.classList.remove("adv-dock");
         if (!d.children.length) app.ui.undock("left");

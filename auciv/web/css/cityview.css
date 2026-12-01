@@ -29,6 +29,7 @@
 }
 .cv-dock .cv-grip { display: none; }
 .cv-dock :focus:not(:focus-visible) { outline: none; }
+.cv-dock [data-sec]:focus { outline: none; } /* a section focused by its link (screen readers); not interactive itself */
 
 .cv-head { position: relative; padding: 14px 18px 12px 22px; background: linear-gradient(180deg, rgba(255,235,190,.06), transparent); }
 .cv-ribbon {
@@ -281,7 +282,7 @@
 .cv-cz-k em { font-style: normal; font-size: 8px; }
 .cv-cz-k em.up { color: #9be88f; }
 .cv-cz-k em.down { color: #ff9a8a; }
-.cv-cz-k.zero { opacity: .55; }
+.cv-cz-k.zero { opacity: .8; font-style: italic; } /* dimmed, still WCAG AA */
 .cv-cz-k.lit { color: var(--gold-bright); }
 
 /* ---------- districts ---------- */
