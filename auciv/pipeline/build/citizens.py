@@ -270,6 +270,8 @@ def check(web_dir: Path) -> list[tuple[str, str]]:
         return [("FAIL", f"citizens.json: invalid JSON ({exc})")]
     if not isinstance(doc, dict):
         return [("FAIL", "citizens.json: top level is not an object")]
+    if "abs_census_gcp_2021" in (doc.get("sources") or []):
+        return [("NOTE", "citizens.json: Australian (Census 2021) file, checked by au_m1")]
     for k in ("version", "vintage", "year", "sources", "figures", "groups", "national", "cities"):
         if k not in doc:
             bad(f"missing key {k!r}")

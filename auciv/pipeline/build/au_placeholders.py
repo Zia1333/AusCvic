@@ -22,11 +22,11 @@ from .states import label_anchor
 from .yields import YIELDS
 
 REQUIRES = ["_world", "abs_ste_2021"]
-PRODUCES = ["states.json", "nation.json", "cities.json", "lenses.json", "resources.json"]
+PRODUCES = ["lenses.json", "resources.json"]  # cities, states, nation and citizens: au_m1.py (M1)
 REGIONS = {"au"}
 
 # Written only by US builders; an AU build must not leave them behind.
-US_ONLY_FILES = ["counties.json", "citizens.json", "districts.json", "infrastructure.json", "trade.json",
+US_ONLY_FILES = ["counties.json", "districts.json", "infrastructure.json", "trade.json",
                  "military.json", "wonders.json", "disasters.json"]
 PCT_KEYS = ["forest", "crop", "grass", "shrub", "wetland", "developed"]
 PENDING = "ABS Census 2021 (pending: milestone M1)"
@@ -81,10 +81,6 @@ def build() -> None:
     world = load_interim("_world")
     if world.get("region") != "au":
         raise RuntimeError(f"_world is for region {world.get('region', 'us')!r}; rebuild world for AU first")
-    states = state_rows(world, load_interim("abs_ste_2021")["states"])
-    write_web("states.json", states)
-    write_web("nation.json", nation_doc())
-    write_web("cities.json", [])
     write_web("lenses.json", {"vintage": "No lenses yet (small-area data: milestone M2)", "groups": [], "lenses": []})
     write_web("resources.json", {
         "types": [], "items": [],
@@ -96,5 +92,4 @@ def build() -> None:
         if p.exists():
             p.unlink()
             removed.append(name)
-    print(f"    {len(states)} states and territories (statistics null until M1); placeholders for cities, nation, "
-          f"lenses, resources" + (f"; removed US-only {', '.join(removed)}" if removed else ""))
+    print("    placeholders for lenses and resources" + (f"; removed US-only {', '.join(removed)}" if removed else ""))
