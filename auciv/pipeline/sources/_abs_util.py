@@ -85,19 +85,34 @@ def datapack_tables(path: Path, tables: list[str]) -> dict[str, dict[str, float]
     """{geography code: {column: value}} for the named tables (e.g. "G01", "G04A", "W09A") of a DataPack zip.
 
     Files are matched on the table id (`_G04A_`), since their full names differ between packs. The first column is
-    the geography key (`GCCSA_CODE_2021`, `SUA_CODE_2021`, `POW_SA2_CODE_2021` …)."""
+    the geography key (`GCCSA_CODE_2021`, `SUA_CODE_2021`, `POW_SA2_CODE_2021` …). Column names shared by two
+    of the requested tables are returned as "<table>:<column>"."""
     out: dict[str, dict[str, float]] = {}
     with zipfile.ZipFile(path) as z:
+        files = {}
         for t in tables:
             names = [n for n in z.namelist() if n.endswith(".csv") and f"_{t}_" in Path(n).name]
             if len(names) != 1:
                 raise ValueError(f"{path.name}: expected one CSV for table {t}, found {names}")
-            with z.open(names[0]) as f:
+            files[t] = names[0]
+        headers = {}
+        for t, name in files.items():
+            with z.open(name) as f:
+                headers[t] = next(csv.reader(io.TextIOWrapper(f, encoding="utf-8-sig")))[1:]
+        seen: dict[str, int] = {}
+        for h in headers.values():
+            for c in h:
+                seen[c] = seen.get(c, 0) + 1
+        for t, name in files.items():
+            # A column name used by more than one of the tables (P_Tot_Tot is in G09H, G54D and G60B) is kept as
+            # "<table>:<column>", so one table's totals never overwrite another's.
+            keys = [f"{t}:{c}" if seen[c] > 1 else c for c in headers[t]]
+            with z.open(name) as f:
                 rows = csv.reader(io.TextIOWrapper(f, encoding="utf-8-sig"))
-                header = next(rows)
+                next(rows)
                 for row in rows:
                     rec = out.setdefault(row[0], {})
-                    for k, v in zip(header[1:], row[1:]):
+                    for k, v in zip(keys, row[1:]):
                         x = num(v)
                         if x is not None:
                             rec[k] = x

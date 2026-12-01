@@ -287,7 +287,7 @@ def build() -> None:
     }
 
     # citizens
-    national = au_census.citizens(gcp["aus"]["AUS"], None)
+    national = au_census.citizens(gcp["aus"]["AUS"], None, "Australia")
     citizens = {
         "version": 1, "vintage": f"Census {CENSUS_YEAR}", "year": CENSUS_YEAR, "sources": ["abs_census_gcp_2021"],
         "figures": dict(au_census.FIGURES), "rows": au_census.ROWS, "groups": au_census.groups_doc(),
@@ -297,8 +297,8 @@ def build() -> None:
                          f"strongest first) or at most {SPECIALIST_LOW}× (up to {MAX_LOW}) the Australian share; "
                          f"categories under {MIN_SHARE:.0%} both here and nationally are skipped."},
         "national": national,
-        "cities": {c["id"]: au_census.citizens(gcp["gccsa" if c["kind"] == "gccsa" else "sua"][c["id"]], national)
-                   for c in cities},
+        "cities": {c["id"]: au_census.citizens(gcp["gccsa" if c["kind"] == "gccsa" else "sua"][c["id"]], national,
+                                               c["id"]) for c in cities},
     }
 
     write_web("cities.json", cities)
@@ -332,7 +332,7 @@ def check(web_dir) -> list[tuple[str, str]]:
     ids = {c["id"] for c in json.loads(cp.read_text())} if cp.exists() else set()
     if ids and set(doc.get("cities") or {}) != ids:
         out.append(("FAIL", "citizens.json: cities differ from cities.json ids"))
-    bad = []
+    bad, incomplete, zeros = [], [], []
     for cid, row in [("national", doc.get("national")), *(doc.get("cities") or {}).items()]:
         for name, keys in want.items():
             r = (row or {}).get(name)
@@ -341,10 +341,22 @@ def check(web_dir) -> list[tuple[str, str]]:
             if list(r.get("counts", {})) != keys or r.get("total") != sum(r["counts"].values()) or (
                     name in au_census.FIGURES and sum(r.get("figures", {}).values()) != au_census.FIGURES[name]):
                 bad.append(f"{cid}.{name}")
+            b = r.get("base")
+            # completeness: the counted total must match the row's published universe (catches column mix-ups)
+            if not (isinstance(b, (int, float)) and b > 0 and abs(r["total"] / b - 1) <= au_census.BASE_TOLERANCE):
+                incomplete.append(f"{cid}.{name} {r.get('total')}/{b}")
+            if isinstance(b, (int, float)) and b > 10_000 and any(v == 0 for v in r["counts"].values()):
+                zeros.append(f"{cid}.{name}")
         if cid != "national" and (row or {}).get("reliable") is not True:
             bad.append(f"{cid}.reliable")
     if bad:
         out.append(("FAIL", f"citizens.json: bad rows {bad[:6]}"))
+    if incomplete:
+        out.append(("FAIL", f"citizens.json: row totals more than {au_census.BASE_TOLERANCE:.0%} off their population "
+                            f"base: {incomplete[:6]}"))
+    if zeros:
+        out.append(("FAIL", f"citizens.json: a category is exactly 0 in an area of over 10,000 people: {zeros[:6]}"))
     if not any(lvl == "FAIL" for lvl, _ in out):
-        out.append(("PASS", f"citizens.json (AU): {len(doc.get('cities') or {})} cities, Census 2021 categories"))
+        out.append(("PASS", f"citizens.json (AU): {len(doc.get('cities') or {})} cities, Census 2021 categories; every "
+                            f"row within {au_census.BASE_TOLERANCE:.0%} of its population base"))
     return out

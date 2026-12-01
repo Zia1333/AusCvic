@@ -84,7 +84,10 @@ class AbsCensusWpp2021(Source):
             missing = [c for c in cols if c not in rec]
             if missing:
                 raise ValueError(f"W09 row {code} lacks {missing}")
-            sa2[code] = [int(rec[c]) for c in cols] + [int(rec.get("Tot_P", 0))]
+            total = rec.get("Tot_P", rec.get("W09B:Tot_P"))
+            if total is None:
+                raise ValueError(f"W09 row {code} lacks Tot_P")
+            sa2[code] = [int(rec[c]) for c in cols] + [int(total)]
         print(f"    {len(sa2)} place-of-work SA2 rows")
         return {"vintage": "Census 2021 (WPP DataPack, SA2, table W09)", "_files": [WPP_FILE],
                 "divisions": WPP_DIVISIONS, "sa2": sa2}

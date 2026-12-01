@@ -58,9 +58,13 @@ def census_record():
     for _, _, _, cols in sum(au_census.GROUPS.values(), []):
         for c in cols:
             r.setdefault(c, 1)
-    r.update({f"P_Tot_{b}": 20 for b in au_census.AGE_BANDS_25})
+    r.update({f"G49B:P_Tot_{b}": 20 for b in au_census.AGE_BANDS_25})
+    r.update({f"P_Lev_Edu_{k}_{b}": 0 for k in ("IDes", "NS") for b in au_census.AGE_BANDS_25})
     r.update({c: 30 for c in au_census.PERSONS_25})
-    r.update({"P_Australia_Tot": 600, "P_Tot_Tot": 1000, "P_COB_NS_Tot": 100})
+    r.update({"P_Australia_Tot": 600, "P_COB_NS_Tot": 100, "P_Tot_Occu_ID_NS": 0, "Did_not_go_to_work_P": 0,
+              "Method_travel_to_work_ns_P": 0, "Birthplace_Australia_P": 600, "Birthplace_Elsewhere_P": 300})
+    r.update({f"P_{c}_Tot": 0 for c in au_census.G09_OTHER})
+    r["P_Elsewhere_Tot"] = 300 - len(au_census.MESC)
     return r
 
 
@@ -84,13 +88,37 @@ class CensusTest(unittest.TestCase):
         self.assertEqual(row["total"], 900)
         self.assertAlmostEqual(row["foreign_born"], 300 / 900, places=4)
 
-    def test_citizens_row(self):
-        nat = au_census.citizens(census_record(), None)
-        self.assertNotIn("reliable", nat)
-        city = au_census.citizens(census_record(), nat)
-        self.assertIs(city["reliable"], True)
-        self.assertEqual(city["specialists"], [])
-        self.assertEqual(sum(city["workforce"]["figures"].values()), 20)
+    def test_rows_and_guards(self):
+        rec = census_record()
+        wf = au_census.citizen_row(rec, "workforce")
+        self.assertEqual(sum(wf["figures"].values()), 20)
+        self.assertEqual(wf["base"], 500)  # G43 employed minus occupation not stated
+        # the synthetic workforce counts (8) are nowhere near the employed base (500): the build refuses the row
+        with self.assertRaises(ValueError):
+            au_census.citizens(rec, None, "test")
+        rec["P_Australia_Tot"] = 700  # nativity now disagrees with the G01 birthplace split too
+        with self.assertRaises(ValueError):
+            au_census.verify(rec, {**{k: None for k in au_census.GROUPS},
+                                   "nativity": au_census.citizen_row(rec, "nativity")}, "test")
+
+
+class DatapackTest(unittest.TestCase):
+    def test_shared_column_names_are_scoped_by_table(self):
+        """P_Tot_Tot is in G09H (all persons) and G60B (employed): neither may overwrite the other."""
+        import tempfile
+        import zipfile
+        from pipeline.sources._abs_util import datapack_tables
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "pack.zip"
+            with zipfile.ZipFile(p, "w") as z:
+                z.writestr("x/2021Census_G09H_AUST_SUA.csv", "SUA_CODE_2021,P_Tot_Tot,P_COB_NS_Tot\n2008,1000,50\n")
+                z.writestr("x/2021Census_G60B_AUST_SUA.csv", "SUA_CODE_2021,P_Tot_Tot,P_Tot_Managers\n2008,400,60\n")
+            rec = datapack_tables(p, ["G09H", "G60B"])["2008"]
+        self.assertEqual(rec["G09H:P_Tot_Tot"], 1000)
+        self.assertEqual(rec["G60B:P_Tot_Tot"], 400)
+        self.assertNotIn("P_Tot_Tot", rec)  # an unscoped read of a shared name fails loudly
+        self.assertEqual((rec["P_COB_NS_Tot"], rec["P_Tot_Managers"]), (50, 60))
 
 
 class SmallParsersTest(unittest.TestCase):
