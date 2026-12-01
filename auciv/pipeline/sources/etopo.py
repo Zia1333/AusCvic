@@ -30,7 +30,7 @@ class Etopo(Source):
         title="ETOPO1 global relief model",
         publisher="NOAA National Centers for Environmental Information (via ERDDAP)",
         homepage="https://www.ncei.noaa.gov/products/etopo-global-relief-model",
-        license="Public domain (U.S. Government work)",
+        license="Public domain (US Government work)",
         description="Land elevation and ocean depth, sampled every ~9 km. Each hex's relief (flat, hills, mountains, "
         "peaks) comes from the mean and roughness (standard deviation) of the land samples inside it.",
         used_for=["Relief (hills, mountains)", "Hill-shading", "Ocean depth"],

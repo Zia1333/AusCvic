@@ -7,9 +7,9 @@ The US builders (cities, states, lenses, resources, counties and the optional ma
 * states.json: the 8 states and territories with names, postal abbreviations, label anchors and land-cover shares
   from world.json; every statistic null until M1 (ABS Census 2021);
 * nation.json: the economic shape with null values; the five yield definitions, marked pending;
-* cities.json `[]`, lenses.json with no lenses, resources.json with no types or items;
+* resources.json with no types or items (lenses.json and counties.json: au_lenses.py, M2);
 
-and removes US-only files (counties.json and the optional layers) left in web/data by an earlier US build, so the
+and removes US-only files (the optional layers) left in web/data by an earlier US build, so the
 browser never draws US data on the Australian grid.
 """
 
@@ -22,11 +22,11 @@ from .states import label_anchor
 from .yields import YIELDS
 
 REQUIRES = ["_world", "abs_ste_2021"]
-PRODUCES = ["lenses.json", "resources.json"]  # cities, states, nation and citizens: au_m1.py (M1)
+PRODUCES = ["resources.json"]  # cities, states, nation, citizens: au_m1.py (M1); lenses, counties: au_lenses.py (M2)
 REGIONS = {"au"}
 
 # Written only by US builders; an AU build must not leave them behind.
-US_ONLY_FILES = ["counties.json", "districts.json", "infrastructure.json", "trade.json",
+US_ONLY_FILES = ["districts.json", "infrastructure.json", "trade.json",
                  "military.json", "wonders.json", "disasters.json"]
 PCT_KEYS = ["forest", "crop", "grass", "shrub", "wetland", "developed"]
 PENDING = "ABS Census 2021 (pending: milestone M1)"
@@ -81,7 +81,6 @@ def build() -> None:
     world = load_interim("_world")
     if world.get("region") != "au":
         raise RuntimeError(f"_world is for region {world.get('region', 'us')!r}; rebuild world for AU first")
-    write_web("lenses.json", {"vintage": "No lenses yet (small-area data: milestone M2)", "groups": [], "lenses": []})
     write_web("resources.json", {
         "types": [], "items": [],
         "summary": {"note": "No resources are mapped for Australia yet (milestone M3).", "national": {}, "states": {}},
@@ -92,4 +91,4 @@ def build() -> None:
         if p.exists():
             p.unlink()
             removed.append(name)
-    print("    placeholders for lenses and resources" + (f"; removed US-only {', '.join(removed)}" if removed else ""))
+    print("    placeholder for resources" + (f"; removed US-only {', '.join(removed)}" if removed else ""))

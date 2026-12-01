@@ -406,7 +406,10 @@ function drawBorders(ctx, w, s, Rpx, lens) {
   // The smoothed shore (render/art/water.js drawShore) draws the waterline; a stroke along the hex edges here would
   // bring the hex staircase back, so it is only drawn when hexes are too small for the shore pass's lobes.
   if (Rpx < 4) strokeSegs(ctx, w.coastLines, "rgba(240,226,180,.5)", 1.1 / s);
-  strokeSegs(ctx, w.stateLines, "rgba(15,10,5,.55)", Math.max(0.8, Math.min(2, Rpx * 0.08)) / s);
+  // With a lens on, dark ramp ends (low density, born overseas, IRSD) sit next to the navy ocean: a 1 px light
+  // coastline keeps the shore readable, and state lines go up to 0.7 (art director, M2). Lens off is unchanged.
+  if (lens) strokeSegs(ctx, w.coastLines, "rgba(239,228,198,.55)", 1 / s);
+  strokeSegs(ctx, w.stateLines, `rgba(15,10,5,${lens ? 0.7 : 0.55})`, Math.max(0.8, Math.min(2, Rpx * 0.08)) / s);
   strokeSegs(ctx, w.nationLines, "rgba(255,232,160,.85)", Math.max(1.2, Math.min(3, Rpx * 0.12)) / s);
 }
 

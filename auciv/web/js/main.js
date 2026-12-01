@@ -1,5 +1,5 @@
 import { Camera } from "./camera.js";
-import { prepareWorld, applyLens, stateIndex } from "./world.js";
+import { prepareWorld, applyLens, stateIndex, attachLensData } from "./world.js";
 import * as mapRender from "./render/map.js";
 import { drawBanners } from "./render/banners.js";
 import { renderTopbar } from "./ui/topbar.js";
@@ -72,6 +72,7 @@ async function main() {
   setCurrency(nation.currency || (L().region === "au" ? "AUD" : "USD"));
   const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
   const w = prepareWorld(world, cities, { resources });
+  attachLensData(w, lensFile); // AU M2: w.residents, w.lensById (world.js cellResidents / cellLensValue, for the tooltip)
   // Resources exist only when resources.json maps at least one site (AU has none until M3).
   const hasResources = !!w.resources?.count;
   const state = {
@@ -89,7 +90,9 @@ async function main() {
   // The extension API object; filled in under "extension API" below, before anything can run against it.
   const app = {};
   const modes = createModes(app);
-  events.on("mode", () => hideTooltip()); // a stale tooltip must not float over a mode's panels
+  // A stale hex tooltip must not outlive the view it describes: hide it on a mode, selection or lens change (the same
+  // events that close the share popover), and on any hash navigation (ui/tooltip.js). The next mouse move redraws it.
+  for (const ev of ["mode", "select", "lens"]) events.on(ev, () => hideTooltip());
   let ui = null;
   const snapshot = await snapshotModule;
 

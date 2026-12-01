@@ -3,7 +3,8 @@ import { resolveTables } from "../terrain.js";
 import { esc } from "../format.js";
 import { parseHex, luminance } from "../color.js";
 import { icon, glyph } from "./icon.js";
-import { L, gdpYearLabel, fyDash } from "../app/locale.js";
+import { L, gdpYearLabel, fyDash, regionText } from "../app/locale.js";
+import { formatLensValue, nationalText } from "./lenses.js";
 
 // Land-cover key (world.json tables.cover[].key, US or AU) → a small icon beside its row.
 const COVER_ICON = {
@@ -77,8 +78,8 @@ function auPages(data, { h2, srcName }) {
       Australian Statistical Geography Standard 2021. An urban area that lies mostly inside a capital's area is part of that
       capital. Each city is a whole set of ABS SA2 areas, so its numbers cover all of it, not just the centre. Population is
       the ABS Estimated Resident Population (${esc(String(nation.year ?? ""))}); the citizen mix, jobs, incomes and rents are from the Census ${esc(String(nation.census_year ?? 2021))}.
-      A value marked <b>≈</b> is an estimate (see <i>Yields</i>). Lenses come in milestone M2 and resources, districts and the
-      Economy and Workforce tabs in M3.</p>` : ""}
+      A value marked <b>≈</b> is an estimate (see <i>Yields</i>). ${hasLenses ? "Lenses recolour the map by ABS SA2 small-area data (see <i>Lenses</i>);" : "Lenses come in milestone M2 and"}
+      resources, districts and the Economy and Workforce tabs in M3.</p>` : ""}
       <h4>Controls</h4>
       <p>Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click ${hasCities ? "a city or " : ""}a state or
       territory to open it · / or ⌘K to search${hasLenses ? " · L to cycle lenses" : ""}${data.hasResources ? " · R to show or hide resources" : ""}
@@ -129,7 +130,7 @@ function auPages(data, { h2, srcName }) {
       <p class="muted">Neighbouring land (Papua New Guinea, Indonesia and Timor-Leste, and the Solomon Islands where they reach
       the map's edge; from ${ne ? esc(ne.title) : "Natural Earth"}) is drawn under a light fog: it is shown for context and not
       mapped in detail.</p>`,
-    Lenses: () => hasLenses ? usPages(data, { h2, srcName }).Lenses() : `
+    Lenses: () => hasLenses ? auLenses(data, { h2 }) : `
       ${h2("layers", "▤", "Lenses")}
       <p>Lenses recolour the map by one measure for small areas (ABS SA2s). ${esc(data.lenses?.vintage || "None in this build yet")}.</p>
       <p class="muted">They come in a later milestone, each with its source, scale and caveats listed here.</p>`,
@@ -197,6 +198,70 @@ function auYields(data, { h2, cite, hasStats, pending }) {
       official figure and show –. Census money is nominal ${cy} dollars.</p>
       <p class="muted">The ABS randomly adjusts small Census cells to protect privacy, so categories may not add up exactly
       to published totals; shares use the sum of the categories shown.</p>`;
+}
+
+// AU Lenses page (DATA_CONTRACTS.md "AU M2", "Almanac (from data)"): lenses.json `method` verbatim, the residents
+// rule, then every lens present (a dropped lens is simply not in the file, so never mentioned): what it measures, its
+// format and scale, the "vs Australia" value and its source from sources.json by id.
+const LENS_FORMAT = {
+  int: "whole number", usd: "Australian dollars", pct: "percentage", float: "number", minutes: "minutes",
+  years: "years", index: "index score (no unit)", category: "category",
+};
+const NATIONAL_BASIS = {
+  published: "the ABS figure for Australia from the same release",
+  definition: "fixed by the index's definition",
+  map: "over all mapped Australian land",
+};
+const GROUP_NAMES = { people: "People", prosperity: "Prosperity", knowledge: "Knowledge", life: "Daily life", faith: "Faith", hazards: "Hazards", land: "Land" };
+function auLenses(data, { h2 }) {
+  const lf = data.lenses;
+  const src = (id) => data.sources?.find((s) => s.id === id) || null;
+  const known = new Set((lf.groups || []).map((g) => g.id));
+  const groups = [...(lf.groups || []), ...(lf.lenses.some((l) => !known.has(l.group)) ? [{ id: null, name: "Other" }] : [])];
+  const srcText = (id) => {
+    const s = src(id);
+    if (s) return `${esc(regionText(s.title))} <span class="muted">(${esc(s.publisher || "–")}${s.vintage ? `, ${esc(regionText(s.vintage))}` : ""})</span>`;
+    return id ? `<code>${esc(id)}</code> <span class="muted">(not in this build's Sources yet)</span>` : "–";
+  };
+  const domainText = (l) => {
+    if (l.format === "category" || !Array.isArray(l.domain)) return "";
+    return `${esc(formatLensValue(l, l.domain[0]))} to ${esc(formatLensValue(l, l.domain[1]))}`;
+  };
+  const dir = (l) => (l.id === "irsd" ? "higher = less disadvantaged" : l.higher_is === "good" ? "higher is better" : l.higher_is === "bad" ? "higher is worse" : "");
+  const entry = (l) => {
+    const nat = nationalText(l, ": ");
+    const facts = [
+      ["Measures", esc(l.unit || "–")],
+      ["Format", `${esc(LENS_FORMAT[l.format] || l.format || "–")}${l.format !== "category" ? `, ${esc(l.scale === "log" ? "log scale" : "linear scale")}` : ""}${l.estimate ? ", ≈ estimated" : ""}`],
+      ...(domainText(l) ? [["Colours span", domainText(l)]] : []),
+      ...(dir(l) ? [["Direction", esc(dir(l))]] : []),
+      ["vs Australia", nat ? `${esc(nat)}${l.national?.basis && NATIONAL_BASIS[l.national.basis] ? ` <span class="muted">(${esc(NATIONAL_BASIS[l.national.basis])})</span>` : ""}` : "–"],
+      ["Source", srcText(l.source)],
+    ];
+    const cats = l.format === "category" && Array.isArray(l.categories)
+      ? `<table class="le-cats">${l.categories.map((c, k) => `<tr><td class="nm"><span class="swatch" style="background:${esc(c.color || l.ramp?.[k] || "#888")}"></span><b>${esc(c.name)}</b></td><td>${esc(c.description || "")}</td></tr>`).join("")}</table>` : "";
+    return `
+      <div class="lens-entry" id="lens-${esc(l.id)}"><div class="le-ic">${glyph(l, 26)}</div><div>
+      <h4>${esc(l.name)}</h4><p>${esc(regionText(l.description || ""))}</p>
+      ${l.note ? `<p class="le-note">${esc(l.note)}</p>` : ""}
+      ${l.ramp ? `<i class="le-ramp" style="background:linear-gradient(90deg, ${l.ramp.map(esc).join(",")})"></i>` : ""}
+      <table class="le-facts">${facts.map(([k, v]) => `<tr><td class="muted">${k}</td><td>${v}</td></tr>`).join("")}</table>
+      ${cats}</div></div>`;
+  };
+  return `
+      ${h2("layers", "▤", "Lenses")}
+      <p>Lenses recolour the map by one measure for the ABS Statistical Areas Level 2 (SA2)${lf.vintage ? ` (${esc(regionText(lf.vintage))})` : ""}.
+      Press <b>L</b> / <b>Shift L</b> to cycle through them, or pick one from the lens dock.</p>
+      <h4>From SA2 areas to hexes</h4>
+      <p>${esc(regionText(lf.method || "–"))}</p>
+      ${lf.residents?.rule ? `<p>Each hex's <b>residents</b> (shown in the tooltip, marked ≈): ${esc(regionText(lf.residents.rule))}</p>` : ""}
+      <p>The legend shows how many hexes fall at each value. Hover or drag on it to show only that range on the map. The white
+      notch on the scale and the "Australia" line mark the national value. A value marked <b>≈</b> is an estimate.</p>
+      ${groups.map((g) => {
+        const ls = lf.lenses.filter((l) => (g.id == null ? !known.has(l.group) : l.group === g.id));
+        if (!ls.length) return "";
+        return `<h3 class="grp">${icon(`g-${g.id}`, "", { size: 16 })} ${esc(g.name || GROUP_NAMES[g.id] || g.id)}</h3>${ls.map(entry).join("")}`;
+      }).join("")}`;
 }
 
 // --- United States (usaciv) -----------------------------------------------------------------------------------------
@@ -310,8 +375,10 @@ const day = (f) => String(f.retrieved || "").slice(0, 10);
 // A source with more files than this (e.g. a tiled raster) gets one summary row that expands into the list.
 const FILES_INLINE = 6;
 
+// Missing fields print "–" (sources.json is listed as it is; nothing is filled in).
+const dash = (v) => (v == null || v === "" ? "–" : v);
 function filesTable(files) {
-  return `<table>${files.map((f) => `<tr><td><code>${esc(f.url)}</code></td><td class="muted" style="white-space:nowrap">${esc(day(f))}<br>${fmtBytes(f.bytes)}</td></tr>`).join("")}</table>`;
+  return `<table>${files.map((f) => `<tr><td><code>${esc(dash(f.url || f.file))}</code></td><td class="muted" style="white-space:nowrap">${esc(dash(day(f)))}<br>${dash(fmtBytes(f.bytes))}</td></tr>`).join("")}</table>`;
 }
 
 function filesHtml(files) {
@@ -325,14 +392,19 @@ function filesHtml(files) {
 }
 
 function sourcesPage(data, h2) {
+  const t = (x) => esc(regionText(dash(x)));
+  const usedFor = (u) => (Array.isArray(u) ? u.join("; ") : u || "");
   return `
       ${h2("pedia", "📖", "Sources")}
+      <p class="muted">Every dataset this build uses: publisher, licence, vintage, and each file's exact download address, the
+      date it was retrieved and its size. "–" means the field is not recorded.</p>
       ${data.sources.map((s) => `
-        <h4>${esc(fyDash(s.title))}</h4>
-        <p>${esc(fyDash(s.description))}<br>
-        <span class="muted">${esc(s.publisher)} · ${esc(s.license)}${s.vintage ? " · " + esc(fyDash(s.vintage)) : ""} ·
-        <a href="${esc(s.homepage)}" target="_blank" rel="noopener">homepage</a></span></p>
-        ${filesHtml(s.files || [])}`).join("")}`;
+        <h4 id="src-${esc(s.id)}">${t(s.title || s.id)}</h4>
+        <p>${s.description ? esc(regionText(s.description)) + "<br>" : ""}
+        ${usedFor(s.used_for) ? `<span class="muted">Used for: ${esc(regionText(usedFor(s.used_for)))}</span><br>` : ""}
+        <span class="muted">Publisher: ${t(s.publisher)} · Licence: ${t(s.license)} · Vintage: ${t(s.vintage)} ·
+        ${s.homepage ? `<a href="${esc(s.homepage)}" target="_blank" rel="noopener">homepage</a>` : "homepage –"}</span></p>
+        ${(s.files || []).length ? filesHtml(s.files) : `<p class="muted">Files: –</p>`}`).join("")}`;
 }
 
 function mountPedia(pages, { modal, card, nav, body }) {

@@ -507,6 +507,9 @@ def check(web_dir) -> list[tuple[str, str]]:
     if not path.exists():
         return [("NOTE", "lenses.json missing (pipeline.check reports it)")]
     doc = json.loads(path.read_text())
+    world = Path(web_dir) / "world.json"
+    if world.exists() and json.loads(world.read_text()).get("region") == "au":
+        return [("NOTE", "US county lenses: not in the AU build (au_lenses checks the AU set)")]
     by_id = {l.get("id"): l for l in doc.get("lenses", []) if isinstance(l, dict)}
     out = []
     expect = {"faith": "usrc_2020", "faith_tradition": "usrc_2020", "amenities": "cdc_places",
