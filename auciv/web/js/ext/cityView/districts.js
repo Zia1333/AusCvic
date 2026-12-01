@@ -178,7 +178,9 @@ function districtCard(d, row, ddata, mil) {
     // shared `pay`, since city medians cover all jobs; the city figure stands in the lead with its own text).
     const same = payOf(row) != null && comparable(ddata, "district", "city");
     facts.push(`<div${dd?.text ? ` title="${esc(dd.text)}${dd.estimate ? " (an estimate)" : ""}"` : ""}><span>${payLabel(ddata)}</span><b>${payFig(payOf(d), dd)}</b>${
-      same ? `<small>${L().cityNoun} ${payFig(payOf(row), cd)}</small>` : ""}${dd?.text ? `<small class="cv-pay-basis">${esc(bare(dd.text))}</small>` : ""}</div>`);
+      same ? `<small>${L().cityNoun} ${payFig(payOf(row), cd)}</small>` : ""}${
+      // The measure's text stands in the lead (city pay) when the levels compare; a different measure shows its own here.
+      dd?.text && !same ? `<small class="cv-pay-basis">${esc(bare(dd.text))}</small>` : ""}</div>`);
   }
   if (d.strength != null) {
     facts.push(`<div title="Jobs above the ${esc(L().adj)} norm: jobs − jobs ÷ LQ (how districts are ranked)"><span>Above norm</span><b>${ge(lb)}${compact(Math.max(0, d.strength))}</b><small>jobs</small></div>`);
