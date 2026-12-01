@@ -26,7 +26,12 @@ export function createScatter(host, opts) {
   tip.hidden = true;
   const hint = document.createElement("div");
   hint.className = "adv-shint";
-  root.append(cv, tip, hint);
+  // Text alternative for screen readers: the plotted values as a list (up to 80 points; larger sets point to the table).
+  const alt = document.createElement("div");
+  alt.className = "sr-only";
+  alt.id = `adv-scatter-alt-${Math.random().toString(36).slice(2, 8)}`;
+  cv.setAttribute("aria-describedby", alt.id);
+  root.append(cv, tip, hint, alt);
   host.appendChild(root);
 
   let o = opts;
@@ -56,6 +61,10 @@ export function createScatter(host, opts) {
     })).sort((a, b) => b.r - a.r);
     root._count = valid.length;
     cv.setAttribute("aria-label", o.ariaLabel || `Scatter plot of ${valid.length} points: ${o.y?.label || "y"} against ${o.x?.label || "x"}`);
+    const fx = o.x?.fmt || String, fy = o.y?.fmt || String;
+    alt.innerHTML = valid.length > 80
+      ? `<p>${valid.length} points; the table beside the chart lists the same places.</p>`
+      : `<ul>${valid.map((p) => `<li>${esc(p.label || p.key)}${p.sub ? `, ${esc(p.sub)}` : ""}: ${esc(o.x?.label || "x")} ${esc(fx(p.x))}, ${esc(o.y?.label || "y")} ${esc(fy(p.y))}</li>`).join("")}</ul>`;
     hint.textContent = o.brush === false ? "" : `${valid.length.toLocaleString("en-US")} points · drag to select`;
     draw();
   }
