@@ -120,7 +120,7 @@ def read_table31(rows) -> dict:
 class AbsJobsInAustralia(Source):
     info = SourceInfo(
         id="abs_jobs_in_australia",
-        title="Jobs in Australia, 2023-24 and 2022-23 (Table 3: employee jobs and income by industry and geography)",
+        title="Jobs in Australia, 2023–24 and 2022–23 (Table 3: employee jobs and income by industry and geography)",
         publisher="Australian Bureau of Statistics",
         homepage="https://www.abs.gov.au/statistics/labour/jobs/jobs-australia/latest-release",
         license=ABS_LICENCE,
@@ -140,5 +140,5 @@ class AbsJobsInAustralia(Source):
             t = read_table31(xlsx_rows(self.raw_dir / name, "Table 3.1"))
             years[str(year)] = t
             print(f"    {year}: {len(t['jobs'])} areas; Australia median ${t['median']['AUS'].get('total'):,.0f}")
-        return {"vintage": "Jobs in Australia 2023-24 (and 2022-23)", "_files": [n for _, n in JIA_FILES.values()],
+        return {"vintage": "Jobs in Australia 2023–24 (and 2022–23)", "_files": [n for _, n in JIA_FILES.values()],
                 "years": years}

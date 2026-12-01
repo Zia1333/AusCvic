@@ -140,6 +140,41 @@ class EconomyTest(unittest.TestCase):
         self.assertIsNone(au_districts.lq(10, 1000, 50, 1000))  # under lq_min_jobs
 
 
+class DateTextTest(unittest.TestCase):
+    def test_helpers(self):
+        from pipeline.core.text import is_bad_date_text, month_label
+        self.assertEqual(month_label("2026-10"), "Oct 2026")
+        self.assertEqual(is_bad_date_text("Jobs in Australia 2023-24"), "2023-24")
+        self.assertEqual(is_bad_date_text("AEMO MMSDM 2026-10"), "2026-10")
+        for ok in ("Jobs in Australia 2023–24", "Oct 2026", "retrieved 2026-10-01", "ERP 30 June 2021–2025",
+                   "class 1000-5000", "SA2 2021-25"):
+            self.assertIsNone(is_bad_date_text(ok), ok)
+
+    def test_check_rule(self):
+        r = K.Report(quiet=True)
+        K.check_date_text(r, {"x.json": {"vintage": "State Accounts 2025-26",
+                                         "files": [{"retrieved": "2026-10-01", "file": "a_2025-26.xlsx"}]}})
+        fails = [m for lvl, m in r.lines if lvl == "FAIL"]
+        self.assertEqual(len(fails), 1)
+        self.assertIn("2025-26", fails[0])
+        self.assertNotIn("retrieved", fails[0])
+
+
+@unittest.skipUnless((WEB / "world.json").exists(), "no web/data")
+class NearestLandTest(unittest.TestCase):
+    def test_true_nearest_land_cell(self):
+        from pipeline.build.au_m3_common import Grid
+        world = json.loads((WEB / "world.json").read_text())
+        if world.get("region") != "au":
+            self.skipTest("not the AU map")
+        g = Grid(world)
+        x, y, cell = g.place(151.215, -33.857, rings=None)  # Sydney Opera House: its point is in a water cell
+        land = [c for c in range(len(g.owner)) if g.land(c)]
+        brute = min(land, key=lambda c: ((g.grid.center(*g.grid.col_row(c))[0] - x) ** 2
+                                         + (g.grid.center(*g.grid.col_row(c))[1] - y) ** 2, c))
+        self.assertEqual(cell, brute)
+
+
 @unittest.skipUnless((WEB / "resources.json").exists(), "no web/data")
 class RealDataTest(unittest.TestCase):
     """The committed AU M3 files pass the contract checks (inactive until they exist)."""

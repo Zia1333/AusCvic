@@ -225,7 +225,7 @@ def build() -> None:
                               f"component is {max(dec, key=lambda r: r['hectares'])['name'].split('(')[-1].rstrip(')')}.")
             else:
                 x, y, basis, _ = point_of(all_km)
-            cell = g.nearest(g.grid.cell_at(x, y), g.land, None)
+            cell = g.nearest(g.grid.cell_at(x, y), g.land, None, (x, y))
         cells = covered_cells(g, all_km) if on_map else []
         comps = None
         if len(dec) > 1:
@@ -237,7 +237,7 @@ def build() -> None:
                 cx = cy = ccell = None
                 if c_on:
                     cx, cy, _, _ = point_of(project(g, r["polygons"]))
-                    ccell = g.nearest(g.grid.cell_at(cx, cy), g.land, None)
+                    ccell = g.nearest(g.grid.cell_at(cx, cy), g.land, None, (cx, cy))
                 comps.append({"name": cname, "x": round(cx, 1) if cx is not None else None,
                               "y": round(cy, 1) if cy is not None else None, "cell": ccell,
                               "state": r["state"] if r["state"] != "EXT" else None, "on_map": c_on})

@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from ..core.source import Source, SourceInfo
+from ..core.text import month_name
 
 GA_LICENCE = "CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))"
 GA_POWER_URL = ("https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/1/query"
@@ -172,7 +173,7 @@ class NemwebRegistration(Source):
                         "sources": sorted(dsrc.get(d, []))}
         n = sum(u["current"] for u in units.values())
         print(f"    {len(units)} units, {n} current at {cutoff}")
-        return {"vintage": f"AEMO MMSDM {y}-{m:02d}", "_files": [f"{x}.zip" for x in NEM_TABLES],
+        return {"vintage": f"AEMO MMSDM {month_name(y, m)}", "_files": [f"{x}.zip" for x in NEM_TABLES],
                 "month": f"{y}-{m:02d}", "units": units}
 
 
@@ -252,5 +253,5 @@ class LngPlants(Source):
                 mt = hits[0]
             plants.append({**p, "mtpa": mt, "offshore": bool(p.get("offshore"))})
         print(f"    {len(plants)} plants; WA capacities {[(p['wa'], p['mtpa']) for p in plants if p['wa']]}")
-        return {"vintage": "Curated list (2026-12); WA LNG profile, July 2026", "_files": [WA_LNG_FILE],
+        return {"vintage": "Curated list (Dec 2026); WA LNG profile, July 2026", "_files": [WA_LNG_FILE],
                 "plants": plants}

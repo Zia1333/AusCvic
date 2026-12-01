@@ -16,9 +16,9 @@ FILES = {"sa2": "SA2_2021_AUST.xlsx", "sua": "SUA_2021_AUST.xlsx"}
 
 # The frozen M1 city set (contract "AU M1"): the 8 capital-city GCCSAs + 42 SUAs with ERP >= 30,000 at 30 June 2025
 # that are not capital-city SUAs and not mostly inside a capital GCCSA (1010 Central Coast is out).
-CITY_SET_VINTAGE = "ERP at 30 June 2025 (ABS Regional population 2024-25, released 31 March 2026)"
+CITY_SET_VINTAGE = "ERP at 30 June 2025 (ABS Regional population 2024–25, released 31 March 2026)"
 CITY_SET_RULE = ("8 capital-city GCCSAs + every other Significant Urban Area with ERP ≥ 30,000 at 30 June 2025 (ABS "
-                 "Regional population 2024-25), except SUAs inside a capital (Central Coast); list frozen")
+                 "Regional population 2024–25), except SUAs inside a capital (Central Coast); list frozen")
 CITY_MIN_ERP = 30_000
 CAPITALS = ["1GSYD", "2GMEL", "3GBRI", "4GADE", "5GPER", "6GHOB", "7GDAR", "8ACTE"]
 SUAS = ["1001", "1003", "1005", "1006", "1011", "1012", "1021", "1025", "1026", "1027", "1028", "1032", "1035", "1036",

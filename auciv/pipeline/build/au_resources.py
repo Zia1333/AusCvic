@@ -19,6 +19,7 @@ from collections import defaultdict
 
 from ..core.paths import WEB_DATA
 from ..core.store import load_interim, write_web
+from ..core.text import month_label
 from ..sources.ga_minerals import AIMR_SHEETS, class_bounds
 from .au_m3_common import Grid, city_lookup, load_web, slug, unique_ids
 
@@ -229,7 +230,7 @@ def power_items(g: Grid, ga: list[dict], nem: dict) -> tuple[list[dict], list[st
         if mins.get(k) is not None and mw < mins[k]:
             continue
         items.append(_power_item(g, k, name, lead, round(mw), f"{cur} unit{'s' if cur != 1 else ''} registered "
-                                 f"with AEMO ({month})", year, "ga_major_power_stations"))
+                                 f"with AEMO ({month_label(month)})", year, "ga_major_power_stations"))
     return items, notes
 
 
@@ -463,7 +464,7 @@ def build() -> None:
     items = [{k: it[k] for k in keys} for it in items]
     srcs = sorted({s for t in types for s in t["sources"]})
     doc = {
-        "vintage": "GA Major Power Stations 2026 · AEMO MMSDM 2026-10 · GA Battery Storage 2024 · LNG (curated) · "
+        "vintage": "GA Major Power Stations 2026 · AEMO MMSDM Oct 2026 · GA Battery Storage 2024 · LNG (curated) · "
                    "GA AIMR 2025 · GA Operating Mines 2025",
         "sources": srcs,
         "ranking": {"rule": "score", "text": "Zoomed out, one icon per hex: the site with the highest score wins (power "

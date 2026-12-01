@@ -34,15 +34,17 @@ class Grid:
     def land(self, c: int) -> bool:
         return 0 <= c < len(self.owner) and self.owner[c] >= 0
 
-    def nearest(self, cell: int, ok, rings: int | None) -> int:
-        """`cell` if ok, else the nearest cell (ring by ring, then by distance to `cell`'s centre) that is; -1 if none
-        within `rings` (None = any distance)."""
+    def nearest(self, cell: int, ok, rings: int | None, point: tuple[float, float] | None = None) -> int:
+        """`cell` if ok, else the ok cell whose centre is nearest to `point` (default: `cell`'s centre), searched ring
+        by ring out to `rings` (None = any distance); -1 if none. Once a ring holds a hit, the next ring is searched
+        too, since a point off the centre of `cell` can be nearer to a cell one ring further out. City cells are
+        ordinary land cells here."""
         if cell < 0:
             return -1
         if ok(cell):
             return cell
-        seen, ring, n = {cell}, [cell], 0
-        cx, cy = self.grid.center(*self.grid.col_row(cell))
+        px, py = point if point is not None else self.grid.center(*self.grid.col_row(cell))
+        seen, ring, n, hits, extra = {cell}, [cell], 0, [], None
         while ring and (rings is None or n < rings):
             n += 1
             nxt = []
@@ -51,12 +53,20 @@ class Grid:
                     if m >= 0 and m not in seen:
                         seen.add(m)
                         nxt.append(m)
-            hits = [c for c in nxt if ok(c)]
-            if hits:
-                return min(hits, key=lambda c: ((self.grid.center(*self.grid.col_row(c))[0] - cx) ** 2
-                                                + (self.grid.center(*self.grid.col_row(c))[1] - cy) ** 2, c))
+            hits += [c for c in nxt if ok(c)]
             ring = nxt
-        return -1
+            if hits:
+                if extra is not None:
+                    break
+                extra = n  # one more ring, then stop
+        if not hits:
+            return -1
+
+        def d2(c):
+            x, y = self.grid.center(*self.grid.col_row(c))
+            return (x - px) ** 2 + (y - py) ** 2
+
+        return min(hits, key=lambda c: (d2(c), c))
 
     def place(self, lon: float, lat: float, rings: int | None = 1, offshore: bool = False):
         """(x, y, cell): an AU land cell at the point, else the nearest within `rings`; offshore: the cell at the
@@ -65,7 +75,7 @@ class Grid:
         c = self.grid.cell_at(x, y)
         if offshore:
             return round(x, 1), round(y, 1), c
-        return round(x, 1), round(y, 1), self.nearest(c, self.land, rings)
+        return round(x, 1), round(y, 1), self.nearest(c, self.land, rings, (x, y))
 
     def state_of(self, cell: int) -> str | None:
         return self.states[self.owner[cell]] if self.land(cell) else None

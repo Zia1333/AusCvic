@@ -133,7 +133,7 @@ class SmallParsersTest(unittest.TestCase):
         self.assertIsNone(au_m1.raid(out, "sa2", ["999999999"]))
 
     def test_periods(self):
-        self.assertEqual(financial_year(date(2026, 6, 1)), "2025-26")
+        self.assertEqual(financial_year(date(2026, 6, 1)), "2025–26")
         self.assertEqual(quarter(date(2026, 9, 1)), "2026-Q3")
 
 

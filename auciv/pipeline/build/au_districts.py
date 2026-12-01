@@ -269,7 +269,7 @@ def build() -> None:
         }
 
     doc = {
-        "version": 1, "vintage": "Census 2021, place of work · Jobs in Australia 2023-24", "year": 2021,
+        "version": 1, "vintage": "Census 2021, place of work · Jobs in Australia 2023–24", "year": 2021,
         "sources": ["abs_census_wpp_2021", "abs_jobs_in_australia"], "code_system": "ANZSIC 2006",
         "levels": ["division", "subdivision"], "rule": {**RULE, "text": RULE_TEXT},
         "pay": {"stat": "median", "what": "median employee income per job", "basis": "where workers live", "year": 2024,

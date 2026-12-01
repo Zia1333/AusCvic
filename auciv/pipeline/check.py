@@ -1432,6 +1432,42 @@ def check_au_m3(r: Report, docs: dict, ctx: dict | None, sizes: dict | None = No
         check_au_m3_economy(r, "nation.json nation", nat["nation"], [])
 
 
+# ---------------------------------------------------------------- date text (STYLE_AU §5.4, region au)
+
+DATE_TEXT_SKIP = {"retrieved", "url", "file", "sha256", "homepage", "period", "id", "geoid"}  # machine fields
+
+
+def check_date_text(r: Report, docs: dict) -> None:
+    """Human-readable strings must write financial years with an en dash ("2023–24") and months as "Oct 2026": FAIL
+    on a YYYY-YY financial year or a YYYY-MM month written with a hyphen. Machine fields (ISO dates in `retrieved`,
+    `period`, URLs, file names, ids) are skipped."""
+    from .core.text import is_bad_date_text
+
+    bad: dict[str, list[str]] = {}
+
+    def walk(o, path, name):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k not in DATE_TEXT_SKIP:
+                    walk(v, f"{path}.{k}", name)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, f"{path}[]", name)
+        elif isinstance(o, str):
+            hit = is_bad_date_text(o)
+            if hit:
+                bad.setdefault(name, []).append(f"{path or '.'} {hit!r}")
+
+    for name, doc in docs.items():
+        if doc is not None:
+            walk(doc, "", name)
+    for name, hits in bad.items():
+        r.fail(f"{name}: date text must read '2023–24' (en dash) and 'Oct 2026', found {len(hits)}: "
+               f"{_sample(sorted(set(hits)))}")
+    if not bad:
+        r.ok(f"date text: financial years with an en dash and months as 'Oct 2026' in {len(docs)} files")
+
+
 def check_counties(r: Report, doc, ctx: dict | None, city_ids: set | None) -> None:
     if not need_keys(r, "counties.json", doc, ["vintage", "fields", "columns", "rows"]):
         return
@@ -1895,6 +1931,9 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     if ctx and ctx["region"] == "au":
         m3 = {n: _load(r, web_dir, n, False) for n in AU_M3_FILES}
         check_au_m3(r, dict(docs, **m3), ctx, {n: _size(web_dir / n) for n in AU_M3_FILES})
+        extra = {p.name: _load(r, web_dir, p.name, False) for p in sorted(web_dir.glob("*.json"))
+                 if p.name not in docs and p.name not in m3}
+        check_date_text(r, {**docs, **m3, **extra})
 
     r.section("data quality")
     if ctx is None:
