@@ -38,6 +38,7 @@ CONUS_EXCLUDE = {"02", "15", "60", "66", "69", "72", "78"}  # AK, HI, territorie
 
 REQUIRED = ["world.json", "cities.json", "states.json", "nation.json", "lenses.json", "sources.json"]
 OPTIONAL = ["resources.json", "counties.json"]
+AU_M3_FILES = ["wonders.json", "districts.json"]  # AU M3 layer files, checked by check_au_m3 when present
 
 WATER_IDS = range(0, 4)
 RELIEF_IDS = range(0, 4)
@@ -73,7 +74,7 @@ NOT_ADDITIVE = {"oil", "gas"}
 AU_GCCSA = re.compile(r"^[1-8][A-Z]{4}$")
 AU_SUA = re.compile(r"^\d{4}$")
 AU_SA2 = re.compile(r"^\d{9}$")
-AU_ESTIMATE_PATHS = {"gdp", "gdp_by_state", "gdp_outside_cities"} | {f"yields.{k}" for k in YIELD_KEYS}
+AU_ESTIMATE_PATHS = {"gdp", "gdp_by_state", "gdp_outside_cities", "gdp_by_industry"} | {f"yields.{k}" for k in YIELD_KEYS}
 # Australia M2 (docs/DATA_CONTRACTS.md "AU M2"): lens id → (group, format, scale, higher_is, note required), in order.
 AU_LENSES = {
     "density": ("people", "int", "log", "neutral", False),
@@ -378,6 +379,8 @@ def check_au_m1(r: Report, docs: dict) -> None:
             r.fail(f"{what}: population {c.get('population')} != pop_series[{year}] {ps.get(year)}")
         est = c.get("estimates")
         want = [] if c.get("id") == "8ACTE" else ["gdp", "yields.gold", "gdp_by_state"]
+        if c.get("gdp_by_industry") is not None:  # AU M3 adds it (check_au_m3_economy checks the rest)
+            want = want + ["gdp_by_industry"]
         if not isinstance(est, list) or not set(est) <= AU_ESTIMATE_PATHS or (c.get("gdp") is not None and est != want):
             r.fail(f"{what}: estimates must be {want}, got {est!r}")
         gbs = c.get("gdp_by_state")
@@ -389,8 +392,9 @@ def check_au_m1(r: Report, docs: dict) -> None:
             r.fail(f"{what}: cities have no unemployment_latest (Census 2021 only)")
     for s in states:
         what = f"states.json {s.get('abbr')}"
-        if s.get("estimates") != ["gdp_outside_cities"]:
-            r.fail(f"{what}: estimates must be ['gdp_outside_cities']")
+        want_s = ["gdp_outside_cities"] + (["gdp_by_industry"] if s.get("gdp_by_industry") is not None else [])
+        if s.get("estimates") != want_s:
+            r.fail(f"{what}: estimates must be {want_s}")
         _au_home(r, what, s, "mean")
         _au_latest(r, what, s.get("unemployment_latest"), AU_LATEST_BASIS["state"])
     if nat.get("nation"):
@@ -959,7 +963,7 @@ def _check_resource_summary(r: Report, summary, types: dict, items: list) -> Non
             return f"{what}: needs count, value, unit"
         if got["count"] != want[0] or (types.get(t) and got["unit"] != types[t]["unit"]):
             return f"{what}: count/unit {got['count']}/{got['unit']!r} do not match the items ({want[0]})"
-        if t in NOT_ADDITIVE:
+        if t in NOT_ADDITIVE or (types.get(t) or {}).get("value_kind") == "resource_class":
             return None if got["value"] is None else f"{what}: value must be null (play areas are not additive)"
         if not is_num(got["value"]) or abs(got["value"] - want[1]) > 1:
             return f"{what}: value {got['value']!r} != sum of item values {round(want[1])}"
@@ -982,6 +986,450 @@ def _check_resource_summary(r: Report, summary, types: dict, items: list) -> Non
             errs += [e for t in rows if (e := same(f"states.{a}.{t}", st[a][t], rows[t], t))]
     for e in errs[:5]:
         r.fail(f"resources.json summary {e}")
+
+
+# ---------------------------------------------------------------- AU M3 (docs/DATA_CONTRACTS.md "AU M3")
+
+AU_M3_GROUPS = [("power", "energy"), ("storage", "energy"), ("gas", "energy"), ("bulk", "mineral"),
+                ("metals", "mineral"), ("critical", "mineral")]
+# id: (group, value_kind, unit, per) in contract order (docs/DATA_CONTRACTS.md "AU M3", resources.json).
+AU_M3_TYPES = {
+    "coal_plant": ("power", "capacity", "MW", "site"), "gas_plant": ("power", "capacity", "MW", "site"),
+    "hydro": ("power", "capacity", "MW", "site"), "wind": ("power", "capacity", "MW", "hex"),
+    "solar": ("power", "capacity", "MW", "hex"), "pumped_storage": ("storage", "capacity", "MW", "operating"),
+    "battery": ("storage", "capacity", "MW", "hex"), "lng": ("gas", "capacity", "Mt/yr", "operating"),
+    "iron": ("bulk", "resource_class", "Mt (resource class)", "operating"),
+    "coal_mine": ("bulk", "resource_class", "Mt (resource class)", "class"),
+    "bauxite": ("bulk", "resource_class", "Mt (resource class)", "operating"),
+    "gold": ("metals", "resource_class", "t (resource class)", "class"),
+    "copper": ("metals", "resource_class", "Mt (resource class)", "class"),
+    "nickel": ("metals", "resource_class", "Mt (resource class)", "operating"),
+    "lead_zinc": ("metals", "resource_class", "Mt (resource class)", "class"),
+    "lithium": ("critical", "resource_class", "kt (resource class)", "operating"),
+    "rare_earths": ("critical", "resource_class", "kt (resource class)", "operating"),
+    "uranium": ("critical", "resource_class", "kt (resource class)", "operating"),
+}
+AU_M3_PER = {"site", "hex", "operating", "class"}
+AU_M3_MW_TYPES = [t for t, (_, _, u, _) in AU_M3_TYPES.items() if u == "MW"]
+AU_M3_OFFSHORE_OK = {"lng"}  # types whose items may be offshore (water cells): floating LNG
+AU_M3_SITES_RANGE = (1, 60)  # WARN outside this many sites per type
+AU_M3_NULL_CAPACITY_SCORE = 0.5
+
+AU_WONDER_KINDS = {"natural", "cultural", "mixed"}
+AU_WONDER_MOTIFS = {"reef", "bay", "rainforest", "ranges", "sand_island", "fossil", "island", "hall", "concert_hall",
+                    "gaol", "country"}
+AU_CRITERIA = {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"}
+# The frozen World Heritage list: (name keyword, inscribed, kind, motif, first_nations, on_map, note required).
+AU_WORLD_HERITAGE = [
+    ("Great Barrier Reef", 1981, "natural", "reef", False, True, False),
+    ("Kakadu", 1981, "mixed", "country", True, True, True),
+    ("Willandra", 1981, "mixed", "country", True, True, True),
+    ("Lord Howe", 1982, "natural", "island", False, False, False),
+    ("Tasmanian Wilderness", 1982, "mixed", "country", True, True, True),
+    ("Gondwana", 1986, "natural", "rainforest", False, True, True),
+    ("Kata Tju", 1987, "mixed", "country", True, True, True),
+    ("Wet Tropics", 1988, "natural", "rainforest", False, True, False),
+    ("Shark Bay", 1991, "natural", "bay", False, True, False),
+    ("K'gari", 1992, "natural", "sand_island", False, True, False),
+    ("Fossil Mammal", 1994, "natural", "fossil", False, True, False),
+    ("Heard and McDonald", 1997, "natural", "island", False, False, False),
+    ("Macquarie Island", 1997, "natural", "island", False, False, False),
+    ("Blue Mountains", 2000, "natural", "ranges", False, True, False),
+    ("Purnululu", 2003, "natural", "ranges", False, True, False),
+    ("Royal Exhibition Building", 2004, "cultural", "hall", False, True, False),
+    ("Sydney Opera House", 2007, "cultural", "concert_hall", False, True, True),
+    ("Convict Sites", 2010, "cultural", "gaol", False, True, True),
+    ("Ningaloo", 2011, "natural", "reef", False, True, False),
+    ("Budj Bim", 2019, "cultural", "country", True, True, True),
+    ("Murujuga", 2025, "cultural", "country", True, True, True),
+]
+AU_WH_OPTIONAL: set = set()  # all 21 current properties are required
+
+AU_DISTRICTS = {  # id → name (the map label); neutral ids, generic Australian terms
+    "knowledge": "Knowledge precinct", "business": "Business district", "industrial": "Industrial estate",
+    "mine": "Mine works", "farm": "Farmlands", "port": "Port", "arts": "Arts precinct", "leisure": "Leisure precinct",
+    "airport": "Airport", "government": "Government precinct", "utilities": "Utilities works",
+}
+AU_BADGE_LABELS = {
+    "Knowledge city", "University town", "Tech city", "Business city", "Factory town", "Smelter town",
+    "Food-processing town", "Mining town", "Coal town", "Gas town", "Farm town", "Port city", "Arts city",
+    "Leisure city", "Airport city", "Government town", "Seat of government", "Capital city", "Utility town",
+}
+AU_DIVISION_LETTER = {
+    "agriculture": "A", "mining": "B", "manufacturing": "C", "utilities": "D", "construction": "E", "wholesale": "F",
+    "retail": "G", "accommodation": "H", "transportation": "I", "information": "J", "finance": "K",
+    "real_estate": "L", "professional": "M", "admin": "N", "public_admin": "O", "education": "P", "health": "Q",
+    "arts": "R", "other": "S",
+}
+AU_GDP_KEYS = list(AU_DIVISION_LETTER) + ["dwellings"]
+AU_DISTRICTS_BUDGET = 400_000
+AU_ROUND = 1_000_000  # A$: gdp_by_industry values are rounded to the nearest A$1 million
+
+
+def _footprint_city(cities: list) -> tuple[dict, dict]:
+    """(cell → city id by footprint, cell → city id by own cell): the AU `cbsa` rule for resources and wonders."""
+    foot, own = {}, {}
+    for c in cities:
+        if not isinstance(c, dict):
+            continue
+        for cell in c.get("footprint") or []:
+            if cell != c.get("cell"):
+                foot[cell] = c.get("id")
+        if c.get("cell") is not None:
+            own.setdefault(c["cell"], c.get("id"))
+    for c in cities:  # a city's own cell counts for its footprint unless a bigger neighbour holds it by majority
+        if isinstance(c, dict) and c.get("cell") is not None:
+            foot.setdefault(c["cell"], c.get("id"))
+    return foot, own
+
+
+def _au_cbsa(cell, foot: dict, own: dict):
+    return foot.get(cell, own.get(cell))
+
+
+def check_au_m3_resources(r: Report, doc: dict, ctx: dict | None, cities: list, states=None) -> None:
+    """AU M3 resources.json rules beyond the shared shape (check_resources): types, groups, thresholds, item ids,
+    scores, placement (land unless offshore), the footprint `cbsa` rule and states.json `energy`."""
+    fails = r.count("FAIL")
+    groups = doc.get("groups")
+    if not isinstance(groups, list) or [(g.get("id"), g.get("category")) for g in groups if isinstance(g, dict)] != AU_M3_GROUPS:
+        r.fail(f"resources.json (AU M3): groups must be {[g for g, _ in AU_M3_GROUPS]} with their categories, in order")
+    for k in ("vintage", "sources", "ranking"):
+        if k not in doc:
+            r.fail(f"resources.json (AU M3): needs top-level {k!r}")
+    rk = doc.get("ranking")
+    if isinstance(rk, dict) and (rk.get("rule") != "score" or not rk.get("text")):
+        r.fail("resources.json (AU M3): ranking must be {rule: 'score', text}")
+    types = {t.get("id"): t for t in doc.get("types", []) if isinstance(t, dict)}
+    ids = [t for t in types]
+    if [t for t in AU_M3_TYPES if t in types] != ids:
+        r.fail(f"resources.json (AU M3): type ids must be AU M3 ids in contract order (got {ids})")
+    group_cat = dict(AU_M3_GROUPS)
+    for tid, t in types.items():
+        if tid not in AU_M3_TYPES:
+            continue
+        group, kind, unit, per = AU_M3_TYPES[tid]
+        what = f"resources.json type {tid}"
+        if (t.get("group"), t.get("category"), t.get("unit"), t.get("value_kind")) != (group, group_cat[group], unit, kind):
+            r.fail(f"{what}: group/category/unit/value_kind must be {group}/{group_cat[group]}/{unit}/{kind}")
+        th = t.get("threshold")
+        if not (isinstance(th, dict) and th.get("per") == per and th.get("unit") == unit and th.get("text")
+                and (per == "operating" and th.get("min") is None or per != "operating" and is_num(th.get("min")))):
+            r.fail(f"{what}: threshold must be {{min, unit {unit!r}, per {per!r}, text}} (min null only for 'operating')")
+        if not isinstance(t.get("sources"), list) or t.get("source") not in (t.get("sources") or []):
+            r.fail(f"{what}: sources must be a list containing source")
+    foot, own = _footprint_city(cities or [])
+    owner = ctx["owner"] if ctx and ctx.get("owner") else None
+    seen, best = set(), defaultdict(float)
+    items = [it for it in doc.get("items", []) if isinstance(it, dict)]
+    for it in items:
+        if is_num(it.get("value")):
+            best[it.get("type")] = max(best[it.get("type")], it["value"])
+    errs = []
+    for it in items:
+        what = f"item {it.get('id')!r}"
+        t = types.get(it.get("type")) or {}
+        th = t.get("threshold") or {}
+        if not isinstance(it.get("id"), str) or not it["id"].startswith(f"{it.get('type')}-") or it["id"] in seen:
+            errs.append(f"{what}: id must be '<type>-<slug>' and unique")
+        seen.add(it.get("id"))
+        for k in ("value_class", "value_text", "value_year", "offshore", "curated", "estimates", "score", "source"):
+            if k not in it:
+                errs.append(f"{what}: needs {k!r}")
+        if "operator" in it:
+            errs.append(f"{what}: no `operator` in AU (neither GA file has one)")
+        if not isinstance(it.get("estimates"), list):
+            errs.append(f"{what}: estimates must be a list")
+        if th.get("per") in ("site", "hex") and not (is_num(it.get("value")) and is_num(th.get("min"))
+                                                     and it["value"] >= th["min"]):
+            errs.append(f"{what}: value {it.get('value')!r} below the {th.get('per')} threshold {th.get('min')}")
+        if th.get("per") == "class" and is_num(it.get("value")) and is_num(th.get("min")) and it["value"] < th["min"]:
+            errs.append(f"{what}: resource class {it.get('value_class')!r} below the threshold {th.get('min')}")
+        if t.get("value_kind") == "resource_class" and not isinstance(it.get("value_class"), str):
+            errs.append(f"{what}: a resource-class item needs value_class")
+        s = it.get("score")
+        if not (is_num(s) and 0 < s <= 1):
+            errs.append(f"{what}: score {s!r} must be in (0, 1]")
+        elif t.get("value_kind") == "capacity":
+            want = (round(it["value"] / best[it["type"]], 3) if is_num(it.get("value")) and best[it.get("type")] > 0
+                    else AU_M3_NULL_CAPACITY_SCORE)
+            if abs(s - want) > 0.0015:
+                errs.append(f"{what}: score {s!r} != value / type max ({want})")
+        if it.get("value") is None and it.get("value_year") is not None:
+            errs.append(f"{what}: value_year must be null with value null")
+        if owner is not None and is_int(it.get("cell")) and 0 <= it["cell"] < len(owner):
+            if it.get("offshore") is True:
+                if it.get("type") not in AU_M3_OFFSHORE_OK:
+                    errs.append(f"{what}: only {sorted(AU_M3_OFFSHORE_OK)} items may be offshore")
+            elif owner[it["cell"]] < 0:
+                errs.append(f"{what}: a non-offshore item must sit on an AU land cell")
+        if cities and it.get("cbsa") != _au_cbsa(it.get("cell"), foot, own):
+            errs.append(f"{what}: cbsa {it.get('cbsa')!r} != the city whose footprint holds cell {it.get('cell')}")
+    for e in errs[:8]:
+        r.fail(f"resources.json (AU M3) {e}")
+    if len(errs) > 8:
+        r.fail(f"resources.json (AU M3): {len(errs) - 8} more item errors")
+    summary = (doc.get("summary") or {}).get("national") or {}
+    for tid, t in types.items():
+        if t.get("value_kind") == "resource_class" and (summary.get(tid) or {}).get("value") is not None:
+            r.fail(f"resources.json (AU M3) summary.national.{tid}: a resource class is never summed (value must be null)")
+    lo, hi = AU_M3_SITES_RANGE
+    per_type = Counter(it.get("type") for it in items)
+    odd = {tid: per_type[tid] for tid in types if not lo <= per_type[tid] <= hi}
+    if odd:
+        r.warn(f"resources.json (AU M3): types with fewer than {lo} or more than {hi} sites: {odd}")
+    for s in states or []:
+        e = s.get("energy") if isinstance(s, dict) else None
+        if e is None:
+            continue
+        want = {t: sum(it["value"] for it in items if it.get("type") == t and it.get("state") == s.get("abbr")
+                       and is_num(it.get("value"))) for t in AU_M3_MW_TYPES if t in types}
+        got = e.get("by_type") or {}
+        if set(got) != set(want) or any(abs(got[t] - want[t]) > 1 for t in want):
+            r.fail(f"states.json {s.get('abbr')} energy: by_type must be the MW types' item sums {want}")
+    if r.count("FAIL") == fails:
+        r.ok(f"resources.json (AU M3): {len(types)} types in {len(groups or [])} groups, {len(items)} items, "
+             f"{sum(1 for it in items if it.get('offshore'))} offshore")
+
+
+def _wh_entry(name: str):
+    return next((e for e in AU_WORLD_HERITAGE if e[0].lower() in str(name).lower()), None)
+
+
+def check_au_m3_wonders(r: Report, doc: dict, ctx: dict | None, cities: list, complete: bool = True) -> None:
+    """AU M3 wonders.json: the frozen UNESCO World Heritage list, kinds, criteria, motifs and respect notes,
+    placement (off-map properties have no cell) and ranks. complete=False checks a partial file (the fixture)."""
+    fails = r.count("FAIL")
+    if not need_keys(r, "wonders.json", doc, ["version", "vintage", "sources", "rules", "national", "motifs", "wonders"]):
+        return
+    rules = doc["rules"]
+    if not (isinstance(rules, list) and len(rules) == 1 and rules[0].get("id") == "world_heritage"
+            and set(rules[0].get("kinds") or []) == AU_WONDER_KINDS and rules[0].get("text")):
+        r.fail("wonders.json (AU M3): rules must be one 'world_heritage' rule with kinds natural/cultural/mixed and text")
+    if set(doc["motifs"]) != AU_WONDER_MOTIFS:
+        r.fail(f"wonders.json (AU M3): motifs must label exactly {sorted(AU_WONDER_MOTIFS)}")
+    owner = ctx["owner"] if ctx and ctx.get("owner") else None
+    foot, own = _footprint_city(cities or [])
+    ws = [x for x in doc["wonders"] if isinstance(x, dict)]
+    keys = ["id", "place_id", "point_basis", "name", "short", "kind", "rule", "rank", "inscribed", "criteria", "motif", "description",
+            "first_nations", "respect_note", "on_map", "x", "y", "cell", "cells", "components", "county", "cbsa",
+            "state", "states", "metrics", "curated", "source"]
+    errs, matched, ids = [], [], set()
+    for x in ws:
+        what = f"wonder {x.get('id')!r}"
+        if not need_keys(r, f"wonders.json {what}", x, keys):
+            continue
+        if not re.fullmatch(r"whc-\d+", str(x["id"])) or x["id"] in ids:
+            errs.append(f"{what}: id must be 'whc-<UNESCO id_no>' and unique")
+        ids.add(x["id"])
+        e = _wh_entry(x["name"])
+        if e is None:
+            errs.append(f"{what}: {x['name']!r} is not on the frozen World Heritage list")
+            continue
+        matched.append(e[0])
+        _, year, kind, motif, fn, on_map, note = e
+        if (x["inscribed"], x["kind"], x["motif"], x["first_nations"], x["on_map"]) != (year, kind, motif, fn, on_map):
+            errs.append(f"{what}: inscribed/kind/motif/first_nations/on_map must be {(year, kind, motif, fn, on_map)}")
+        if x["rule"] != "world_heritage" or x["curated"] is not False or len(str(x["short"])) > 24:
+            errs.append(f"{what}: rule 'world_heritage', curated false, short ≤ 24 characters")
+        if not (isinstance(x["criteria"], list) and x["criteria"] and set(x["criteria"]) <= AU_CRITERIA):
+            errs.append(f"{what}: criteria must be roman numerals i–x")
+        if not (isinstance(x["description"], str) and 0 < len(x["description"]) <= 200):
+            errs.append(f"{what}: description must be 1–200 characters")
+        if x["first_nations"] and x["motif"] != "country":
+            errs.append(f"{what}: a First Nations property must use the non-depictive 'country' motif")
+        if (note or x["first_nations"]) and not (isinstance(x["respect_note"], str) and x["respect_note"].strip()):
+            errs.append(f"{what}: respect_note is required")
+        placed = [x["x"], x["y"], x["cell"]]
+        if (x["point_basis"] in ("centroid", "interior", "curated")) != bool(x["on_map"]):
+            errs.append(f"{what}: point_basis is centroid/interior/curated on the map and null off it")
+        if not x["on_map"]:
+            if any(v is not None for v in placed + [x["cells"], x["county"], x["cbsa"]]):
+                errs.append(f"{what}: off the map, so x, y, cell, cells, county, cbsa must be null")
+        else:
+            if not (is_num(x["x"]) and is_num(x["y"]) and is_int(x["cell"])):
+                errs.append(f"{what}: on the map, so x, y, cell are needed")
+            elif owner is not None and not (0 <= x["cell"] < len(owner) and owner[x["cell"]] >= 0):
+                errs.append(f"{what}: cell must be an AU land cell")
+            if x["cells"] is not None and not (isinstance(x["cells"], list) and len(x["cells"]) >= 2
+                                               and (owner is None or all(owner[c] >= 0 for c in x["cells"]))):
+                errs.append(f"{what}: cells must be null or ≥ 2 AU land cells")
+            if cities and x["cbsa"] != _au_cbsa(x["cell"], foot, own):
+                errs.append(f"{what}: cbsa must follow the footprint rule")
+        if not (isinstance(x["states"], list) and (x["state"] is None or x["state"] in x["states"])):
+            errs.append(f"{what}: states must be a list holding state")
+        for comp in x["components"] or []:
+            if not isinstance(comp, dict) or (comp.get("on_map") is False) != (comp.get("cell") is None):
+                errs.append(f"{what}: a component has a cell exactly when on_map")
+        m = x["metrics"]
+        if not (isinstance(m, dict) and {"area_km2", "buffer_km2", "components", "extensions"} <= m.keys()):
+            errs.append(f"{what}: metrics needs area_km2, buffer_km2, components, extensions")
+    order = sorted(ws, key=lambda x: (x.get("inscribed") or 0, str(x.get("name"))))
+    if [x.get("rank") for x in order] != list(range(1, len(ws) + 1)) or ws != order:
+        errs.append("wonders: rank must be 1..N by (inscribed, name), and the list in rank order")
+    if len(set(matched)) != len(matched):
+        errs.append("wonders: a World Heritage property appears twice")
+    if complete:
+        missing = [e[0] for e in AU_WORLD_HERITAGE if e[0] not in matched and e[0] not in AU_WH_OPTIONAL]
+        if missing:
+            errs.append(f"wonders: missing World Heritage properties {missing}")
+    nat = doc["national"]
+    want = {"properties": len(ws), "on_map": sum(1 for x in ws if x.get("on_map"))}
+    want.update({k: sum(1 for x in ws if x.get("kind") == k) for k in AU_WONDER_KINDS})
+    if not isinstance(nat, dict) or any(nat.get(k) != v for k, v in want.items()):
+        errs.append(f"national must be {want}")
+    for e in errs[:8]:
+        r.fail(f"wonders.json (AU M3) {e}")
+    if r.count("FAIL") == fails:
+        r.ok(f"wonders.json (AU M3): {len(ws)} World Heritage properties ({want['on_map']} on the map), "
+             f"{sum(1 for x in ws if x.get('first_nations'))} First Nations with plain emblems")
+
+
+def check_au_m3_districts(r: Report, doc: dict, ctx: dict | None, cities: list, complete: bool = True,
+                          size: int | None = None) -> None:
+    """AU M3 districts.json: the AU catalog, Census place-of-work rows (19 divisions, subdivisions, LQs that
+    recompute), the rule's limits, badges from the vocabulary, district hexes in the footprint, pay/change nulls."""
+    fails = r.count("FAIL")
+    if not need_keys(r, "districts.json", doc, ["version", "vintage", "year", "sources", "code_system", "levels", "rule",
+                                                "pay", "change", "catalog", "industries", "national", "cities"]):
+        return
+    errs = []
+    if doc["code_system"] != "ANZSIC 2006" or "counties" in doc:
+        errs.append("code_system must be 'ANZSIC 2006' and there is no `counties` table in AU")
+    cat = [(c.get("id"), c.get("name")) for c in doc["catalog"] if isinstance(c, dict)]
+    if cat != list(AU_DISTRICTS.items()) or any((c.get("badge") or {}).get("id") != c.get("id")
+                                                 for c in doc["catalog"] if isinstance(c, dict)):
+        errs.append(f"catalog ids and names must be {list(AU_DISTRICTS.items())} in order, badge.id = id")
+    rule = doc["rule"]
+    need_rule = ["min_lq", "min_jobs", "min_share", "specialty_lq", "specialty_jobs", "specialty_share",
+                 "specialty_floor", "max_per_city", "top_min_jobs", "lq_min_jobs", "badge_lq", "badge_share", "text"]
+    if not isinstance(rule, dict) or not set(need_rule) <= rule.keys():
+        errs.append(f"rule needs {need_rule}")
+        rule = {}
+    ind = doc["industries"]
+    nat = doc["national"]
+    nat_emp = nat.get("emp") if isinstance(nat, dict) else None
+    letters = {v: k for k, v in AU_DIVISION_LETTER.items()}
+    nat_div = {letters[c]: v.get("us_emp") for c, v in ind.items() if c in letters and isinstance(v, dict)}
+    if set(nat_div) != set(AU_DIVISION_LETTER) or not is_num(nat_emp):
+        errs.append("industries must title the 19 divisions (letter keys) with us_emp, and national.emp a number")
+    pay_null, change_null = doc["pay"] is None, doc["change"] is None
+    if not pay_null and not (isinstance(doc["pay"], dict) and is_int(doc["pay"].get("year")) and doc["pay"].get("text")
+                             and doc["pay"].get("estimate") is True):
+        errs.append("pay must be null or {stat, what, basis, year (a number), estimate: true, source, text}")
+    if not change_null and not (isinstance(doc["change"], dict) and doc["change"].get("text")
+                                and isinstance(doc["change"].get("years"), list)):
+        errs.append("change must be null or {years, what, estimate, source, text}")
+    by_id = {c.get("id"): c for c in cities or [] if isinstance(c, dict)}
+    rows = doc["cities"]
+    if complete and set(rows) != set(by_id):
+        errs.append("cities must have a row for every cities.json id")
+    lq_min = rule.get("lq_min_jobs", 20)
+
+    def lq_ok(pair, nat_jobs, emp):
+        if not (isinstance(pair, list) and len(pair) == 2 and is_int(pair[0]) and pair[0] >= 0):
+            return False
+        jobs, lq = pair
+        if jobs < lq_min or not (nat_jobs and emp):
+            return lq is None
+        return is_num(lq) and abs(lq - (jobs / emp) / (nat_jobs / nat_emp)) <= 0.011
+
+    for cid, row in rows.items():
+        what = f"city {cid}"
+        if cid not in by_id and by_id:
+            errs.append(f"{what}: not a cities.json id")
+        if row is None:
+            continue
+        emp = row.get("emp")
+        div = row.get("divisions") or {}
+        if set(div) != set(AU_DIVISION_LETTER):
+            errs.append(f"{what}: divisions must have exactly the 19 jobs keys")
+        elif sum(v[0] for v in div.values()) != emp:
+            errs.append(f"{what}: emp must equal the sum of the division jobs")
+        elif not all(lq_ok(div[k], nat_div.get(k), emp) for k in div):
+            errs.append(f"{what}: a division LQ does not recompute from jobs (or is not null under {lq_min} jobs)")
+        sub = row.get("subdivisions") or {}
+        if not all(re.fullmatch(r"\d{2}", k) and lq_ok(v, (ind.get(k) or {}).get("us_emp"), emp) for k, v in sub.items()):
+            errs.append(f"{what}: subdivisions must be 2-digit ANZSIC codes with [jobs, LQ] that recompute")
+        per_div = defaultdict(int)
+        for k, v in sub.items():
+            if isinstance(v, list) and v and is_int(v[0]):
+                per_div[(ind.get(k) or {}).get("division")] += v[0]
+        if any(n > 1.01 * (div.get(d) or [0])[0] + 20 for d, n in per_div.items() if d in div):
+            errs.append(f"{what}: a division's subdivisions add up to more than the division's jobs")
+        ds = row.get("districts") or []
+        if len(ds) > rule.get("max_per_city", 5) or [d.get("strength") for d in ds] != sorted(
+                [d.get("strength") for d in ds], reverse=True) or any(d.get("id") not in AU_DISTRICTS for d in ds):
+            errs.append(f"{what}: districts must be catalog ids, ≤ max_per_city, by strength")
+        foot = set((by_id.get(cid) or {}).get("footprint") or [])
+        cells = [d.get("cell") for d in ds if d.get("cell") is not None]
+        if len(set(cells)) != len(cells) or (foot and not set(cells) <= foot):
+            errs.append(f"{what}: district cells must be distinct footprint hexes")
+        b = row.get("badge")
+        if b is not None and (b.get("district") not in {d.get("id") for d in ds} or b.get("id") != b.get("district")
+                              or b.get("label") not in AU_BADGE_LABELS
+                              or b.get("basis") != "census"):
+            errs.append(f"{what}: badge must name one of its districts, a label from the vocabulary, basis 'census'")
+        if b is not None and b.get("label") == "Capital city" and not (by_id.get(cid) or {}).get("capital", cid == "8ACTE"):
+            errs.append(f"{what}: 'Capital city' is only for the national capital")
+        for t in (row.get("top") or []) + ds:
+            if (pay_null and (t.get("avg_pay") is not None or t.get("median_pay") is not None)) or \
+                    (change_null and t.get("oty_pct") is not None):
+                errs.append(f"{what}: pay / oty_pct must be null when the file's pay / change is null")
+                break
+            if t.get("suppressed", 0) != 0 or t.get("lower_bound", False):
+                errs.append(f"{what}: suppressed is 0 and lower_bound false in AU (the Census perturbs, never withholds)")
+                break
+    if size is not None and size > AU_DISTRICTS_BUDGET:
+        r.warn(f"districts.json: {size:,} bytes, over the {AU_DISTRICTS_BUDGET:,} budget")
+    for e in errs[:8]:
+        r.fail(f"districts.json (AU M3) {e}")
+    if r.count("FAIL") == fails:
+        n = sum(1 for v in rows.values() if v and v.get("badge"))
+        r.ok(f"districts.json (AU M3): {len(rows)} cities, {n} with a city type; LQs recompute from place-of-work jobs")
+
+
+def check_au_m3_economy(r: Report, what: str, o: dict, base_estimates: list) -> None:
+    """AU M3 `gdp_by_industry` on a city, state or nation row: the 20 keys, values that sum to `gdp`,
+    `gdp_estimated` = the non-null keys, `gdp_undisclosed` null, and `estimates` gains 'gdp_by_industry'."""
+    g = o.get("gdp_by_industry")
+    if g is None:
+        return
+    if not isinstance(g, dict) or set(g) != set(AU_GDP_KEYS) or not all(v is None or (is_num(v) and v >= 0) for v in g.values()):
+        r.fail(f"{what}: gdp_by_industry must have exactly the keys {AU_GDP_KEYS} (A$ >= 0 or null)")
+        return
+    known = [k for k in AU_GDP_KEYS if g[k] is not None]
+    if is_num(o.get("gdp")) and len(known) == len(AU_GDP_KEYS) and abs(sum(g.values()) - o["gdp"]) > AU_ROUND * len(g):
+        r.fail(f"{what}: gdp_by_industry sums to {sum(g.values()):,.0f}, not gdp {o['gdp']:,.0f}")
+    if sorted(o.get("gdp_estimated") or []) != sorted(known):
+        r.fail(f"{what}: gdp_estimated must list every non-null gdp_by_industry key")
+    if o.get("gdp_undisclosed") is not None:
+        r.fail(f"{what}: gdp_undisclosed must be null in AU")
+    est = o.get("estimates")
+    if not isinstance(est, list) or sorted(est) != sorted(base_estimates + ["gdp_by_industry"]):
+        r.fail(f"{what}: estimates must be {base_estimates + ['gdp_by_industry']}")
+
+
+def check_au_m3(r: Report, docs: dict, ctx: dict | None, sizes: dict | None = None) -> None:
+    """Run the AU M3 checks on whatever M3 data exists (they are inactive before it does, as for M2)."""
+    sizes = sizes or {}
+    cities = [c for c in docs.get("cities.json") or [] if isinstance(c, dict)]
+    res = docs.get("resources.json")
+    if isinstance(res, dict) and res.get("types"):
+        check_au_m3_resources(r, res, ctx, cities, docs.get("states.json"))
+    if isinstance(docs.get("wonders.json"), dict):
+        check_au_m3_wonders(r, docs["wonders.json"], ctx, cities)
+    if isinstance(docs.get("districts.json"), dict):
+        check_au_m3_districts(r, docs["districts.json"], ctx, cities, size=sizes.get("districts.json"))
+    for c in cities:
+        check_au_m3_economy(r, f"cities.json {c.get('id')}", c,
+                            [] if c.get("id") == "8ACTE" else ["gdp", "yields.gold", "gdp_by_state"])
+    for s in docs.get("states.json") or []:
+        if isinstance(s, dict):
+            check_au_m3_economy(r, f"states.json {s.get('abbr')}", s, ["gdp_outside_cities"])
+    nat = docs.get("nation.json")
+    if isinstance(nat, dict) and isinstance(nat.get("nation"), dict):
+        check_au_m3_economy(r, "nation.json nation", nat["nation"], [])
 
 
 def check_counties(r: Report, doc, ctx: dict | None, city_ids: set | None) -> None:
@@ -1443,6 +1891,10 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     if ctx and ctx["region"] == "au" and isinstance(docs.get("counties.json"), dict):
         check_au_m2_counties(r, docs["counties.json"], ctx, docs.get("cities.json"),
                              lenses=docs.get("lenses.json"), size=_size(web_dir / "counties.json"))
+
+    if ctx and ctx["region"] == "au":
+        m3 = {n: _load(r, web_dir, n, False) for n in AU_M3_FILES}
+        check_au_m3(r, dict(docs, **m3), ctx, {n: _size(web_dir / n) for n in AU_M3_FILES})
 
     r.section("data quality")
     if ctx is None:
