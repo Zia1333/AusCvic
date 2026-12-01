@@ -67,6 +67,8 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(loc, {k["name"] for k in keep})   # every base has a documented locality, no extras
         basis = {r["basis"] for r in DEF.read_config(DEF.CONFIG / DEF.LOCALITIES_FILE)}
         self.assertEqual(basis, {"base", "near"})
+        near = [r for r in DEF.read_config(DEF.CONFIG / DEF.LOCALITIES_FILE) if r["basis"] == "near"]
+        self.assertEqual(len(near), 11)
 
     def test_drfa_activations(self):
         text = ("Location_Type,Location_code,agrn,hazard_type,disaster_start_date\n"
@@ -149,11 +151,21 @@ class CommittedM4DataTest(unittest.TestCase):
         self.assertTrue(all(r["volume"] >= 250_000 for r in tr["routes"]))
         self.assertEqual(len(mil["installations"]), 57)
         self.assertEqual(next(a for a in inf["airports"] if a["city"] == "Canberra")["id"], "CBR")
+        air = {a["id"]: a for a in inf["airports"]}
+        self.assertEqual((air["x-moranbah"]["cell"], air["x-moranbah"]["point_basis"]), (5734, "official"))  # airfield
+        self.assertEqual((air["x-olympic-dam"]["cell"], air["x-olympic-dam"]["point_basis"]), (8347, "locality"))
+        self.assertEqual(sum(1 for b in mil["installations"] if b["locality"] == "Derby"), 1)   # RAAF Curtin
+        self.assertTrue(all(not b["locality"].endswith(")") for b in mil["installations"]))
 
     def test_sources_used_for(self):
         by = {s["id"]: s for s in self.docs["sources.json"]}
         self.assertIn("Commerce: major air passenger routes (trade.json)", by["bitre_domestic_city_pairs"]["used_for"])
         self.assertTrue(by["defence_bases"]["used_for"][0].startswith("Military:"))
+        for s in self.docs["sources.json"]:   # human-readable dates in vintages and titles; machine fields stay ISO
+            for k in ("vintage", "title"):
+                self.assertNotRegex(str(s.get(k) or ""), r"\d{4}-\d{2}-\d{2}|\d{4}-Q\d", f"{s['id']} {k}")
+        self.assertIn("no file", by["lng_plants"]["description"])
+        self.assertIn("≈", by["lng_plants"]["description"])
         for sid in ("nemweb_registration", "wem_facilities"):
             self.assertNotIn("UNVERIFIED", by[sid]["license"])
             self.assertIn("AEMO confirms its general permission", by[sid]["license"])
