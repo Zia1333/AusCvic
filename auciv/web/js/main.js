@@ -3,7 +3,7 @@ import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
 import { drawBanners } from "./render/banners.js";
 import { renderTopbar } from "./ui/topbar.js";
-import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
+import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip, setTooltipLenses } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
 import { openCityPanel, closeCityPanel } from "./ui/cityPanel.js";
 import { openStatePanel } from "./ui/statePanel.js";
@@ -72,6 +72,7 @@ async function main() {
   setCurrency(nation.currency || (L().region === "au" ? "AUD" : "USD"));
   const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
   const w = prepareWorld(world, cities, { resources });
+  setTooltipLenses(lensFile);
   // Resources exist only when resources.json maps at least one site (AU has none until M3).
   const hasResources = !!w.resources?.count;
   const state = {

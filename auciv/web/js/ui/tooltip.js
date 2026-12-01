@@ -1,11 +1,32 @@
 import { esc, int, popShort, compact } from "../format.js";
-import { formatLensValue } from "./lenses.js";
+import { lensValueText, nationalText } from "./lenses.js";
 import { glyph } from "./icon.js";
 import { FOREIGN } from "../world.js";
 
 const el = () => document.getElementById("tooltip");
 
 const nameOf = (table, id) => table.find((t) => t.id === id)?.name;
+
+// lenses.json `residents` and the `density` lens, for the residents line on every land hex (AU M2). Set once at load.
+let residents = null;
+let densityLens = null;
+export function setTooltipLenses(lensFile) {
+  residents = Array.isArray(lensFile?.residents?.values) ? lensFile.residents : null;
+  densityLens = (lensFile?.lenses || []).find((l) => l.id === "density") || null;
+}
+
+// Residents to 2 significant figures (nearest 10 under 1,000), as DATA_CONTRACTS.md "Hex tooltip (AU)" says.
+function residentsText(n) {
+  if (n === 0) return "no residents (ERP 0)";
+  const r = n < 1000 ? Math.round(n / 10) * 10 : +n.toPrecision(2);
+  return `≈ ${Math.max(r, 10).toLocaleString("en-US")} residents`;
+}
+// People per km² in full ("1,541 /km²", "7.4 /km²", "0.34 /km²"), not the legend's compact "1.5K".
+function densityText(v) {
+  const a = Math.abs(v);
+  const num = a >= 10 ? Math.round(v).toLocaleString("en-US") : a >= 1 ? v.toFixed(1) : String(+v.toPrecision(2));
+  return `≈ ${num} /km²`;
+}
 
 export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   const raw = w.raw;
@@ -35,7 +56,18 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   if (o >= 0) {
     const county = raw.county[i] >= 0 ? raw.counties[raw.county[i]].name + ", " : "";
     lines.push(`${esc(county)}${esc(raw.states[o].name)}`);
-    if (lens) lines.push(`${glyph(lens, 13)} ${esc(lens.name)}: <b>${formatLensValue(lens, lens.values[i])}</b>`);
+    const n = residents?.values[i];
+    if (n != null && Number.isFinite(n)) {
+      const d = densityLens?.values[i];
+      lines.push(`<span class="muted">${esc(residentsText(n))}${n > 0 && d != null && Number.isFinite(d) ? ` · ${esc(densityText(d))}` : ""}</span>`);
+    }
+    if (lens) {
+      const v = lens.values[i];
+      const nat = v != null && nationalText(lens) ? ` <span class="muted">· ${esc(nationalText(lens))}</span>` : "";
+      // SEIFA deciles, when the lens carries them per hex (optional `deciles` array, 1 = most disadvantaged).
+      const dec = Array.isArray(lens.deciles) && Number.isFinite(lens.deciles[i]) ? ` <span class="muted">· decile ${lens.deciles[i]} of 10</span>` : "";
+      lines.push(`${glyph(lens, 13)} ${esc(lens.name)}: <b>${esc(lensValueText(lens, v))}</b>${dec}${nat}`);
+    }
   } else if (o === FOREIGN) {
     lines.push(`<span class="muted">Beyond the borders (not mapped)</span>`);
   }
