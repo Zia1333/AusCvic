@@ -125,6 +125,17 @@ export function createModel(w) {
     m._vis.clear();
     m.version++;
   };
+  /** Close every open cluster (Esc, a click elsewhere); true when one was open. */
+  m.closeClusters = () => {
+    if (!m.expanded.size) return false;
+    m.expanded.clear();
+    applyExpand(m);
+    m._vis.clear();
+    m.version++;
+    return true;
+  };
+  /** The open cluster drawn in hex `cell`, or null. */
+  m.openClusterAt = (cell) => m.clusters.find((c) => m.expanded.has(c.id) && c.drawCell === cell) || null;
   /** Open (or close) a base cluster into its single bases (a click on the cluster); returns the new state. */
   m.toggleCluster = (c) => {
     if (!c?.cluster) return false;

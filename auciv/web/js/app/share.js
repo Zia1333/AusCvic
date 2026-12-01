@@ -1,5 +1,6 @@
 // Share popover: copy a link to the current view, or download a 1600×900 PNG of it with a caption strip.
 import { drawBrandMark } from "../render/art/brand.js";
+import { L } from "./locale.js";
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 
@@ -107,7 +108,7 @@ export function composeImage(info, { height = IMG_H } = {}) {
   ctx.fillStyle = "#ecd08e";
   ctx.font = `bold 36px ${SERIF}`;
   spaced(ctx, 5);
-  ctx.fillText(String(info.brand || "United States").toUpperCase(), 112, cy + 2);
+  ctx.fillText(String(info.brand || L().brand).toUpperCase(), 112, cy + 2); // region brand by default ("Australia")
   spaced(ctx, 0);
   ctx.fillStyle = "#b9ab88";
   ctx.font = `italic 17px ${SERIF}`;
