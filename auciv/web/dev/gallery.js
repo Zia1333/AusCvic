@@ -810,13 +810,17 @@ function renderIcons() {
 
 // --- 6. banners ----------------------------------------------------------------------------------------------------
 
+const SHRINK_SPECIMEN = -0.021; // gallery-only growth value for the "shrinking" banner (never written to data/)
+
 async function renderBanners() {
   const sec = section("banners", "City banners",
     "<code>render/banners.js drawBanners()</code> with real cities: short and long names, with and without a growth figure, " +
-    "the capital and a selected city; first as seen zoomed out (name plate), then zoomed in (with the yield strip).");
-  let cities, nation;
+    "the capital and a selected city; first as seen zoomed out (name plate), then zoomed in (with the yield strip). " +
+    "Each cap takes the colour of the city's state on the map (STYLE_AU §5.1), from the real world.json. The shrinking " +
+    "banner carries a <b>specimen</b> growth value set here in the gallery (no AU city of 100K+ shrank), never in data/.");
+  let cities, nation, world;
   try {
-    [cities, nation] = await Promise.all(["cities", "nation"].map((n) => fetch(fixtureURL(n) || `../data/${n}.json`).then((r) => {
+    [cities, nation, world] = await Promise.all(["cities", "nation", "world"].map((n) => fetch(fixtureURL(n) || `../data/${n}.json`).then((r) => {
       if (!r.ok) throw new Error(`data/${n}.json: HTTP ${r.status}`);
       return r.json();
     })));
@@ -831,15 +835,31 @@ async function renderBanners() {
     return;
   }
   const byLen = [...big].sort((a, b) => a.name.length - b.name.length);
+  const fast = big.find((c) => Number.isFinite(c.growth) && c.growth > 0.05) || big[3];
+  const capital = cities.find((c) => c.capital);
+  // The shrinking specimen borrows a city no other specimen shows, so the row has no duplicate plates.
+  const shown = new Set([byLen[0], byLen[byLen.length - 1], fast, big[0], big[1], capital].map((c) => c?.id));
+  const shrinkBase = big.find((c) => !shown.has(c.id)) || big[big.length - 1];
   const pick = [
     { c: byLen[0], note: "short name" },
     { c: byLen[byLen.length - 1], note: "long name" },
-    { c: big.find((c) => Number.isFinite(c.growth) && c.growth > 0.05) || big[3], note: "fast growth" },
-    { c: big.find((c) => Number.isFinite(c.growth) && c.growth < 0) || big[5], note: "shrinking" },
+    { c: fast, note: "fast growth" },
+    // Specimen only: a real city's record with a made-up negative growth, so the ▼ chevron and the red figure show.
+    { c: { ...shrinkBase, id: `${shrinkBase.id}-specimen-shrink`, growth: SHRINK_SPECIMEN },
+      note: `shrinking (specimen ${(SHRINK_SPECIMEN * 100).toFixed(1).replace("-", "−")}%)` },
     { c: { ...big[1], id: `${big[1].id}-nogrowth`, growth: null }, note: "no growth data" },
-    { c: cities.find((c) => c.capital), note: "capital" },
+    { c: capital, note: "capital" },
     { c: big[0], note: "selected", selected: true },
   ].filter((p) => p.c);
+  // The real state colours: world.js colours the states exactly as the app does, and a city's cap takes the colour of
+  // the state that owns its cell.
+  let real = null;
+  try {
+    real = prepareWorld(world, cities);
+  } catch (err) {
+    sec.insertAdjacentHTML("beforeend", `<p class="err">world.json could not be prepared, so the caps are grey (${err.message}).</p>`);
+  }
+  const ownerOf = (c) => (real && c.cell != null ? real.raw.owner[c.cell] : -1);
   for (const Rpx of [6, 16, 30]) {
     const colW = Rpx > 24 ? 300 : Rpx < 8 ? 200 : 250, rowH = Rpx > 24 ? 92 : 70;
     const perRow = Math.max(1, Math.floor((Math.min(window.innerWidth, 1800) - 60) / colW));
@@ -851,8 +871,8 @@ async function renderBanners() {
       const list = pick.map((p, k) => ({ ...p.c, cell: k, population: Math.max(p.c.population, 1e5) }));
       const w = {
         grid: { R: Rpx, cx: (i) => pos[i][0], cy: (i) => pos[i][1] },
-        raw: { owner: pick.map((_, k) => k % STATE_PALETTE.length) },
-        stateColor: STATE_PALETTE, dim: null,
+        raw: { owner: pick.map((p) => ownerOf(p.c)) },
+        stateColor: real ? real.stateColor : [], dim: null,
       };
       const cam = { scale: 1, w: cssW, h: cssH, toScreen: (x, y) => [x, y] };
       const selected = list.find((c, k) => pick[k].selected) || null;
