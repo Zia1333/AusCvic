@@ -65,7 +65,8 @@ function auResourceLines(res, typeById) {
   return out;
 }
 
-export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
+/** extra: more HTML lines for the hex (map-layer sites in it, e.g. an airport under a mine icon). */
+export function showCellTooltip(mx, my, w, i, lens, showResources = true, extra = []) {
   const raw = w.raw;
   const lines = [];
   const city = w.cityByCell.get(i);
@@ -124,6 +125,7 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
     }
     if (res.length > 4) lines.push(`<span class="muted">+${res.length - 4} more</span>`);
   }
+  if (extra?.length) lines.push(...extra);
   if (city) lines.push(`<span class="muted">Click to open the city</span>`);
   else if (o >= 0) lines.push(`<span class="muted">Click to open ${esc(raw.states[o].name)}</span>`);
   show(mx, my, lines.join("<br>"));
