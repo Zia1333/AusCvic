@@ -60,7 +60,8 @@ const RING = ring(0.52), CITY_RING = ring(0.64);
 // Zoom rules (hex radius in css px) and sizes (css px), per site kind. Exported for the gallery and the docs.
 export const SITE_RULES = {
   port: {
-    minRpx: (p) => (p.rank <= 12 ? 10 : p.rank <= 50 ? 22 : 40),
+    // A port with no rank (AU: tonnage not openly published, so no ranking) shows from the region view in, like a top port.
+    minRpx: (p) => (p.rank == null ? 10 : p.rank <= 12 ? 10 : p.rank <= 50 ? 22 : 40),
     size: (tier, Rpx) => clamp(Rpx * [1.0, 0.86, 0.72][tier], 13, [66, 58, 50][tier]),
   },
   airport: {
@@ -89,17 +90,20 @@ export function createModel(w) {
     if (name === "infrastructure") {
       m.net = data ? prepareNetwork(w, data) : null;
       m.ports = (data?.ports || []).filter(okCell(w)).map((p) => ({
-        kind: "port", data: p, cell: p.cell, tier: portTier(p), prio: 300 + (p.rank || 999),
+        kind: "port", data: p, cell: p.cell, tier: portTierFor(w, p), approx: isApprox(p), prio: 300 + (p.rank || 999),
         minRpx: SITE_RULES.port.minRpx(p), pref: waterAngle(w, p),
       }));
       m.airports = (data?.airports || []).filter(okCell(w)).map((a, k) => {
         const tier = airportTier(a);
-        return { kind: "airport", data: a, cell: a.cell, tier, prio: 400 + tier * 1000 + k, minRpx: SITE_RULES.airport.minRpx(tier), pref: towards(w, a, 30) };
+        return { kind: "airport", data: a, cell: a.cell, tier, approx: isApprox(a), prio: 400 + tier * 1000 + k, minRpx: SITE_RULES.airport.minRpx(tier), pref: towards(w, a, 30) };
       });
     } else if (name === "military") {
       m.installations = (data?.installations || []).filter(okCell(w)).map((f, k) => ({
-        kind: "fort", data: f, cell: f.cell, tier: f.tier, fort: fortKind(f.component), prio: 200 + k,
+        // AU: bases are placed after ports and airports (prio 6000+), so a city's airport keeps its slot when many bases
+        // share the city's locality point (Sydney has 8)
+        kind: "fort", data: f, cell: f.cell, tier: f.tier, fort: fortKind(f.component), au: w.region === "au", prio: (w.region === "au" ? 6000 : 200) + k,
         minRpx: SITE_RULES.fort.minRpx(f), pref: 150, muted: f.status && f.status !== "act", coastal: nearWater(w, f.cell), airfield: isAirfieldName(f.name),
+        approx: isApprox(f),
       }));
       m.ranges = (data?.ranges || []).filter((r) => Array.isArray(r.cells) && r.cells.length).map((r) => ({ range: r, ...prepareCellSet(w, r.cells) }));
       m.rangeById = new Map(m.ranges.map((r) => [r.range.id, r]));
@@ -120,6 +124,13 @@ export function createModel(w) {
   };
   return m;
 }
+
+// AU M4: with `tons` null (no open tonnage by port) every port is drawn at one fixed "major port" tier (1), not as
+// the smallest; the US keeps portTier (a null there still means the smallest tier).
+const portTierFor = (w, p) => (w.region === "au" && p?.tons == null ? 1 : portTier(p));
+
+// AU M4: a site placed at a gazetteer point (estimates ["point"]) is drawn and described with ≈.
+export const isApprox = (x) => Array.isArray(x?.estimates) && x.estimates.includes("point");
 
 const okCell = (w) => (x) => x && Number.isInteger(x.cell) && x.cell >= 0 && x.cell < w.grid.size;
 

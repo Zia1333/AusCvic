@@ -88,10 +88,13 @@ let current = PROFILES[REGION.US];
 
 // AU M3: a source's sources.json `used_for` names the file it feeds ("Districts: jobs by place of work …", "Wonders:
 // World Heritage properties", DATA_CONTRACTS.md "AU M3" sources.json), so a build whose sources cite it wrote that file.
-// AU M4: "Commerce: …" (ports, airports; trade.json named when the air routes are built) and "Military: …" (bases).
+// AU M4 (DATA_CONTRACTS.md "AU M4" sources.json): "Commerce: …" sources feed infrastructure.json, and one that names
+// trade.json or air/passenger routes (or freight flows) feeds trade.json; "Commerce: key freight routes, road and rail"
+// is infrastructure.json, not trade.json. A source whose used_for starts with "Military:" feeds military.json (the
+// gazetteer's "Commerce: … Military: …" alone does not), so an absent military.json or trade.json is never requested.
 const USED_FOR = {
   districts: /^Districts\b/i, wonders: /^Wonders\b/i,
-  infrastructure: /^Commerce:.*\b(ports?|airports?|freight routes)\b/i, trade: /^Commerce:.*\btrade\.json\b/i, military: /^Military\b/i,
+  infrastructure: /^Commerce\b/i, trade: /^Commerce\b.*(trade\.json|\b(?:air|passenger) routes?\b|\bfreight flows?\b)/i, military: /^Military\b/i,
 };
 const usedFor = (sources, re) => (Array.isArray(sources) ? sources : []).some((s) =>
   (Array.isArray(s?.used_for) ? s.used_for : [s?.used_for]).some((u) => re.test(String(u ?? "").trim())));
@@ -192,17 +195,5 @@ export function regionText(text) {
 /** Financial years in display text take an en dash: "2025-26" → "2025–26" (only a year followed by the next year's
  * two digits, so months such as "2026-10" and dates are left alone). Data strings keep their hyphen. */
 export function fyDash(text) {
-  return String(text ?? "")
-    .replace(/\b((?:19|20)\d\d)-(\d\d)\b/g, (m, y, n) => ((+y + 1) % 100 === +n ? `${y}–${n}` : m))
-    .replace(QUARTER_RE, (m, y, q) => quarterLabel(`${y}-Q${q}`));
-}
-
-// Quarters (e.g. home_value_basis.period "2026-Q3") display in the ABS style, named after the quarter's last month:
-// "Sep qtr 2026". The data keeps the machine format.
-const QUARTER_END = ["Mar", "Jun", "Sep", "Dec"];
-const QUARTER_RE = /\b((?:19|20)\d\d)-Q([1-4])\b/g;
-/** "2026-Q3" → "Sep qtr 2026" (any other text is returned as it is). */
-export function quarterLabel(period) {
-  const m = /^((?:19|20)\d\d)-Q([1-4])$/.exec(String(period ?? "").trim());
-  return m ? `${QUARTER_END[+m[2] - 1]} qtr ${m[1]}` : String(period ?? "");
+  return String(text ?? "").replace(/\b((?:19|20)\d\d)-(\d\d)\b/g, (m, y, n) => ((+y + 1) % 100 === +n ? `${y}–${n}` : m));
 }
