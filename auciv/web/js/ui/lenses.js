@@ -1,7 +1,8 @@
 // Lens dock: a quick row (Terrain + the 3 most recent lenses), a grouped lens picker, and a rich legend with a
 // histogram of hex values whose ramp can be hovered or dragged to highlight a band of values on the map.
-import { compact, esc } from "../format.js";
+import { compact, esc, currency } from "../format.js";
 import { lensScale } from "../world.js";
+import { L, fyDash } from "../app/locale.js";
 import { rampColor, parseHex } from "../color.js";
 import { icon, glyph } from "./icon.js";
 
@@ -16,15 +17,41 @@ export function formatLensValue(lens, v) {
   if (v == null || !Number.isFinite(v)) return "no data";
   switch (lens.format) {
     case "category": return lens.categories?.[Math.round(v)]?.name ?? "no data";
-    case "usd": return "$" + compact(v);
+    case "usd": return currency() + compact(v); // A$ in AU (nation.json currency)
+    // A dimensionless score (SEIFA IRSD): the whole number with separators, never "1K"; the unit is on the legend.
+    case "index": return Math.round(v).toLocaleString("en-US");
     case "pct": return (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
     case "int": return intish(v) + (lens.unit?.startsWith("people") ? " /km²" : lens.unit ? " " + lens.unit : "");
     case "minutes": return v.toFixed(0) + " min";
     case "years": return v.toFixed(1) + " yrs";
     case "float": return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit ? " " + lens.unit : "");
   }
-  if (lens.unit?.includes("$")) return "$" + compact(v);
+  if (lens.unit?.includes("$")) return currency() + compact(v);
   return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit?.startsWith("people") ? " /km²" : "");
+}
+
+// Region text for a lens value: ≈ in front when the lens is an estimate (lenses.json `estimate`, AU density), and the
+// category lens's own wording for null where it has one (faith_tradition: no stated religion).
+const NULL_TEXT = { faith_tradition: "no stated religion" };
+export function lensValueText(lens, v) {
+  if ((v == null || !Number.isFinite(v)) && L().region === "au" && NULL_TEXT[lens.id]) return NULL_TEXT[lens.id];
+  const s = formatLensValue(lens, v);
+  return lens.estimate && v != null && Number.isFinite(v) ? "≈ " + s : s;
+}
+
+/** The lens's national reference (lenses.json `national`) as "Australia 3.4 /km²", or "" when it has none. */
+export function nationalText(lens, sep = " ") {
+  const n = lens?.national;
+  if (!n || n.value == null || !Number.isFinite(+n.value)) return "";
+  return `${n.label || L().short}${sep}${formatLensValue(lens, +n.value)}`;
+}
+
+// Legend caption for the direction of a lens. IRSD gets its own words: "higher is better" alone hides that the
+// index runs the other way to a poverty rate.
+function directionCaption(l) {
+  if (l.id === "irsd") return `<span class="hib good">▲ Higher = less disadvantaged</span>`;
+  return l.higher_is === "good" ? `<span class="hib good">▲ Higher is better</span>`
+    : l.higher_is === "bad" ? `<span class="hib bad">▲ Higher is worse</span>` : "";
 }
 
 // A legend tick: the number alone (a long unit such as "adherents per 100 residents" is printed once on the legend's
@@ -32,10 +59,13 @@ export function formatLensValue(lens, v) {
 // ≤ / ≥ on the ends because the ramp clamps values beyond its domain.
 export function formatLensTick(lens, t, k = -1) {
   const raw = lensValueAt(lens, t);
-  const v = lens.format === "int" && Number.isFinite(raw) ? Math.round(raw) : raw; // a count never reads "4.5"
+  // A count never reads "4.5", but a log-scale density does keep its fractions (0.01, 0.08, 0.7 /km², not "0 /km²").
+  const v = lens.format === "int" && lens.scale !== "log" && Number.isFinite(raw) ? Math.round(raw) : raw;
   const short = (lens.format === "int" || lens.format === "float") && lens.unit && lens.unit.length > 4
     && !(lens.format === "int" && lens.unit.startsWith("people")) ? { ...lens, unit: null } : lens;
   let s = formatLensValue(short, v);
+  // Fractional densities are wide ("0.08 /km²"): only the last tick keeps the unit, so five ticks never overprint.
+  if (lens.scale === "log" && k >= 0 && k < 4) s = s.replace(/ \/km²$/, "");
   const zero = Number.isFinite(v) && Math.abs(v) < 1e-9;
   if (zero) s = s.replace(/^(\$?)0\.0+(?!\d)/, (_, d) => d + "0");
   if (k === 0 && !zero) s = "≤ " + s;
@@ -51,7 +81,10 @@ export function lensValueAt(lens, t) {
 }
 
 const TERRAIN = { id: null, icon: "terrain", emoji: "🗺️", name: "Terrain" };
-const RECENT_KEY = "civusa.recentLenses";
+// Recent lenses are remembered per region (lens ids differ): the US keeps usaciv's key.
+const recentKey = () => (L().region === "au" ? "auciv.au.recentLenses" : "civusa.recentLenses");
+// Group names when lenses.json gives a group without one (the data's own `name` wins).
+const GROUP_NAMES = { people: "People", prosperity: "Prosperity", knowledge: "Knowledge", life: "Daily life", faith: "Faith", hazards: "Hazards", land: "Land" };
 const DEFAULT_RECENT = ["density", "income", "bachelors"];
 const BINS = 40;
 const HOVER_HALF = 0.08; // half-width of the hover band, in ramp units
@@ -59,14 +92,14 @@ const QUANT = 80; // band edges snap to 1/80 of the ramp so tiny mouse moves don
 
 const loadRecent = () => {
   try {
-    const v = JSON.parse(localStorage.getItem(RECENT_KEY) || "null");
+    const v = JSON.parse(localStorage.getItem(recentKey()) || "null");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : null;
   } catch {
     return null;
   }
 };
 const saveRecent = (ids) => {
-  try { localStorage.setItem(RECENT_KEY, JSON.stringify(ids)); } catch { /* private mode: fine */ }
+  try { localStorage.setItem(recentKey(), JSON.stringify(ids)); } catch { /* private mode: fine */ }
 };
 
 /**
@@ -110,7 +143,7 @@ export function initLensDock(opts) {
   }
 
   function renderPicker() {
-    const groups = [...(lensFile?.groups || [])];
+    const groups = (lensFile?.groups || []).map((g) => ({ ...g, name: g.name || GROUP_NAMES[g.id] || g.id }));
     const known = new Set(groups.map((g) => g.id));
     if (lenses.some((l) => !known.has(l.group))) groups.push({ id: "__other", name: "Other" });
     const tile = (l) => `<button class="lp-tile ${isActive(l) ? "active" : ""}" data-id="${esc(l.id ?? "")}" aria-pressed="${isActive(l)}"
@@ -203,7 +236,7 @@ export function initLensDock(opts) {
     const src = sources.find((s) => s.id === lens.source);
     const name = src ? src.publisher && src.title.length > 44 ? src.publisher : src.title : lens.source;
     const vintage = src?.vintage || lensFile?.vintage || "";
-    return [name, vintage].filter(Boolean).map(esc).join(" · ");
+    return [name, vintage].filter(Boolean).map((x) => esc(fyDash(x))).join(" · ");
   }
 
   // Categorical lenses (format "category"): values are indices into lens.categories, whose colours are the ramp
@@ -231,6 +264,20 @@ export function initLensDock(opts) {
     return counts;
   };
   const noteHtml = (l) => (l.note ? `<div class="lg-note">${esc(l.note)}</div>` : "");
+  // "Australia: 3.4 /km²" (lenses.json `national`) and "≈ estimated" for an estimate lens, on one line.
+  const natHtml = (l) => {
+    const nat = nationalText(l, ": ");
+    const est = l.estimate ? `<span class="lg-est" title="Values are estimates: each area's people are spread over hexes by area share">≈ estimated</span>` : "";
+    return nat || est ? `<div class="lg-nat">${nat ? `<span>${esc(nat)}</span>` : ""}${est}</div>` : "";
+  };
+  // Where the national value sits on the ramp (a small notch), for numeric lenses.
+  const natMark = (l) => {
+    const v = l.national?.value;
+    if (v == null || !Number.isFinite(+v)) return "";
+    const t = lensScale(l)(+v);
+    if (!Number.isFinite(t)) return "";
+    return `<i class="nat-mark" style="left:${(Math.max(0, Math.min(1, t)) * 100).toFixed(1)}%" title="${esc(nationalText(l))}"></i>`;
+  };
 
   function renderCategoricalLegend(l) {
     const counts = catCounts(l);
@@ -243,6 +290,7 @@ export function initLensDock(opts) {
         <button class="icon-btn lg-close" aria-label="Turn the lens off (back to terrain)" title="Back to terrain">${icon("close", "✕", { size: 11 })}</button></div>
       <div class="desc">${esc(l.description || l.unit || "")}</div>
       ${noteHtml(l)}
+      ${natHtml(l)}
       <div class="lg-cats" role="group" aria-label="${esc(l.name)} categories: click one to show only it">${sw}</div>
       <div class="lg-meta"><span class="src">${sourceLine(l)}</span></div>
       <div class="lg-hint" aria-live="polite">Click a category to show only it</div>`;
@@ -289,8 +337,7 @@ export function initLensDock(opts) {
     const ticks = [0, 0.25, 0.5, 0.75, 1]
       .map((t, k) => `<span style="left:${t * 100}%;transform:translateX(-${t * 100}%)">${esc(formatLensTick(l, t, k))}</span>`)
       .join("");
-    const hib = l.higher_is === "good" ? `<span class="hib good">▲ Higher is better</span>`
-      : l.higher_is === "bad" ? `<span class="hib bad">▲ Higher is worse</span>` : "";
+    const hib = directionCaption(l);
     legend.hidden = false;
     legend.innerHTML = `
       <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(l.name)}</span>
@@ -298,10 +345,11 @@ export function initLensDock(opts) {
         <button class="icon-btn lg-close" aria-label="Turn the lens off (back to terrain)" title="Back to terrain">${icon("close", "✕", { size: 11 })}</button></div>
       <div class="desc">${esc(l.description || l.unit || "")}</div>
       ${noteHtml(l)}
+      ${natHtml(l)}
       <div class="lg-scale" role="slider" tabindex="0" aria-label="Highlight a range of ${esc(l.name)} values. Hover or drag; arrow keys move the highlight, Escape clears it."
         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
         <canvas class="lg-hist" aria-hidden="true"></canvas>
-        <div class="ramp" style="background:linear-gradient(90deg, ${l.ramp.map(esc).join(",")})"><div class="band-mark" hidden></div></div>
+        <div class="ramp" style="background:linear-gradient(90deg, ${l.ramp.map(esc).join(",")})"><div class="band-mark" hidden></div>${natMark(l)}</div>
       </div>
       <div class="ticks">${ticks}</div>
       ${l.unit ? `<div class="lg-unit">${esc(l.unit)}</div>` : ""}
