@@ -9,6 +9,7 @@
 //   open http://127.0.0.1:8791/web/?fixture=m1          (the app)
 //   open http://127.0.0.1:8791/web/dev/art.html?fixture=m1   (the art gallery's banner specimens)
 //   open http://127.0.0.1:8791/web/?fixture=m2          (the M2 lenses; lens ramps in the gallery too)
+//   open http://127.0.0.1:8791/web/?fixture=m3          (the M3 resources, wonders and districts)
 //
 // Files a fixture does not have still come from web/data/. Fixture values are FAKE (see each fixture's README);
 // never copy them into web/data/.
@@ -18,6 +19,9 @@ const FIXTURES = {
   m1: { dir: "m1_cities_fixture", files: ["cities", "nation", "states", "citizens"] },
   // AU M2: 4 lenses (log, index, pct, category) + residents per hex, and 10 SA2 rows (Townsville, Canberra).
   m2: { dir: "m2_lenses_fixture", files: ["lenses", "counties"] },
+  // AU M3: 8 resource types / 10 sites (one offshore), 3 World Heritage wonders, districts for Sydney, Canberra and
+  // Townsville. economy.json is a patch file (merged by the UI, not a data file), so it is not listed here.
+  m3: { dir: "m3_fixture", files: ["resources", "wonders", "districts"] },
 };
 
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
