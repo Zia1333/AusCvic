@@ -1,17 +1,17 @@
 {
  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m4_fixture.py). Not real data.",
  "version": 1,
- "vintage": "FIXTURE Defence base pages, Dec 2026",
+ "vintage": "FIXTURE Defence Base induction directory (read 1 Dec 2026)",
  "sources": [
   "defence_bases",
-  "ga_gazetteer"
+  "abs_sal_points"
  ],
- "rule": "FIXTURE (fake values). Major bases named on the Department of Defence's public website, one site per base, with the service it belongs to.",
+ "rule": "FIXTURE (fake values). Bases and establishments named in the Department of Defence's Base induction directory, one site per base, with the service it belongs to. Offices and regional groupings are left out.",
  "rules": {
-  "installations": "FIXTURE (fake values). Bases, barracks and air or naval bases only; no offices, depots or ranges.",
-  "points": "FIXTURE (fake values). Official coordinates where published, else the gazetteer point (≈)."
+  "installations": "FIXTURE (fake values). One site per named base; offices and regional groupings left out.",
+  "points": "FIXTURE (fake values). The ABS locality point of each base (≈)."
  },
- "caveats": "FIXTURE (fake values). Shows only that a base exists and which service it belongs to: no units, capabilities or personnel. Positions are approximate (≈) where taken from the gazetteer.",
+ "caveats": "FIXTURE (fake values). Shows only that a base exists and which service it belongs to: no units, capabilities or personnel. Positions are locality centroids (≈), not base boundaries.",
  "components": [
   {
    "id": "army",
@@ -32,24 +32,6 @@
  ],
  "installations": [
   {
-   "id": "fixture-navy-base-west",
-   "name": "FIXTURE Navy Base West",
-   "component": "navy",
-   "joint": false,
-   "status": "act",
-   "tier": "major",
-   "x": 942.5,
-   "y": 2881.3,
-   "cell": 9262,
-   "point_basis": "official",
-   "estimates": [],
-   "county": "507051313",
-   "cbsa": "5GPER",
-   "state": "WA",
-   "source": "defence_bases",
-   "ref": null
-  },
-  {
    "id": "fixture-army-barracks-north",
    "name": "FIXTURE Army Barracks North",
    "component": "army",
@@ -59,7 +41,7 @@
    "x": 4002.6,
    "y": 1423.6,
    "cell": 4652,
-   "point_basis": "gazetteer",
+   "point_basis": "locality",
    "estimates": [
     "point"
    ],
@@ -67,7 +49,27 @@
    "cbsa": "3017",
    "state": "QLD",
    "source": "defence_bases",
-   "ref": null
+   "ref": "https://www.defence.gov.au/about/locations-property/base-induction"
+  },
+  {
+   "id": "fixture-navy-base-west",
+   "name": "FIXTURE Navy Base West",
+   "component": "navy",
+   "joint": false,
+   "status": "act",
+   "tier": "major",
+   "x": 942.5,
+   "y": 2881.3,
+   "cell": 9262,
+   "point_basis": "locality",
+   "estimates": [
+    "point"
+   ],
+   "county": "507051313",
+   "cbsa": "5GPER",
+   "state": "WA",
+   "source": "defence_bases",
+   "ref": "https://www.defence.gov.au/about/locations-property/base-induction"
   },
   {
    "id": "fixture-air-force-base-east",
@@ -79,7 +81,7 @@
    "x": 4466.3,
    "y": 2429.9,
    "cell": 7903,
-   "point_basis": "gazetteer",
+   "point_basis": "locality",
    "estimates": [
     "point"
    ],
@@ -87,7 +89,27 @@
    "cbsa": "3GBRI",
    "state": "QLD",
    "source": "defence_bases",
-   "ref": null
+   "ref": "https://www.defence.gov.au/about/locations-property/base-induction"
+  },
+  {
+   "id": "fixture-joint-precinct",
+   "name": "FIXTURE Joint Precinct",
+   "component": "joint",
+   "joint": true,
+   "status": "act",
+   "tier": "major",
+   "x": 4010.5,
+   "y": 3230.7,
+   "cell": 10413,
+   "point_basis": "locality",
+   "estimates": [
+    "point"
+   ],
+   "county": "801041046",
+   "cbsa": null,
+   "state": "ACT",
+   "source": "defence_bases",
+   "ref": "https://www.defence.gov.au/about/locations-property/base-induction"
   }
  ]
 }
