@@ -10,6 +10,10 @@
 import { createModel } from "./model.js";
 import { makeLayers } from "./layers.js";
 import { tips } from "./tips.js";
+import { L } from "../../app/locale.js";
+
+// AU wording for a switch whose US title names US sources (DATA_CONTRACTS.md "AU M3": wonders are the World Heritage list).
+const AU_TITLE = { wonders: "Australia's UNESCO World Heritage properties" };
 
 // file: the optional data file the switch needs (docs/DATA_CONTRACTS.md, "Optional map-layer files").
 const TOGGLES = [
@@ -28,7 +32,7 @@ export function install(app) {
   for (const l of layers) app.registerStaticLayer(l);
 
   const addToggle = (t) => app.ui.addMapToggle({
-    id: t.id, label: t.label, icon: t.icon, title: t.title, default: t.def,
+    id: t.id, label: t.label, icon: t.icon, title: (L().region === "au" && AU_TITLE[t.id]) || t.title, default: t.def,
     get: () => on[t.id],
     set: (v) => {
       on[t.id] = !!v;

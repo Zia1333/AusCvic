@@ -221,6 +221,7 @@ kbd {
 .tooltip .muted { color: var(--ink-dim); }
 .tooltip svg.icon { vertical-align: -2px !important; }
 .tooltip .tt-ic { margin-right: 4px; }
+.tooltip .tt-note { display: inline-block; font-size: 11px; line-height: 1.35; font-style: italic; }
 
 /* ---------- city / state panel ---------- */
 #city-panel {

@@ -24,6 +24,38 @@ function densityText(v) {
   return `≈ ${num} people/km²`;
 }
 
+// AU M3 resources (DATA_CONTRACTS.md "AU M3" resources.json): an item with `value_year` or a type with `threshold`.
+// Each site shows its type, value with unit and year, operator, and the type's threshold text (once per type).
+const isAuResource = (it, t) => it && ("value_year" in it || !!t?.threshold);
+function resNum(v) {
+  if (v == null || !Number.isFinite(v)) return null;
+  const a = Math.abs(v);
+  return a >= 1e6 ? compact(v) : a >= 100 || Number.isInteger(v) ? int(v) : String(+v.toFixed(1));
+}
+function auResourceLines(res, typeById) {
+  const out = [];
+  const seen = new Set();
+  for (const it of res.slice(0, 3)) {
+    const t = typeById.get(it.type) || {};
+    out.push(`<span style="color:${esc(t.color || "#efe4c6")}">${glyph(t, 13)}</span> <b>${esc(it.name || t.name || "")}</b>${
+      it.name && t.name && it.name !== t.name ? ` <span class="muted">· ${esc(t.name)}</span>` : ""}`);
+    const n = resNum(it.value);
+    const bits = [
+      n != null ? `<b>${esc(n)}</b>${t.unit ? ` ${esc(t.unit)}` : ""}${it.value_year != null ? ` (${esc(String(it.value_year))})` : ""}`
+        : t.threshold?.per === "operating" ? "in operation · output not published" : null,
+      it.operator ? esc(it.operator) : null,
+      it.offshore ? "offshore" : null,
+    ].filter(Boolean);
+    if (bits.length) out.push(`<span class="muted">${bits.join(" · ")}</span>`);
+    if (t.threshold?.text && !seen.has(it.type)) {
+      seen.add(it.type);
+      out.push(`<span class="muted tt-note">${esc(t.threshold.text)}</span>`);
+    }
+  }
+  if (res.length > 3) out.push(`<span class="muted">+${res.length - 3} more</span>`);
+  return out;
+}
+
 export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   const raw = w.raw;
   const lines = [];
@@ -71,7 +103,9 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
     lines.push(`<span class="muted">Beyond the borders (not mapped)</span>`);
   }
   const res = showResources && w.resources?.byCell.get(i);
-  if (res) {
+  if (res && res.some((it) => isAuResource(it, w.resources.typeById.get(it.type)))) {
+    lines.push(...auResourceLines(res, w.resources.typeById));
+  } else if (res) {
     for (const it of res.slice(0, 4)) {
       const t = w.resources.typeById.get(it.type);
       const num = it.value == null ? "" : Math.abs(it.value) < 1e6 ? int(it.value) : compact(it.value);
