@@ -166,7 +166,8 @@ class NemwebRegistration(Source):
         for d, r in last.items():
             c = cap.get(d, (None, {}))[1]
             units[d] = {"station": r["STATIONID"], "station_name": names.get(r["STATIONID"], r["STATIONID"]),
-                        "region": r["REGIONID"], "dispatch": r["DISPATCHTYPE"], "start": r["START_DATE"][:10],
+                        "region": r["REGIONID"], "dispatch": r["DISPATCHTYPE"], "schedule": r.get("SCHEDULE_TYPE"),
+                        "start": r["START_DATE"][:10],
                         "end": r["END_DATE"][:10], "current": r["END_DATE"][:10] >= cutoff,
                         "registered_mw": _num(c.get("REGISTEREDCAPACITY")), "max_mw": _num(c.get("MAXCAPACITY")),
                         "sources": sorted(dsrc.get(d, []))}

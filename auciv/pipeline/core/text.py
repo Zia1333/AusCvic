@@ -24,6 +24,15 @@ def month_label(iso: str) -> str:
     return month_name(int(y), int(m))
 
 
+ISO_DATE = re.compile(r"(?<![\d-])((?:19|20)\d{2})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![\d-])")
+
+
+def day_text(iso: str) -> str:
+    """"2017-09-08" → "8 Sep 2017"."""
+    y, m, d = (int(x) for x in iso[:10].split("-"))
+    return f"{d} {MONTHS[m - 1]} {y}"
+
+
 def is_bad_date_text(text: str) -> str | None:
     """The first YYYY-YY financial year or YYYY-MM month written with a hyphen in `text`, or None."""
     m = FY_HYPHEN.search(text)

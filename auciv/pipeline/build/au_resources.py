@@ -197,12 +197,15 @@ def _tokens(name: str) -> set[str]:
 
 
 def nem_units(units: dict, stations, pattern: str | None, fuel: tuple[str, ...]) -> tuple[float, list[str], int]:
-    """(registered MW of the current generating units, their DUIDs, all matched units) at AEMO `stations`. Units
-    ending in NL<n> (small non-scheduled parts) are never counted."""
+    """(registered MW of the current generating units, their DUIDs, all matched units) at AEMO `stations`. Only
+    scheduled or semi-scheduled units of the item's fuel count: NON-SCHEDULED units (Gordon's GOVILLB1 placeholder,
+    Eraring's ERGT01 gas turbine) and units ending in NL<n> never do."""
     rx = re.compile(pattern) if pattern else None
     mw, cur, n = 0.0, [], 0
     for d, u in units.items():
         if u["station"] not in stations or u["dispatch"] != "GENERATOR" or re.search(r"NL\d*$", d):
+            continue
+        if u.get("schedule") == "NON-SCHEDULED":
             continue
         if (rx and not rx.match(d)) or not any(f in " ".join(u["sources"]).lower() for f in fuel):
             continue

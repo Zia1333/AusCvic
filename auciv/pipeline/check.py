@@ -1020,6 +1020,8 @@ AU_M3_YEARS = (1950, 2026)  # value_year is null or in this range
 AU_M3_STATIONS = {"coal_plant", "gas_plant", "hydro", "pumped_storage"}
 AU_NEM_ONLY = {"NSW", "ACT", "VIC", "SA", "TAS"}  # states wholly in the NEM (Queensland's Mount Isa grid is not)
 AU_MARKETS = {"nemweb_registration", "wem_facilities"}
+AU_M3_FUEL = {"coal_plant": ("coal",), "gas_plant": ("gas", "methane"), "hydro": ("hydro",),
+              "pumped_storage": ("hydro",)}  # AEMO CO2E_ENERGY_SOURCE words a summed unit must have
 
 AU_WONDER_KINDS = {"natural", "cultural", "mixed"}
 AU_WONDER_MOTIFS = {"reef", "bay", "rainforest", "ranges", "sand_island", "fossil", "island", "hall", "concert_hall",
@@ -1490,15 +1492,22 @@ def quality_au_m3_registers(r: Report, resources, interim_dir: Path) -> None:
         refs = reg.get("refs") or []
         if reg.get("source") == "ga_operating_mines_2025" and not all("Operating mine" in status.get(x, ()) for x in refs):
             bad.append(f"{it['id']} (not operating: {[sorted(status.get(x, ())) for x in refs]})")
-        if reg.get("source") == "nemweb_registration" and not all(units.get(d, {}).get("current") for d in refs):
-            bad.append(f"{it['id']} (AEMO units not current)")
+        if reg.get("source") == "nemweb_registration":
+            fuel = AU_M3_FUEL.get(it["type"], ())
+            if not all(units.get(d, {}).get("current") for d in refs):
+                bad.append(f"{it['id']} (AEMO units not current)")
+            if any(units.get(d, {}).get("schedule") == "NON-SCHEDULED" for d in refs):
+                bad.append(f"{it['id']} (sums a NON-SCHEDULED unit)")
+            if fuel and not all(any(f in " ".join(units.get(d, {}).get("sources") or []).lower() for f in fuel)
+                                for d in refs):
+                bad.append(f"{it['id']} (sums a unit of another fuel)")
         if reg.get("source") == "wem_facilities" and not all(c in fac for c in refs):
             bad.append(f"{it['id']} (WEM facilities not registered)")
     if bad:
         r.fail(f"AU M3 registers: {len(bad)} items not confirmed by their register: {_sample(bad)}")
     else:
-        r.ok("AU M3 registers: every mine operating (GA Operating Mines 2025), every NEM unit current, every WEM "
-             "facility registered")
+        r.ok("AU M3 registers: every mine operating (GA Operating Mines 2025), every NEM unit current, scheduled and "
+             "of the item's fuel, every WEM facility registered")
 
 
 # ---------------------------------------------------------------- date text (STYLE_AU §5.4, region au)
@@ -1530,6 +1539,20 @@ def check_date_text(r: Report, docs: dict) -> None:
     for name, doc in docs.items():
         if doc is not None:
             walk(doc, "", name)
+    # ISO dates (2017-09-08) in the lenses' human-readable text: "8 Sep 2017"
+    from .core.text import ISO_DATE
+    lens_doc = docs.get("lenses.json")
+    if isinstance(lens_doc, dict):
+        texts = [(".method", lens_doc.get("method")), (".residents.rule", (lens_doc.get("residents") or {}).get("rule"))]
+        for l in lens_doc.get("lenses") or []:
+            for k in ("description", "note", "unit", "name"):
+                texts.append((f".lenses[{l.get('id')}].{k}", l.get(k)))
+            for c in l.get("categories") or []:
+                texts.append((f".lenses[{l.get('id')}].categories.description", c.get("description")))
+        for path, t in texts:
+            m = ISO_DATE.search(t) if isinstance(t, str) else None
+            if m:
+                bad.setdefault("lenses.json", []).append(f"{path} {m.group(0)!r} (write '8 Sep 2017')")
     for name, hits in bad.items():
         r.fail(f"{name}: date text must read '2023–24' (en dash) and 'Oct 2026', found {len(hits)}: "
                f"{_sample(sorted(set(hits)))}")

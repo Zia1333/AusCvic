@@ -90,6 +90,13 @@ class EnergyTest(unittest.TestCase):
         self.assertEqual(au_resources.nem_units(units, st, None, ("hydro",))[0], 300.0)  # B3: 100 + 200 MW
         self.assertEqual(au_resources.nem_match(units, "Tarong", "QLD"), ("TARONG",))  # not Tarong North too
 
+    def test_non_scheduled_units_never_counted(self):
+        coal = {"dispatch": "GENERATOR", "sources": ["Black coal"], "region": "NSW1", "current": True,
+                "station": "ERARING", "station_name": "ERARING POWER STATION"}
+        units = {"ER01": {**coal, "schedule": "SCHEDULED", "registered_mw": 720},
+                 "ERGT01": {**coal, "schedule": "NON-SCHEDULED", "registered_mw": 42}}  # AEMO tags it black coal
+        self.assertEqual(au_resources.nem_units(units, ("ERARING",), None, ("coal",))[:2], (720.0, ["ER01"]))
+
     def test_years_and_mine_names(self):
         self.assertEqual(au_resources._year({"attribute_source_date": 1769731200000}), 2026)  # epoch milliseconds
         self.assertIsNone(au_resources._year({"attribute_source_date": None}))
@@ -154,6 +161,16 @@ class DateTextTest(unittest.TestCase):
         for ok in ("Jobs in Australia 2023–24", "Oct 2026", "retrieved 2026-10-01", "ERP 30 June 2021–2025",
                    "class 1000-5000", "SA2 2021-25"):
             self.assertIsNone(is_bad_date_text(ok), ok)
+
+    def test_lens_iso_dates(self):
+        from pipeline.core.text import day_text
+        self.assertEqual(day_text("2017-09-08"), "8 Sep 2017")
+        r = K.Report(quiet=True)
+        K.check_date_text(r, {"lenses.json": {"lenses": [{"id": "disasters", "description": "from 2017-09-08 to now"}]},
+                              "sources.json": [{"files": [{"retrieved": "2026-12-01"}]}]})
+        fails = [m for lvl, m in r.lines if lvl == "FAIL"]
+        self.assertEqual(len(fails), 1)
+        self.assertIn("2017-09-08", fails[0])
 
     def test_check_rule(self):
         r = K.Report(quiet=True)
