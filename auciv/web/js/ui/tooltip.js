@@ -38,7 +38,7 @@ function auResourceLines(res, typeById) {
   for (const it of res.slice(0, 3)) {
     const t = typeById.get(it.type) || {};
     const est = Array.isArray(it.estimates) && it.estimates.length > 0;
-    out.push(`<span style="color:${esc(t.color || "#efe4c6")}">${glyph(t, 13)}</span> <b>${est ? "≈ " : ""}${esc(it.name || t.name || "")}</b>${
+    out.push(`<span class="tt-ic" style="color:${esc(t.color || "#efe4c6")}">${glyph(t, 13)}</span><b>${est ? "≈ " : ""}${esc(it.name || t.name || "")}</b>${
       it.name && t.name && it.name !== t.name ? ` <span class="muted">· ${esc(t.name)}</span>` : ""}`);
     const n = typeof it.value_text === "string" && it.value_text ? it.value_text : resNum(it.value);
     const shown = n != null && n === it.value_text ? `<b>${esc(n)}</b>` : n != null ? `<b>${esc(n)}</b>${t.unit ? ` ${esc(t.unit)}` : ""}` : null;
@@ -114,7 +114,7 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
       const num = it.value == null ? "" : Math.abs(it.value) < 1e6 ? int(it.value) : compact(it.value);
       const val = num ? ` · ${num}${t.unit ? " " + esc(t.unit) : ""}` : "";
       const kind = it.name && it.name !== t.name ? ` <span class="muted">· ${esc(t.name)}${val}</span>` : `<span class="muted">${val}</span>`;
-      lines.push(`<span style="color:${esc(t.color || "#efe4c6")}">${glyph(t, 13)}</span> ${esc(it.name || t.name)}${kind}`);
+      lines.push(`<span class="tt-ic" style="color:${esc(t.color || "#efe4c6")}">${glyph(t, 13)}</span>${esc(it.name || t.name)}${kind}`);
     }
     if (res.length > 4) lines.push(`<span class="muted">+${res.length - 4} more</span>`);
   }
