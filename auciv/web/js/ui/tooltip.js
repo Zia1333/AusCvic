@@ -2,6 +2,7 @@ import { esc, int, popShort, compact } from "../format.js";
 import { lensValueText, nationalText } from "./lenses.js";
 import { glyph } from "./icon.js";
 import { FOREIGN } from "../world.js";
+import { cityOfficial } from "../app/locale.js";
 
 const el = () => document.getElementById("tooltip");
 
@@ -142,7 +143,8 @@ export function showHtmlTooltip(mx, my, content) {
 }
 
 export function showCityTooltip(mx, my, city) {
-  show(mx, my, `<b>${esc(city.full)}</b><br><span class="muted">Click to open the city</span>`);
+  // The short official form, as in the City View header ("Greater Sydney · GCCSA"); the full ABS name is in the panel.
+  show(mx, my, `<b>${esc(cityOfficial(city))}</b><br><span class="muted">Click to open the city</span>`);
 }
 
 function show(mx, my, html) {
