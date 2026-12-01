@@ -199,7 +199,7 @@ export function buildModel(app, city) {
     city, N, nation, stateIdx, hexArea: area, stateRGB, states, footprint, mask, tiles, residentsSum,
     sites, siteCells, inds, gdpInds, free, districts: [], placed: [], inCity: [],
     bbox: Number.isFinite(x0) ? { x0, y0, x1, y1 } : null,
-    peers,
+    peers, sources: app.data.sources || [],
   };
 }
 

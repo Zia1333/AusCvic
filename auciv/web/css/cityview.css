@@ -95,6 +95,10 @@
 }
 .cv-tabs button:hover { color: var(--gold-bright); border-color: rgba(201,164,92,.3); }
 .cv-tabs button.on { color: var(--gold-bright); background: linear-gradient(180deg, rgba(201,164,92,.22), rgba(201,164,92,.06)); border-color: rgba(201,164,92,.55); }
+/* a tab whose data comes in a later milestone: shown, dimmed, not a link */
+.cv-tabs button.later { opacity: .4; cursor: help; }
+.cv-tabs button.later:hover { color: var(--ink-dim); border-color: transparent; }
+.cv-later-note { margin: 8px 18px 0; padding: 6px 9px; font-size: 12px; color: var(--ink-dim); border: 1px dashed rgba(201,164,92,.4); border-radius: 4px; }
 
 /* sections */
 .cv-sec { padding: 12px 18px 6px; }

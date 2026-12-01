@@ -10,6 +10,8 @@
 //   figureCanvas(row, key, cssH, dpr) → canvas   a cached canvas of one figure, cssH css px tall, 2:3 aspect
 //   CATEGORY_COLOR[row][key]                the colour a category uses in legends and the U.S. bar
 
+import { L } from "../../app/locale.js";
+
 let external = null; // render/art/people.js's drawCitizen, once loaded
 let tried = null;
 
@@ -42,6 +44,34 @@ export const CATEGORY_COLOR = {
   },
   nativity: { born_in_state: "#c9a45c", other_state: "#5f9a7a", native_abroad: "#5a8ac0", foreign_born: "#c45a7a" },
 };
+// AU (Census 2021, DATA_CONTRACTS.md "AU M1" citizens.json): one colour per category, used for the swatch, the
+// Australia bar segment AND the figure's clothing (AU figures are painted by this module, in that colour). Every pair
+// in a row is at least ΔE 14 apart (CIE76). Workforce colours from the art director (M1 review).
+const AU_COLOR = {
+  workforce: {
+    managers: "#2c3e66", professionals: "#2f7f86", technicians_trades: "#e8792b", community_personal: "#9a3a3a",
+    clerical_admin: "#3f7a4a", sales: "#c4587a", machinery_drivers: "#6a4c9c", labourers: "#a08048",
+  },
+  age: { child: "#7cc4e8", young: "#5fae6a", midlife: "#c08a4a", elder: "#a8a4b8" },
+  commute: { drove_alone: "#c0503a", carpool: "#d0a040", transit: "#3a8ad0", walk: "#5fae6a", other: "#9a6ac4", home: "#7f8c99" },
+  education: { no_qualification: "#7a7f88", certificate: "#c0823a", diploma: "#3f9a8a", bachelors: "#3a6ad0", postgraduate: "#7a3ac4" },
+  nativity: { australia: "#c9a45c", english_speaking: "#5f9a7a", other_overseas: "#c45a7a" },
+};
+const au = () => L().region === "au";
+/** The colour of a category: its swatch, bar segment and (AU) figure clothing. */
+export const categoryColor = (row, key) => (au() ? AU_COLOR[row]?.[key] : CATEGORY_COLOR[row]?.[key]) || "#8a8a8a";
+
+// AU category → the figure drawn for it (a US figure of the same kind of person). Sales workers and labourers have
+// their own figures below (no US figure fits), so they are not aliased.
+const ART = {
+  workforce: {
+    managers: "executive", professionals: "engineer", technicians_trades: "builder", community_personal: "service",
+    clerical_admin: "clerk", machinery_drivers: "maker",
+  },
+  education: { no_qualification: "less_than_hs", certificate: "high_school", diploma: "some_college", postgraduate: "graduate" },
+  nativity: { australia: "born_in_state", english_speaking: "other_state", other_overseas: "foreign_born" },
+};
+const artKey = (row, key) => ART[row]?.[key] || key;
 
 const SKIN = "#e9cfa4"; // one parchment tone for every figure: the rows show occupations, ages and journeys, not race
 const SKIN_RIM = "#7a5a32";
@@ -50,7 +80,7 @@ const INK = "#120d06";
 const cache = new Map(); // `${row}|${key}|${cssH}|${dpr}` → canvas
 
 export function figureCanvas(row, key, cssH, dpr = 1) {
-  const k = `${row}|${key}|${cssH}|${dpr}`;
+  const k = `${au() ? "au" : "us"}|${row}|${key}|${cssH}|${dpr}`;
   let cv = cache.get(k);
   if (cv) return cv;
   const cssW = Math.round(cssH * 2 / 3);
@@ -60,9 +90,11 @@ export function figureCanvas(row, key, cssH, dpr = 1) {
   const ctx = cv.getContext("2d");
   ctx.scale(dpr, dpr);
   let done = false;
-  if (external) {
+  // The shared painter (render/art/people.js) dresses each kind in its own fixed colours, so in AU, where a
+  // category's colour must match its swatch, this module paints every figure itself.
+  if (external && !au()) {
     try {
-      done = external(ctx, key, cssW / 2, cssH / 2, cssH, { row, color: CATEGORY_COLOR[row]?.[key] }) !== false;
+      done = external(ctx, artKey(row, key), cssW / 2, cssH / 2, cssH, { row, color: CATEGORY_COLOR[row]?.[key] }) !== false;
     } catch (e) {
       console.warn("people.js drawCitizen failed; using the City View's own figures", e);
       external = null;
@@ -72,7 +104,7 @@ export function figureCanvas(row, key, cssH, dpr = 1) {
     // Art units: the box is 2 × 3 units (x 0..2, y 0..3), feet at y ≈ 2.9.
     const u = cssH / 3;
     ctx.scale(u, u);
-    paint(ctx, row, key, CATEGORY_COLOR[row]?.[key] || "#8a8a8a");
+    paint(ctx, row, key, categoryColor(row, key));
   }
   cache.set(k, cv);
   return cv;
@@ -169,7 +201,7 @@ function rect(ctx, x, y, w, h, fill, lw = 0.07) {
 }
 
 function paint(ctx, row, key, color) {
-  const f = PAINT[row]?.[key];
+  const f = PAINT[row]?.[key] || PAINT[row]?.[artKey(row, key)];
   if (f) f(ctx, color);
   else person(ctx, color);
 }
@@ -269,6 +301,36 @@ function car(ctx, color, heads = 1) {
 
 const PAINT = {
   workforce: {
+    // AU: a sales worker with a shopping bag and a name badge
+    sales(ctx, c) {
+      const p = person(ctx, c, { hair: "#5a3a22" });
+      rect(ctx, p.cx + 0.12, p.sh + 0.18, 0.22, 0.12, "#f4efe4", 0.04);
+      rect(ctx, 1.42, 1.95, 0.5, 0.5, "#f2d27a");
+      ctx.beginPath();
+      ctx.arc(1.67, 1.95, 0.14, Math.PI, 0);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 0.06;
+      ctx.stroke();
+    },
+    // AU: a labourer with a shovel and a hi-vis stripe
+    labourers(ctx, c) {
+      const p = person(ctx, c, { hair: "#3a2a1a" });
+      ctx.fillStyle = "#f2e04a";
+      ctx.fillRect(p.cx - 0.5, p.sh + 0.45, 1.0, 0.1);
+      ctx.beginPath();
+      ctx.moveTo(1.72, 1.0);
+      ctx.lineTo(1.72, 2.55);
+      ctx.strokeStyle = "#7a5a32";
+      ctx.lineWidth = 0.1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(1.56, 2.5);
+      ctx.lineTo(1.88, 2.5);
+      ctx.lineTo(1.82, 2.86);
+      ctx.lineTo(1.62, 2.86);
+      ctx.closePath();
+      outlined(ctx, "#9aa3ad", 0.06);
+    },
     executive(ctx, c) {
       const p = person(ctx, c, { hair: "#3a2a1a" });
       // shirt V and tie

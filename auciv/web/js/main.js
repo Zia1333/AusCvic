@@ -21,15 +21,19 @@ import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
 import { setLocale, L, dataAbsent } from "./app/locale.js";
 import { watchCanvas, onCanvasLoss, isLost } from "./render/canvasLoss.js";
+import { fixtureURL } from "./devFixture.js";
+import { setCurrency } from "./format.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
 async function loadJSON(name, optional = false) {
+  // Dev only: ?fixture=<name> on localhost reads that fixture's files from tests/fixtures/ (devFixture.js).
+  const src = fixtureURL(name);
   // A file the region's build never writes (app/locale.js absentData) is not requested at all: no 404 in the console.
-  if (optional && dataAbsent(name)) return null;
+  if (!src && optional && dataAbsent(name)) return null;
   try {
-    const r = await fetch(`data/${name}.json`);
-    if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
+    const r = await fetch(src || `data/${name}.json`);
+    if (!r.ok) throw new Error(`${src ? "fixture " : "data/"}${name}.json: HTTP ${r.status}`);
     return await r.json();
   } catch (err) {
     if (optional) return null;
@@ -64,6 +68,8 @@ async function main() {
     loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
   ]);
   setLocale(world);
+  // Money prefix: nation.json `currency` ("AUD" → A$); an AU build without it (M0) is still Australian dollars.
+  setCurrency(nation.currency || (L().region === "au" ? "AUD" : "USD"));
   const lensFile = lenses &&Array.isArray(lenses.lenses) ? lenses : { vintage: "", groups: [], lenses: [] };
   const w = prepareWorld(world, cities, { resources });
   // Resources exist only when resources.json maps at least one site (AU has none until M3).
@@ -929,6 +935,8 @@ async function main() {
     },
     onToast: toast,
   });
+  // The popover's link (and "Link copied") is for the view it was opened on: close it when that view changes.
+  for (const ev of ["select", "mode", "lens"]) events.on(ev, () => share.close(false));
 
   function focusPanel() {
     const p = document.getElementById("city-panel");

@@ -325,3 +325,37 @@ def sum_counties(fips_list: list[str], bea: dict, combos: dict, pop: dict, estim
             acc += v * share
         out[line] = round(acc) if acc is not None else None
     return out, split
+
+
+# --- Australia (docs/DATA_CONTRACTS.md "AU M1") ------------------------------------------------------------------
+# ANZSIC 2006 divisions: contract key → (letter, ABS division name). The US keys minus `management`.
+AU_INDUSTRIES = {
+    "agriculture": ("A", "Agriculture, Forestry and Fishing"), "mining": ("B", "Mining"),
+    "manufacturing": ("C", "Manufacturing"), "utilities": ("D", "Electricity, Gas, Water and Waste Services"),
+    "construction": ("E", "Construction"), "wholesale": ("F", "Wholesale Trade"), "retail": ("G", "Retail Trade"),
+    "accommodation": ("H", "Accommodation and Food Services"),
+    "transportation": ("I", "Transport, Postal and Warehousing"),
+    "information": ("J", "Information Media and Telecommunications"),
+    "finance": ("K", "Financial and Insurance Services"), "real_estate": ("L", "Rental, Hiring and Real Estate Services"),
+    "professional": ("M", "Professional, Scientific and Technical Services"),
+    "admin": ("N", "Administrative and Support Services"), "public_admin": ("O", "Public Administration and Safety"),
+    "education": ("P", "Education and Training"), "health": ("Q", "Health Care and Social Assistance"),
+    "arts": ("R", "Arts and Recreation Services"), "other": ("S", "Other Services"),
+}
+_AU_WHERE = "Counted where they live (ABS Census 2021, table G54)."
+AU_YIELDS = [
+    {**YIELDS[0], "description": f"Workers in agriculture, forestry and fishing (ANZSIC A). {_AU_WHERE}"},
+    {**YIELDS[1], "description": f"Workers in manufacturing, construction and mining (ANZSIC C, E, B). {_AU_WHERE}"},
+    {**YIELDS[2], "unit": "aud", "industries": [], "description":
+        "Gross domestic product per year, current prices, A$ (ABS State Accounts 2025-26). States and Australia: "
+        "gross state product and GDP as published. Cities: an estimate (≈). The ABS publishes no GDP for cities, so "
+        "each industry's state output is shared among the state's places of work in proportion to Census 2021 jobs "
+        "in that industry (Working Population Profile), the value of home ownership by residents (ERP 2025), and "
+        "taxes pro rata. This assumes output per worker in an industry is the same across a state, and holds the "
+        "August 2021 job pattern fixed for 2025-26."},
+    {**YIELDS[3], "description": "Workers in professional, scientific and technical services and in information "
+        f"media and telecommunications (ANZSIC M, J). {_AU_WHERE}"},
+    {**YIELDS[4], "description": f"Workers in arts and recreation services (ANZSIC R). {_AU_WHERE}"},
+]
+AU_YIELD_INDUSTRIES = {"food": ["agriculture"], "production": ["manufacturing", "construction", "mining"],
+                       "science": ["professional", "information"], "culture": ["arts"]}

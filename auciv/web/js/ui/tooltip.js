@@ -11,7 +11,15 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
   const raw = w.raw;
   const lines = [];
   const city = w.cityByCell.get(i);
-  if (city) lines.push(`<b>${esc(city.name)}</b> <span class="muted">· ${popShort(city.population)} people</span>`);
+  // The metro this hex belongs to (cities.json footprint): "Sydney · 5.5M people · 5 hexes" on the city's own hex,
+  // "Sydney · 5 hexes" on the rest of its footprint. (No per-hex resident count: that needs a density lens.)
+  const metro = city || w.cityByFootprint?.get(i) || null;
+  if (metro) {
+    const n = Array.isArray(metro.footprint) ? metro.footprint.length : 0;
+    const est = Array.isArray(metro.estimates) && metro.estimates.includes("population") ? "≈" : "";
+    const bits = [city && city.population != null ? `${est}${popShort(city.population)} people` : null, n > 1 ? `${n} hexes` : null];
+    lines.push(`<b>${esc(metro.name)}</b>${bits.filter(Boolean).map((b) => ` <span class="muted">· ${b}</span>`).join("")}`);
+  }
 
   const wt = w.water[i];
   if (wt) {

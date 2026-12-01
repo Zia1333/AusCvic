@@ -12,7 +12,7 @@ import { emblem } from "./core/emblems.js";
 import { frameNation } from "./core/frame.js";
 import { esc, el } from "./core/util.js";
 import { icon } from "../../ui/icon.js";
-import { dataAbsent } from "../../app/locale.js";
+import { dataAbsent, L } from "../../app/locale.js";
 
 // has(app): whether the data build holds what the advisor's dashboard shows. An advisor without data is left out
 // (no tab, no council card, #advisor=<id> falls back to the council), rather than drawn empty. In the AU M0 build
@@ -31,6 +31,22 @@ const HAS = {
   culture: () => !dataAbsent("wonders") || !dataAbsent("counties"),
   explorer: stats,
 };
+
+// AU: advisors whose dashboards still hold the US build's measures and wording (metros, counties, BEA, ACS) or need
+// data that is not built yet. They stay in the council as "coming in a later milestone" cards, with the reason,
+// instead of opening a US or empty dashboard (CLAUDE.md milestones: SA2 data M2, resources M3, advisors M4).
+const LATER_AU = {
+  economy: "Needs GDP by industry for cities (milestone M3); the dashboard is rebuilt for Australia with the advisors (M4).",
+  people: "Needs the SA2 small-area data (milestone M2): density, age and birthplace by area.",
+  prosperity: "Needs the SA2 small-area data (milestone M2): incomes, rents and house prices by area.",
+  knowledge: "Needs the SA2 small-area data (milestone M2): degrees and the science workforce by area.",
+  explorer: "Needs the SA2 small-area data (milestone M2) to slice states, cities and areas together.",
+  energy: "Needs the mapped mines and power stations (milestone M3).",
+  commerce: "Needs ports, airports and freight (milestone M4).",
+  culture: "Needs heritage places and wonders (M3) and the faith and wellbeing lenses (M2).",
+  military: "No public Defence estate data has been found for Australia yet.",
+};
+const laterReason = (id) => (L().region === "au" ? LATER_AU[id] || null : null);
 
 export const ADVISORS = [
   { id: "energy", name: "Energy & Resources", role: "Minister of Power", color: "#d98a2b", dark: "#3a1f08", blurb: "Where the power comes from, and what lies underground.", load: () => import("./views/energy.js") },
@@ -73,8 +89,10 @@ function injectCss() {
 
 export function install(app) {
   avail = ADVISORS.filter((a) => {
+    if (laterReason(a.id)) return false;
     try { return HAS[a.id] ? !!HAS[a.id](app) : true; } catch { return false; }
   });
+  const later = ADVISORS.filter((a) => laterReason(a.id));
   byId = new Map(avail.map((a) => [a.id, a]));
   if (!avail.length) {
     app.advisors = { list: [], open() {}, get current() { return null; }, data: () => null, ensureData: () => Promise.resolve(null) };
@@ -290,10 +308,12 @@ export function install(app) {
 
   function councilHtml() {
     return `<div class="adv-title council"><div class="adv-titles"><div class="adv-kind">Your council</div><h2>Advisors</h2>
-      <p>Each advisor opens a dashboard on one part of the real economy. Hover anything to see it on the map; hover the map to find it in the charts; click to drill in.</p></div></div>
+      <p>Each advisor opens a dashboard on one part of the real ${L().region === "au" ? "country" : "economy"}. Hover anything to see it on the map; hover the map to find it in the charts; click to drill in.</p></div></div>
       ${COUNCIL.map((g) => ({ g, list: g.ids.map((id) => byId.get(id)).filter(Boolean) })).filter((x) => x.list.length).map(({ g, list }) => `<h4 class="adv-council-h">${esc(g.label)}</h4><div class="adv-council">${list.map((a) => `<button type="button" class="adv-card" data-adv="${a.id}" style="--adv:${a.color}">
         ${emblem(a, 48)}<span class="t"><span class="r">${esc(a.role)}</span><b>${esc(a.name)}</b><span class="d">${esc(a.blurb)}</span></span></button>`).join("")}</div>`).join("")}
-      ${avail.length < ADVISORS.length ? `<p class="adv-note pad">More advisors join the council as their data arrives in later milestones.</p>` : ""}
+      ${later.length ? `<h4 class="adv-council-h">Coming in a later milestone</h4><div class="adv-council later">${later.map((a) => `<div class="adv-card later" style="--adv:${a.color}" aria-disabled="true">
+        ${emblem(a, 40)}<span class="t"><span class="r">${esc(a.role)}</span><b>${esc(a.name)}</b><span class="d">${esc(laterReason(a.id))}</span></span></div>`).join("")}</div>`
+        : avail.length < ADVISORS.length ? `<p class="adv-note pad">More advisors join the council as their data arrives in later milestones.</p>` : ""}
       <p class="adv-note pad">All figures are public data${sourceList()}. Each dashboard lists its sources and caveats at the bottom.</p>`;
   }
 
