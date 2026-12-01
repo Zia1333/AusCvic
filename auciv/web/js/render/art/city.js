@@ -54,19 +54,28 @@ export const cityIsDot = (city, Rpx) =>
 // --- metro spill ----------------------------------------------------------------------------------------------
 const SPILL_MIN_POP = 1.5e6;
 const spills = new WeakMap(); // world → Map(cell → pseudo-city)
-/** Neighbour hexes of big metros drawn as smaller city tiles: 1 for 1.5M+, 2 for 5M+, the most developed urban ones. */
+const SPILL_MIN_DEV = 10; // % developed a footprint hex needs to carry spill blocks (when it is not urban cover)
+/**
+ * Hexes of big metros drawn as smaller city tiles: 1 for 1.5M+, 2 for 5M+, the most developed ones. With a
+ * cities.json `footprint` the candidates are the metro's own hexes (urban cover, or at least SPILL_MIN_DEV %
+ * developed), so the art stays inside the city's real extent (a GCCSA's bush and farm hexes stay terrain); without
+ * one, the urban-cover neighbours of the city's hex.
+ */
 export function metroSpill(w) {
   let out = spills.get(w);
   if (out) return out;
   out = new Map();
   const { grid } = w, dev = w.pct?.developed;
+  const artOf = (j) => (w.coverArt ? w.coverArt[w.cover[j]] : w.cover[j]);
   for (const [cell, city] of w.cityByCell) {
     if (!(city.population >= SPILL_MIN_POP)) continue;
     const cand = [];
-    for (let d = 0; d < 6; d++) {
-      const j = grid.neighbour(cell, d);
-      const art = w.coverArt ? w.coverArt[w.cover[j]] : w.cover[j];
-      if (j < 0 || w.water[j] || w.cityByCell.has(j) || out.has(j) || art !== ART.URBAN) continue;
+    const fp = Array.isArray(city.footprint) && city.footprint.length > 1 ? city.footprint : null;
+    const near = fp || [0, 1, 2, 3, 4, 5].map((d) => grid.neighbour(cell, d));
+    for (const j of near) {
+      if (!(j >= 0) || j === cell || w.water[j] || w.cityByCell.has(j) || out.has(j)) continue;
+      const urban = artOf(j) === ART.URBAN;
+      if (!urban && !(fp && dev && (dev[j] || 0) >= SPILL_MIN_DEV)) continue;
       cand.push([j, dev ? dev[j] || 0 : 50]);
     }
     cand.sort((a, b) => b[1] - a[1]);

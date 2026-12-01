@@ -254,7 +254,8 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     if (Rpx >= 18) {
       const full = Rpx >= 30;
       const phone = cam.w <= 700;
-      let tiles = m.tiles.filter((t) => !t.isCity);
+      // A hex with neither a resident estimate (null without a density lens, as in AU M1) nor a land use: no pill.
+      let tiles = m.tiles.filter((t) => !t.isCity && (t.residents != null || t.land));
       if (phone) tiles = [...tiles].sort((a, b) => (b.residents || 0) - (a.residents || 0)).slice(0, 5);
       const taken = [];
       for (const t of tiles) {
@@ -322,24 +323,25 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
   function pillWidth(ctx, t, full) {
     const h = full ? 16 : 13;
     ctx.font = `600 ${full ? 10 : 9}px ${SANS}`;
-    const resTxt = t.residents != null ? `≈${compact(t.residents)}` : "–";
+    const resTxt = t.residents != null ? `≈${compact(t.residents)}` : "";
     const landTxt = t.land && full ? `${Math.round(t.land.share * 100)}%` : "";
     const ic = h - 4;
-    const wRes = ic + 2 + ctx.measureText(resTxt).width;
+    const wRes = resTxt ? ic + 2 + ctx.measureText(resTxt).width : 0;
     const wLand = t.land ? ic + (landTxt ? 2 + ctx.measureText(landTxt).width : 0) : 0;
-    return 8 + wRes + (t.land ? 6 : 0) + wLand;
+    return 8 + wRes + (t.land && resTxt ? 6 : 0) + wLand;
   }
 
   function pill(ctx, sx, sy, t, full) {
     const h = full ? 16 : 13;
     const fs = full ? 10 : 9;
     ctx.font = `600 ${fs}px ${SANS}`;
-    const resTxt = t.residents != null ? `≈${compact(t.residents)}` : "–";
+    // Residents are omitted (not shown as "–") when unknown: null means no estimate, never a number to invent.
+    const resTxt = t.residents != null ? `≈${compact(t.residents)}` : "";
     const landTxt = t.land && full ? `${Math.round(t.land.share * 100)}%` : "";
     const ic = h - 4;
-    const wRes = ic + 2 + ctx.measureText(resTxt).width;
+    const wRes = resTxt ? ic + 2 + ctx.measureText(resTxt).width : 0;
     const wLand = t.land ? ic + (landTxt ? 2 + ctx.measureText(landTxt).width : 0) : 0;
-    const gap = t.land ? 6 : 0;
+    const gap = t.land && resTxt ? 6 : 0;
     const W = 8 + wRes + gap + wLand;
     const x = sx - W / 2, y = sy - h / 2;
     roundRect(ctx, x, y, W, h, h / 2);
@@ -349,12 +351,13 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     ctx.strokeStyle = "rgba(201,164,92,.55)";
     ctx.stroke();
     let px = x + 4;
-    drawIcon(ctx, "pop", px + ic / 2, sy, ic, { medallion: false, color: "#dfe8f2", shadow: false });
-    px += ic + 2;
-    ctx.fillStyle = "#f3e6c4";
     ctx.textAlign = "left";
-    ctx.fillText(resTxt, px, sy + 0.5);
-    px += wRes - ic - 2 + gap;
+    if (resTxt) {
+      drawIcon(ctx, "pop", px + ic / 2, sy, ic, { medallion: false, color: "#dfe8f2", shadow: false });
+      ctx.fillStyle = "#f3e6c4";
+      ctx.fillText(resTxt, px + ic + 2, sy + 0.5);
+      px += wRes + gap;
+    }
     if (t.land) {
       const rgb = LAND_COLORS[t.land.key];
       if (t.land.icon && hasIcon(t.land.icon)) {
