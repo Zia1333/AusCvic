@@ -44,8 +44,8 @@ class RdhRentAffordability(Source):
         license="Creative Commons Attribution. Based on ABS Census 2021 data, via the Regional Data Hub.",
         description="ABS Rent Affordability Indicator (RAID) from Census 2021: renting households paying more than 30% "
         "of household income on rent, and all renting households, by SA2, state and Australia (TableBuilder counts, "
-        "randomly adjusted by the ABS). Cities sum their SA2s. Note the threshold is more than 30% (the US measure "
-        "is 30% or more), and household income is partly imputed.",
+        "randomly adjusted by the ABS). Cities sum their SA2s. The threshold is more than 30% of income, and "
+        "household income is partly imputed.",
         used_for=["Rent burden (cities, states, Australia)"],
     )
 

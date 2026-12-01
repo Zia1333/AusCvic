@@ -73,7 +73,7 @@ class EtopoAU(Etopo):
         homepage=Etopo.info.homepage,
         license=Etopo.info.license,
         description="Land elevation and ocean depth around Australia, sampled every ~9 km (every 5th point of the "
-        "1 arc-minute grid, the same dataset and stride as the US map). Each hex's relief (flat, hills, mountains) "
+        "1 arc-minute grid). Each hex's relief (flat, hills, mountains) "
         "comes from the mean and roughness (standard deviation) of the land samples inside it. Australia's highest "
         "point, Kosciuszko, is 2,228 m.",
         used_for=Etopo.info.used_for,

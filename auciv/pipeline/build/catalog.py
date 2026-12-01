@@ -35,7 +35,8 @@ def build() -> None:
         manifest = read_manifest(s.id)
         if not manifest and not payload and s.id in previous:
             print(f"    {s.id}: not fetched here, keeping its previous entry")
-            out.append(previous[s.id])
+            # registry text (title, description, licence …) from the code; vintage and files from the last build
+            out.append({**previous[s.id], **s.info.to_dict()})
             continue
         used = payload.get("files")  # raw files the latest process() said it used, else cite them all
         names = sorted(manifest) if used is None else [f for f in sorted(used) if f in manifest]
