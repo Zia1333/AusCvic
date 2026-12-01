@@ -64,7 +64,7 @@
   "unemployment_latest": {
    "rate": 0.04,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -155,7 +155,7 @@
   "unemployment_latest": {
    "rate": 0.04,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -246,7 +246,7 @@
   "unemployment_latest": {
    "rate": 0.045,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -337,7 +337,7 @@
   "unemployment_latest": {
    "rate": 0.045,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -428,7 +428,7 @@
   "unemployment_latest": {
    "rate": 0.04,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -519,7 +519,7 @@
   "unemployment_latest": {
    "rate": 0.05,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -610,7 +610,7 @@
   "unemployment_latest": {
    "rate": 0.035,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {
@@ -701,7 +701,7 @@
   "unemployment_latest": {
    "rate": 0.025,
    "period": "2026-10",
-   "basis": "trend",
+   "basis": "Trend",
    "source": "abs_labour_force"
   },
   "label": {

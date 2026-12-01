@@ -245,7 +245,7 @@ def main() -> None:
                **econ(p21, p25, inc, rent, unemp, tilt, gdp, round(inc * 450, -4), "mean"),
                "gdp_outside_cities": None, "estimates": ["gdp_outside_cities"],
                "unemployment_latest": {"rate": round(unemp - 0.01, 3), "period": "2026-10",
-                                       "basis": "trend", "source": "abs_labour_force"},
+                                       "basis": "Trend", "source": "abs_labour_force"},
                "label": m0["label"], "land": m0["land"], "energy": None}
         states.append(row)
     state_ranks(states)
@@ -260,7 +260,7 @@ def main() -> None:
         "gdp_vintage": f"ABS State Accounts {GDP_YEAR - 1}-{GDP_YEAR % 100:02d} (cities ≈ estimated)", "currency": "AUD",
         "city_set": "FIXTURE: 6 of the 50 cities (8 capital GCCSAs + SUAs with ERP ≥ 30,000 at 30 June 2025)",
         "nation": {**nat_econ, "estimates": [],
-                   "unemployment_latest": {"rate": 0.041, "period": "2026-10", "basis": "seasonally adjusted",
+                   "unemployment_latest": {"rate": 0.041, "period": "2026-10", "basis": "Seasonally Adjusted",
                                            "source": "abs_labour_force"}},
         "yields": YIELDS, "industries": {k: v[0] for k, v in INDUSTRIES.items()},
     }

@@ -168,13 +168,13 @@ class M1FixtureTest(unittest.TestCase):
             self.assertEqual(s["home_value_basis"]["stat"], "mean")
             u = s["unemployment_latest"]
             self.assertEqual(set(u), {"rate", "period", "basis", "source"})
-            self.assertEqual(u["basis"], "trend")
+            self.assertEqual(u["basis"], "Trend")
             self.assertTrue(0 <= u["rate"] <= 1 and re.match(r"^\d{4}-\d{2}$", u["period"]))
             # GSP reconciliation: cities' state parts + the remainder = GSP
             parts = sum(c["gdp_by_state"].get(s["abbr"], 0) for c in self.cities)
             self.assertGreaterEqual(s["gdp_outside_cities"], 0)
             self.assertEqual(parts + s["gdp_outside_cities"], s["gdp"])
-        self.assertEqual(self.nation["nation"]["unemployment_latest"]["basis"], "seasonally adjusted")
+        self.assertEqual(self.nation["nation"]["unemployment_latest"]["basis"], "Seasonally Adjusted")
         self.assertGreaterEqual(self.nation["nation"]["population"], sum(s["population"] for s in st))
 
     def test_citizens(self):

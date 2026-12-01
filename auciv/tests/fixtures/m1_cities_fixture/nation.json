@@ -64,7 +64,7 @@
   "unemployment_latest": {
    "rate": 0.041,
    "period": "2026-10",
-   "basis": "seasonally adjusted",
+   "basis": "Seasonally Adjusted",
    "source": "abs_labour_force"
   }
  },
