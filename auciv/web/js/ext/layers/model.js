@@ -200,8 +200,8 @@ function waterSide(w, cell, tx, ty) {
 }
 /**
  * A coastal wonder: its own hex when that is free coastal land; else the nearest free coastal land hex one ring out
- * (two for an inland data cell); else (a coastal city fills the shore, e.g. a harbour-side hall) its own hex as an
- * inset on the hex's water edge (it.inset = true; place() puts it there, small).
+ * (two for an inland data cell); else (a coastal city fills the shore, e.g. a harbour-side hall) an inset on the water
+ * edge of the shore hex nearest its true point, its own or a neighbour (it.inset = true; place() puts it there, small).
  */
 function chooseCoastal(m, it, blocked) {
   const { w } = m;
@@ -225,8 +225,17 @@ function chooseCoastal(m, it, blocked) {
     }
     if (best >= 0) return best;
   }
-  if (shore(it.cell)) it.inset = true;
-  return it.cell;
+  // Inset: on the shore hex (its own or a neighbour, city-filled) nearest the true point, at its water edge.
+  let best = shore(it.cell) ? it.cell : -1;
+  let bestD = best >= 0 ? Math.hypot(grid.cx(best) - tx, grid.cy(best) - ty) : Infinity;
+  for (const c of rings[0]) {
+    if (!shore(c)) continue;
+    const dd = Math.hypot(grid.cx(c) - tx, grid.cy(c) - ty);
+    if (dd < bestD) { bestD = dd; best = c; }
+  }
+  if (best < 0) return it.cell;
+  it.inset = true;
+  return best;
 }
 function chooseCell(m, it, blocked, load) {
   const { grid } = m.w;
@@ -271,7 +280,7 @@ function place(m) {
   const load = new Map(); // drawCell → sites so far
   for (const it of all) {
     it.drawCell = chooseCell(m, it, blocked, load);
-    it.nudged = it.drawCell !== it.cell;
+    it.nudged = it.drawCell !== it.cell && !it.inset; // an inset stands at the true point's water edge
     load.set(it.drawCell, (load.get(it.drawCell) || 0) + 1);
   }
   const taken = new Map(); // drawCell → Set(slot index; -1 = centre)
