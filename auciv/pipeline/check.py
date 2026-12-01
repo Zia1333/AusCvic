@@ -54,7 +54,7 @@ AU_COVER_KEYS = [
 AU_PCT_KEYS = ["forest", "crop", "grass", "shrub", "wetland", "developed"]
 REGION_KEYS = {"us": (COVER_KEYS, PCT_KEYS), "au": (AU_COVER_KEYS, AU_PCT_KEYS)}
 YIELD_KEYS = ["food", "production", "gold", "science", "culture"]
-LENS_FORMATS = {"int", "usd", "pct", "float", "minutes", "years", "category"}
+LENS_FORMATS = {"int", "usd", "pct", "float", "minutes", "years", "category", "index"}  # index: AU M2 (SEIFA)
 LENS_SCALES = {"log", "linear"}
 HIGHER_IS = {"good", "bad", "neutral"}
 RESOURCE_CATEGORIES = {"energy", "mineral", "agri"}
@@ -74,6 +74,43 @@ AU_GCCSA = re.compile(r"^[1-8][A-Z]{4}$")
 AU_SUA = re.compile(r"^\d{4}$")
 AU_SA2 = re.compile(r"^\d{9}$")
 AU_ESTIMATE_PATHS = {"gdp", "gdp_by_state", "gdp_outside_cities"} | {f"yields.{k}" for k in YIELD_KEYS}
+# Australia M2 (docs/DATA_CONTRACTS.md "AU M2"): lens id → (group, format, scale, higher_is, note required), in order.
+AU_LENSES = {
+    "density": ("people", "int", "log", "neutral", False),
+    "age": ("people", "years", "linear", "neutral", False),
+    "foreign_born": ("people", "pct", "linear", "neutral", False),
+    "veterans": ("people", "pct", "linear", "neutral", True),
+    "income": ("prosperity", "usd", "linear", "good", False),
+    "rent": ("prosperity", "usd", "log", "neutral", True),
+    "irsd": ("prosperity", "index", "linear", "good", True),
+    "bachelors": ("knowledge", "pct", "linear", "good", False),
+    "commute": ("life", "pct", "linear", "neutral", True),
+    "homeownership": ("life", "pct", "linear", "neutral", False),
+    "health": ("life", "pct", "linear", "bad", True),
+    "faith": ("faith", "float", "linear", "neutral", True),
+    "faith_tradition": ("faith", "category", "linear", "neutral", True),
+    "disasters": ("hazards", "int", "linear", "bad", True),
+    "forest": ("land", "pct", "linear", "neutral", False),
+    "farmland": ("land", "pct", "linear", "neutral", True),
+    "developed": ("land", "pct", "linear", "neutral", False),
+}
+AU_LENS_GROUPS = ["people", "prosperity", "knowledge", "life", "faith", "hazards", "land"]
+AU_LAND_LENSES = {"forest", "farmland", "developed"}
+AU_FAITH_CATEGORIES = ["catholic", "anglican", "uniting", "other_christian", "orthodox", "islam", "buddhism",
+                       "hinduism", "other"]
+AU_NATIONAL_BASIS = {"published", "definition", "map"}
+AU_COUNTY_COLUMNS = ["geoid", "name", "state", "population", "land_km2", "density", "income", "cbsa", "cell"]
+AU_COUNTY_OPTIONAL = ["irsd", "irsd_decile"]  # the optional SEIFA pair, after `cell`
+AU_LENS_SOURCES = {"density": "abs_erp_regional", "irsd": "abs_seifa_2021_sa2", "disasters": "nema_drfa_activations",
+                   "forest": "dea_land_cover", "farmland": "dea_land_cover", "developed": "dea_land_cover"}  # else GCP
+AU_FIXED_DOMAINS = {"faith": [0, 100]}
+# Published Australia figures (ABS Census 2021 QuickStats, Australia; SEIFA by definition) and tolerances: a lens's
+# `national` must match where one exists (check_au_m2_lenses).
+AU_PUBLISHED_NATIONAL = {"age": (38, 0.5), "income": (1746 * 52, 52), "rent": (375, 1), "irsd": (1000, 0)}
+AU_PSEUDO_SA2 = re.compile(r"^\d{5}9[47]99$|^Z+$")
+AU_COUNTIES_BUDGET = 250_000  # bytes, uncompressed
+AU_LENSES_BUDGET = 2_000_000
+AU_RESIDENTS_TOLERANCE = 0.005
 AU_HOME_BASIS = {"median": "established house transfers", "mean": "residential dwellings"}
 AU_LATEST_BASIS = {"nation": "Seasonally Adjusted", "state": "Trend"}
 GSP_TOLERANCE = 1_000_000  # A$ per city part (each part is rounded to the nearest A$1 million)  # resource types whose item values are play areas (summary value is null)
@@ -675,6 +712,182 @@ def _check_categories(r: Report, what: str, lens: dict) -> None:
         r.fail(f"{what}: duplicate category ids")
 
 
+def _size(path: Path) -> int | None:
+    return path.stat().st_size if path.exists() else None
+
+
+def check_au_m2_lenses(r: Report, doc: dict, ctx: dict | None, size: int | None = None) -> None:
+    """AU M2 lens rules beyond the shared shape (docs/DATA_CONTRACTS.md "AU M2"): the fixed lens set and order,
+    per-lens group/format/scale/higher_is, required notes, `estimate`, `national`, the percentile domain, the
+    faith_tradition categories, `method`, `residents` and the size budget."""
+    from .build.lenses import percentile_domain
+
+    fails = r.count("FAIL")
+    lenses = [l for l in doc.get("lenses") or [] if isinstance(l, dict)]
+    ids = [l.get("id") for l in lenses]
+    unknown = [i for i in ids if i not in AU_LENSES]
+    if unknown:
+        r.fail(f"lenses.json (AU): unknown lens ids {unknown} (the AU set is fixed by the contract)")
+    order = [i for i in AU_LENSES if i in ids]
+    if not unknown and ids != order:
+        r.fail(f"lenses.json (AU): lenses must follow the contract order {order}")
+    groups = [g.get("id") for g in doc.get("groups") or [] if isinstance(g, dict)]
+    used = [g for g in AU_LENS_GROUPS if any(AU_LENSES.get(i, ("",))[0] == g for i in ids)]
+    if groups != used:
+        r.fail(f"lenses.json (AU): groups must be exactly the groups that have a lens, in order: {used}, got {groups}")
+    if not (isinstance(doc.get("method"), str) and doc["method"].strip()):
+        r.fail("lenses.json (AU): method (the SA2 → hex text the Almanac quotes) is required")
+    owner, n = (ctx or {}).get("owner"), (ctx or {}).get("n")
+    land = [i for i in range(n) if owner[i] >= 0] if owner else []
+    for l in lenses:
+        lid = l.get("id")
+        if lid not in AU_LENSES:
+            continue
+        what = f"lenses.json {lid} (AU)"
+        group, fmt, scale, hib, need_note = AU_LENSES[lid]
+        got = (l.get("group"), l.get("format"), l.get("scale"), l.get("higher_is"))
+        if got != (group, fmt, scale, hib):
+            r.fail(f"{what}: group/format/scale/higher_is must be {(group, fmt, scale, hib)}, got {got}")
+        if need_note and not (isinstance(l.get("note"), str) and l["note"].strip()):
+            r.fail(f"{what}: the legend caveat (note) is required")
+        if l.get("estimate", False) is not (lid == "density"):
+            r.fail(f"{what}: estimate must be {lid == 'density'}")
+        nat = l.get("national")
+        if nat is not None:
+            if not (isinstance(nat, dict) and is_num(nat.get("value")) and isinstance(nat.get("label"), str)
+                    and nat.get("basis") in AU_NATIONAL_BASIS):
+                r.fail(f"{what}: national must be null or {{value, label, basis in {sorted(AU_NATIONAL_BASIS)}}}")
+            elif fmt == "category" and not (is_int(nat["value"]) and 0 <= nat["value"] < len(l.get("categories") or [])):
+                r.fail(f"{what}: national value must be a category index")
+        want_src = AU_LENS_SOURCES.get(lid, "abs_census_gcp_2021")
+        if l.get("source") != want_src:
+            r.fail(f"{what}: source must be {want_src!r}, got {l.get('source')!r}")
+        if isinstance(nat, dict) and is_num(nat.get("value")) and lid in AU_PUBLISHED_NATIONAL:
+            pub, tol = AU_PUBLISHED_NATIONAL[lid]
+            if abs(nat["value"] - pub) > tol:
+                r.fail(f"{what}: national {nat['value']} differs from the published Australia figure {pub}")
+        if lid == "disasters" and nat is not None:
+            r.fail(f"{what}: national must be null (no national figure)")
+        dom = l.get("domain")
+        if not (isinstance(dom, list) and len(dom) == 2 and all(is_num(v) and math.isfinite(v) for v in dom)):
+            r.fail(f"{what}: domain must be two finite numbers, got {dom!r}")
+        if "deciles" in l:
+            r.fail(f"{what}: no hex deciles (a hex mixes SA2s; the SA2 decile is counties.json irsd_decile)")
+        if lid == "faith_tradition" and [c.get("id") for c in l.get("categories") or [] if isinstance(c, dict)] != AU_FAITH_CATEGORIES:
+            r.fail(f"{what}: categories must be {AU_FAITH_CATEGORIES} in order")
+        vals = l.get("values")
+        if lid in AU_FIXED_DOMAINS:
+            if l.get("domain") != AU_FIXED_DOMAINS[lid]:
+                r.fail(f"{what}: domain must be {AU_FIXED_DOMAINS[lid]}")
+        elif fmt != "category" and isinstance(vals, list) and (n is None or len(vals) == n):
+            want = percentile_domain(vals, scale == "log")
+            if want is not None and l.get("domain") != want:
+                r.fail(f"{what}: domain {l.get('domain')} != the 2nd–98th percentile rule {want}")
+        if land and isinstance(vals, list) and len(vals) == n and lid not in AU_LAND_LENSES:
+            nulls = sum(1 for i in land if vals[i] is None)
+            if nulls > 0.01 * len(land):
+                r.warn(f"{what}: {nulls} of {len(land)} AU land cells are null ({nulls / len(land):.1%})")
+    res = doc.get("residents")
+    if res is None:
+        r.fail("lenses.json (AU): residents is required with the SA2 lenses")
+    elif not need_keys(r, "lenses.json residents", res, ["values", "year", "source", "estimate", "rule"]):
+        pass
+    else:
+        vals = res["values"]
+        if res["estimate"] is not True:
+            r.fail("lenses.json residents: estimate must be true")
+        if not isinstance(vals, list) or (n is not None and len(vals) != n):
+            r.fail(f"lenses.json residents: values must have {n} entries")
+        else:
+            bad = [i for i, v in enumerate(vals) if v is not None and not (is_int(v) and v >= 0)]
+            off = [i for i, v in enumerate(vals) if v is not None and owner and owner[i] < 0]
+            if bad or off:
+                r.fail(f"lenses.json residents: values must be ints >= 0 on AU land, null elsewhere "
+                       f"(bad {_sample(bad)}, off land {_sample(off)})")
+    if size is not None and size > AU_LENSES_BUDGET:
+        r.warn(f"lenses.json (AU): {size:,} bytes, over the {AU_LENSES_BUDGET:,} budget")
+    if r.count("FAIL") == fails:
+        r.ok(f"lenses.json (AU M2): {len(ids)} lenses ({', '.join(ids)})")
+
+
+def check_au_m2_counties(r: Report, doc: dict, ctx: dict | None, cities, lenses=None, size: int | None = None,
+                         complete: bool = True) -> None:
+    """AU M2 counties.json (SA2 rows): exact columns, codes, order, cbsa ↔ cities.json `counties`, city population
+    sums, residents conservation and the size budget. complete=False (a partial fixture) skips the rules that need
+    every SA2 (every city member present, population sums, residents total)."""
+    fails = r.count("FAIL")
+    cols, rows = doc.get("columns"), doc.get("rows")
+    if not isinstance(cols, list) or cols[:len(AU_COUNTY_COLUMNS)] != AU_COUNTY_COLUMNS or \
+            cols[len(AU_COUNTY_COLUMNS):] not in ([], AU_COUNTY_OPTIONAL):
+        r.fail(f"counties.json (AU): columns must be {AU_COUNTY_COLUMNS}, optionally + {AU_COUNTY_OPTIONAL}")
+        return
+    if not isinstance(rows, list) or any(not isinstance(x, list) or len(x) != len(cols) for x in rows):
+        r.fail("counties.json (AU): rows malformed")
+        return
+    recs = [dict(zip(cols, x)) for x in rows]
+    codes = [x["geoid"] for x in recs]
+    bad = [g for g in codes if not (isinstance(g, str) and AU_SA2.match(g)) or AU_PSEUDO_SA2.match(str(g))]
+    if bad:
+        r.fail(f"counties.json (AU): geoids must be 9-digit mapped SA2 codes, not pseudo-SA2s: {_sample(bad)}")
+    if codes != sorted(codes) or len(set(codes)) != len(codes):
+        r.fail("counties.json (AU): rows must be in ascending, unique SA2 code order (= world.json counties)")
+    abbrs = {s.get("abbr") for s in (ctx or {}).get("states") or [] if isinstance(s, dict)}
+    errs = Counter()
+    for x in recs:
+        if abbrs and x["state"] not in abbrs:
+            errs["state not a world.json abbr"] += 1
+        if x["population"] is not None and not (is_int(x["population"]) and x["population"] >= 0):
+            errs["population not an int >= 0"] += 1
+        if x["land_km2"] is not None and x["population"] is not None and x["land_km2"] > 0:
+            want = x["population"] / x["land_km2"]
+            if x["density"] is None or abs(x["density"] - want) > max(0.01, 0.01 * want):
+                errs["density != population / land_km2"] += 1
+        if "irsd_decile" in x and x["irsd_decile"] is not None and x["irsd_decile"] not in range(1, 11):
+            errs["irsd_decile not 1..10"] += 1
+        if "irsd" in x and (x["irsd"] is None) != (x.get("irsd_decile") is None):
+            errs["irsd and irsd_decile must be null together"] += 1
+        c = x["cell"]
+        if c is not None and not (is_int(c) and ctx and 0 <= c < ctx["n"] and (not ctx["owner"] or ctx["owner"][c] >= 0)):
+            errs["cell not an AU land cell"] += 1
+    if errs:
+        r.fail(f"counties.json (AU): {dict(errs)}")
+    if ctx and ctx.get("counties") and complete:
+        if codes != [c.get("geoid") for c in ctx["counties"] if isinstance(c, dict)]:
+            r.fail("counties.json (AU): rows must be world.json counties, in the same order")
+    city_list = [c for c in cities or [] if isinstance(c, dict)]
+    by_code = {x["geoid"]: x for x in recs}
+    owner_of: dict = {}
+    for c in city_list:
+        for g in c.get("counties") or []:
+            if g in owner_of:
+                r.fail(f"cities.json: SA2 {g} is in both {owner_of[g]} and {c.get('id')} (sets must be disjoint)")
+            owner_of[g] = c.get("id")
+    wrong = [x["geoid"] for x in recs if x["cbsa"] != owner_of.get(x["geoid"])]
+    if wrong:
+        r.fail(f"counties.json (AU): cbsa must be the cities.json id listing the SA2: {_sample(wrong)}")
+    if complete:
+        missing = [g for g in owner_of if g not in by_code]
+        if missing:
+            r.fail(f"counties.json (AU): city member SA2s with no row: {_sample(missing)}")
+        for c in city_list:
+            pops = [by_code[g]["population"] for g in c.get("counties") or [] if g in by_code]
+            if c.get("population") and all(is_num(p) for p in pops) and abs(sum(pops) - c["population"]) > 0.001 * c["population"]:
+                r.warn(f"counties.json (AU): {c.get('id')} member population {sum(pops):,} != city {c['population']:,}")
+        res = (lenses or {}).get("residents") if isinstance(lenses, dict) else None
+        total = sum(x["population"] or 0 for x in recs)
+        if isinstance(res, dict) and isinstance(res.get("values"), list) and total:
+            got = sum(v for v in res["values"] if is_num(v))
+            if abs(got / total - 1) > AU_RESIDENTS_TOLERANCE:
+                r.fail(f"lenses.json residents total {got:,} vs counties.json population {total:,} "
+                       f"(off by {got / total - 1:+.2%})")
+            else:
+                r.ok(f"residents conservation: {got:,} on hexes of {total:,} SA2 ERP ({got / total:.4%})")
+    if size is not None and size > AU_COUNTIES_BUDGET:
+        r.warn(f"counties.json (AU): {size:,} bytes, over the {AU_COUNTIES_BUDGET:,} budget")
+    if r.count("FAIL") == fails:
+        r.ok(f"counties.json (AU M2): {len(recs)} SA2s, {sum(1 for x in recs if x['cbsa'])} in cities")
+
+
 def check_resources(r: Report, doc, ctx: dict | None, source_ids: set | None, city_ids: set | None = None) -> None:
     if not need_keys(r, "resources.json", doc, ["types", "items"]):
         return
@@ -783,6 +996,8 @@ def check_counties(r: Report, doc, ctx: dict | None, city_ids: set | None) -> No
         r.fail(f"counties.json: rows must be lists of {len(cols)} values")
         return
     fmt = {f["key"]: f["format"] for f in fields}
+    au = bool(ctx and ctx.get("region") == "au")
+    geoid_re = r"\d{9}" if au else r"\d{5}"
     errs = Counter()
     for row in rows:
         rec = dict(zip(cols, row))
@@ -794,8 +1009,8 @@ def check_counties(r: Report, doc, ctx: dict | None, city_ids: set | None) -> No
                     errs[f"{k} not text"] += 1
             elif not is_num(v) or (fmt[k] == "pct" and not 0 <= v <= 1) or (k in ("population", "land_km2", "density") and v < 0):
                 errs[f"{k} out of range"] += 1
-        if not (isinstance(rec["geoid"], str) and re.fullmatch(r"\d{5}", rec["geoid"])):
-            errs["geoid not 5 digits"] += 1
+        if not (isinstance(rec["geoid"], str) and re.fullmatch(geoid_re, rec["geoid"])):
+            errs[f"geoid not {'9-digit SA2' if au else '5 digits'}"] += 1
         if city_ids is not None and rec["cbsa"] is not None and rec["cbsa"] not in city_ids:
             errs["cbsa not a cities.json id"] += 1
     if errs:
@@ -1162,6 +1377,11 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     check_growth(r, docs)
     if ctx and ctx["region"] == "au" and docs.get("cities.json"):
         check_au_m1(r, docs)
+    if ctx and ctx["region"] == "au" and isinstance(docs.get("lenses.json"), dict) and docs["lenses.json"].get("lenses"):
+        check_au_m2_lenses(r, docs["lenses.json"], ctx, size=_size(web_dir / "lenses.json"))
+    if ctx and ctx["region"] == "au" and isinstance(docs.get("counties.json"), dict):
+        check_au_m2_counties(r, docs["counties.json"], ctx, docs.get("cities.json"),
+                             lenses=docs.get("lenses.json"), size=_size(web_dir / "counties.json"))
 
     r.section("data quality")
     if ctx is None:
@@ -1181,7 +1401,10 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         ratio = quality_density(r, ctx, docs["lenses.json"], samples, county_pop)
         quality_lens_nulls(r, ctx, docs["lenses.json"])
     if ctx["region"] == "au":
-        r.note("county coverage: Australia has no small areas yet (county = -1, counties = []; SA2/LGA in M2)")
+        if ctx["counties"]:
+            r.note(f"county coverage: {len(ctx['counties'])} mapped SA2s (AU M2 checks above)")
+        else:
+            r.note("county coverage: Australia has no small areas yet (county = -1, counties = []; SA2/LGA in M2)")
         quality_au_world(r, ctx, docs["world.json"])
     else:
         quality_counties(r, ctx, world_interim, county_pop, gaz.get("data") if gaz else None, ratio)

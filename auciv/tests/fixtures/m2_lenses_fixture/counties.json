@@ -1,0 +1,250 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m2_fixture.py). Not real data.",
+ "vintage": "Census 2021 · ERP 2025",
+ "fields": [
+  {
+   "key": "geoid",
+   "label": "SA2 code",
+   "format": "text",
+   "unit": null,
+   "higher_is": "neutral",
+   "source": "abs_sa2_2021",
+   "description": "ASGS 2021 SA2 code (9 digits)."
+  },
+  {
+   "key": "name",
+   "label": "Name",
+   "format": "text",
+   "unit": null,
+   "higher_is": "neutral",
+   "source": "abs_sa2_2021",
+   "description": "ABS SA2 name."
+  },
+  {
+   "key": "state",
+   "label": "State",
+   "format": "text",
+   "unit": null,
+   "higher_is": "neutral",
+   "source": "abs_sa2_2021",
+   "description": "Postal abbreviation of the SA2's state or territory."
+  },
+  {
+   "key": "population",
+   "label": "People",
+   "format": "int",
+   "unit": "people",
+   "higher_is": "neutral",
+   "source": "abs_erp_regional",
+   "description": "FIXTURE (fake values). ERP at 30 June 2025."
+  },
+  {
+   "key": "land_km2",
+   "label": "Area",
+   "format": "km2",
+   "unit": "km²",
+   "higher_is": "neutral",
+   "source": "abs_sa2_2021",
+   "description": "ABS area (area_albers_sqkm), including inland water."
+  },
+  {
+   "key": "density",
+   "label": "Density",
+   "format": "float",
+   "unit": "people / km²",
+   "higher_is": "neutral",
+   "source": "abs_erp_regional",
+   "description": "FIXTURE (fake values). population ÷ land_km2."
+  },
+  {
+   "key": "income",
+   "label": "Income",
+   "format": "usd",
+   "unit": "median household income, $ / year",
+   "higher_is": "good",
+   "source": "abs_census_gcp_2021",
+   "description": "FIXTURE (fake values). Census 2021 median total household income, $/week × 52."
+  },
+  {
+   "key": "cbsa",
+   "label": "City",
+   "format": "text",
+   "unit": null,
+   "higher_is": "neutral",
+   "source": "abs_m1_city_set",
+   "description": "The cities.json id whose counties list this SA2, or null."
+  },
+  {
+   "key": "cell",
+   "label": "Cell",
+   "format": "int",
+   "unit": null,
+   "higher_is": "neutral",
+   "source": "abs_sa2_2021",
+   "description": "The AU land cell holding the SA2's representative point."
+  },
+  {
+   "key": "irsd",
+   "label": "IRSD",
+   "format": "index",
+   "unit": "IRSD score",
+   "higher_is": "good",
+   "source": "abs_seifa_2021_sa2",
+   "description": "FIXTURE (fake values). SEIFA 2021 IRSD score."
+  },
+  {
+   "key": "irsd_decile",
+   "label": "IRSD decile",
+   "format": "int",
+   "unit": "decile",
+   "higher_is": "neutral",
+   "source": "abs_seifa_2021_sa2",
+   "description": "FIXTURE (fake values). Decile within Australia."
+  }
+ ],
+ "columns": [
+  "geoid",
+  "name",
+  "state",
+  "population",
+  "land_km2",
+  "density",
+  "income",
+  "cbsa",
+  "cell",
+  "irsd",
+  "irsd_decile"
+ ],
+ "rows": [
+  [
+   "318021467",
+   "Aitkenvale",
+   "QLD",
+   5100,
+   3.31,
+   1540.8,
+   74800,
+   "3017",
+   4652,
+   974.8,
+   4
+  ],
+  [
+   "318021468",
+   "Annandale (Qld)",
+   "QLD",
+   8900,
+   18.8,
+   473.4,
+   112300,
+   "3017",
+   4652,
+   1012.3,
+   6
+  ],
+  [
+   "318021469",
+   "Belgian Gardens - Pallarenda",
+   "QLD",
+   4300,
+   39.8,
+   108.0,
+   98500,
+   "3017",
+   4652,
+   998.5,
+   5
+  ],
+  [
+   "318021470",
+   "Bohle Plains",
+   "QLD",
+   7200,
+   100.1,
+   71.9,
+   121700,
+   "3017",
+   4652,
+   1021.7,
+   7
+  ],
+  [
+   "318021471",
+   "Condon - Rasmussen",
+   "QLD",
+   9600,
+   46.2,
+   207.8,
+   81200,
+   "3017",
+   4652,
+   981.2,
+   5
+  ],
+  [
+   "801011001",
+   "Aranda",
+   "ACT",
+   2700,
+   1.56,
+   1730.8,
+   152900,
+   "8ACTE",
+   10532,
+   1052.9,
+   8
+  ],
+  [
+   "801011002",
+   "Belconnen",
+   "ACT",
+   6300,
+   4.43,
+   1422.1,
+   99600,
+   "8ACTE",
+   10532,
+   999.6,
+   5
+  ],
+  [
+   "801011003",
+   "Bruce",
+   "ACT",
+   8100,
+   5.8,
+   1396.6,
+   113400,
+   "8ACTE",
+   10532,
+   1013.4,
+   6
+  ],
+  [
+   "801011004",
+   "Charnwood",
+   "ACT",
+   3500,
+   1.86,
+   1881.7,
+   104800,
+   "8ACTE",
+   10532,
+   1004.8,
+   6
+  ],
+  [
+   "801011005",
+   "Cook",
+   "ACT",
+   3000,
+   1.58,
+   1898.7,
+   141200,
+   "8ACTE",
+   10532,
+   1041.2,
+   8
+  ]
+ ]
+}
