@@ -40,6 +40,14 @@ const peopleShort = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : `${Math.roun
 const int = (v) => Math.round(v).toLocaleString("en-AU");
 /** The financial year that ends in `year`, "2025–26" (STYLE_AU: en dash). */
 const fy = (year) => (Number.isFinite(year) ? `${year - 1}–${String(year % 100).padStart(2, "0")}` : "");
+/** The City View header's official name: AU "Greater Sydney · GCCSA" (as app/locale.js cityOfficial), else `full`. */
+function officialName(c, region) {
+  const full = String(c?.full || c?.name || "");
+  if (region !== "au") return full;
+  const base = full.replace(/\s*\((Greater Capital City Statistical Area|Significant Urban Area)\)\s*$/i, "").trim();
+  const tag = c?.kind === "gccsa" ? "GCCSA" : c?.kind === "sua" ? "SUA" : "";
+  return base ? `${base}${tag ? ` · ${tag}` : ""}` : full;
+}
 const approxOf = (o, key) => (Array.isArray(o?.estimates) && o.estimates.includes(key) ? "≈" : "");
 function oneIn(share) {
   if (!(share > 0)) return "none";
@@ -325,7 +333,7 @@ export function buildStoryboard(stage, cfg = CONFIG) {
   };
   const panel = syd && cit ? {
     name: syd.name,
-    full: syd.full,
+    full: officialName(syd, stage.w.region),
     badge: badge && badge.district ? { label: badge.label, color: badge.color, icon: badge.icon } : null,
     stats: [[peopleShort(syd.population), "people"],
       ...(syd.gdp ? [[`${approxOf(syd, "gdp")}${moneyShort(syd.gdp)}`, `GDP ${fy(syd.gdp_year)}`]] : []),
