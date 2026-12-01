@@ -935,6 +935,8 @@ async function main() {
     },
     onToast: toast,
   });
+  // The popover's link (and "Link copied") is for the view it was opened on: close it when that view changes.
+  for (const ev of ["select", "mode", "lens"]) events.on(ev, () => share.close(false));
 
   function focusPanel() {
     const p = document.getElementById("city-panel");
