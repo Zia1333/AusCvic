@@ -13,9 +13,11 @@ Owner: au-art-director. Status: M0 review, 2026-12-01, against `dev` @ 7572fd7 a
    Almanac Terrain section.
 3. **Original only.** Everything is drawn in code (Canvas 2D, SVG paths in `icons.js`). No assets, icons, fonts,
    textures or names from any commercial game, and no game branding. "Inspired by 4X strategy games" is the limit.
-4. **First Nations places.** Use the official name, and dual names in the official order where one exists ("Uluru",
-   "Kati Thanda–Lake Eyre", "Uluru-Kata Tjuta National Park"). Don't invent sacred-site imagery, rock art, ceremonial
-   motifs or Aboriginal-style dot painting. Show landforms only as landforms.
+4. **First Nations places.** Use the official name, with dual names in the official order and correct diacritics
+   where they exist ("Uluṟu", "Kati Thanda–Lake Eyre", "Uluṟu-Kata Tjuṯa National Park"). Never draw sacred-site
+   imagery, rock art, petroglyphs, ceremonial motifs or Aboriginal-style dot painting. Terrain shows landforms only as
+   ordinary terrain, and the six First Nations World Heritage properties are shown only by the plain `country` emblem
+   (§5.3).
 5. **Readable at every zoom.** Each biome must be identifiable by flat colour alone at country zoom (the glyphs are a
    bonus). Lenses must survive colour-blindness and greyscale.
 
@@ -245,25 +247,50 @@ on the existing round medallion. Each glyph must be identifiable by **silhouette
 Inclusion thresholds and units come from the pipeline's `resources.json` and are shown in the tooltip; the art never
 implies scale beyond the medallion's rank ring.
 
-### 5.3 Wonders (M3)
-Wonders are painted map art on their hex, plus a named medallion. All original, simplified and respectful:
-- **Uluru-Kata Tjuta** (label "Uluru-Kata Tjuta"; for the rock alone, "Uluru"). A low red monolith silhouette with the
-  domes of Kata Tjuta to the west, in red ochre `#b4502a` with a warm NW light. No climbers, path, chain or people. No
-  surface detail beyond broad shading, no imitation of rock art or Anangu designs, and no sunset tourism framing. The
-  Almanac notes it is a sacred place for the Anangu traditional owners and that the climb closed in 2019.
+### 5.3 Wonders and districts (M3)
+
+**Which wonders.** Wonders are Australia's 21 UNESCO World Heritage properties, 18 of which fall on the map (the
+others lie off the mapped area). Each gets a named medallion on its hex, and the property
+name is the official UNESCO/Australian name in its official form, with dual names in official order and correct
+diacritics ("Uluṟu-Kata Tjuṯa National Park").
+
+**First Nations properties: a plain `country` emblem, never a picture.** The six properties inscribed wholly or
+partly for First Nations cultural values are Uluṟu-Kata Tjuṯa, Kakadu, Willandra Lakes Region, Tasmanian Wilderness,
+Budj Bim Cultural Landscape and Murujuga Cultural Landscape. They always use the same plain, non-depictive `country`
+emblem, whatever the zoom, and no painted map art. This follows Parks Australia's restrictions on filming,
+photographing and painting sensitive sites and the Indigenous Cultural and Intellectual Property (ICIP) principles.
+- The `country` emblem is abstract: a plain landscape-shaped panel with one flat, neutral horizon band, in neutral
+  earth tones. It doesn't depict the place, its landforms or any sacred feature. No concentric circles, dot fields,
+  U-shapes, lines of dots or other forms associated with Aboriginal visual languages.
+- Never draw rock art, petroglyphs, hand stencils, dot-painting or other Aboriginal or Torres Strait Islander art
+  styles, ceremonial objects, totems, sacred landforms or features (no Uluṟu silhouette, no Kata Tjuṯa domes, no
+  Kakadu escarpment, no Budj Bim eel traps, no Murujuga engravings), people or climbing routes.
+- The tooltip and the Almanac name the Traditional Owners where the property's management says so (names as given by
+  the property's management body, checked by au-fact-checker), state that
+  the place is depicted only by an emblem out of respect, and link to the managing body. No sunset or tourism
+  framing, and no mention of climbing except the fact that the Uluṟu climb closed in 2019.
+- Surrounding terrain stays ordinary terrain art. The base map is not altered to hint at the property.
+
+**Other properties: simple, generic, original map art.** Draw from simple geometry, never traced from photos, logos
+or wordmarks, and with no people.
 - **Great Barrier Reef.** Painted in the coastal water hexes along the Queensland shelf (about 10.5–24.5°S), not as a
   single icon: scattered turquoise reef patches (`#4fc0c0` over `#2d6d97`) with pale sand cays, densest in the outer
   reef. One medallion near Cairns or Townsville for the label. At country zoom it reads as a dotted turquoise ribbon
   offshore.
-- **Sydney Opera House.** A small, stylised group of white shell roofs (`#f3efe6`, shade `#c8c4bc`) on a podium at
-  the harbour edge of the Sydney hex. Draw it from simple geometry, not traced from a photo, and don't use the venue's
-  logo or wordmark. Label "Sydney Opera House". It's factual map content; if the project ever goes commercial, check
-  the venue's trademark policy first.
-- **Kakadu.** Sandstone escarpment cliffs (ochre `#b07040` with dark gaps) along the edge of green floodplain and
-  wetland hexes, plus a few paperbarks and a waterbird silhouette. No rock-art figures or imitations of them, and
-  nothing that suggests restricted sites. Label "Kakadu".
-- Any future wonder on Country with a First Nations name uses the official dual name and gets the same review; if
-  unsure, draw the landform only.
+- **Sydney Opera House.** A generic single-vault concert hall (one white curved roof, `#f3efe6`, shade `#c8c4bc`, on a
+  low podium at the harbour edge), not the real sail shells. Label "Sydney Opera House"; no logo or wordmark.
+- **Natural properties** (reefs, rainforests, sandstone ranges, sand islands, fossil sites and the like) use a
+  generic motif of their biome (reef, rainforest canopy, sandstone, dunes, fossil layers) on the medallion. Where a
+  natural property also holds First Nations cultural values that management asks not to be depicted, use the plain
+  `country` emblem.
+- **Historic properties** (public buildings, convict sites and the like) use a generic
+  building or site motif (a hall, a stone gaol range), never a traced facade.
+- Any new wonder gets an art review before it ships. If in doubt, use the plain emblem.
+
+**Districts.** District names are generic Australian planning terms, never names from any commercial game: Knowledge
+precinct, Business district, Industrial estate, Mine works, Farmlands, Port, Arts precinct, Leisure precinct,
+Airport, Government precinct, Utilities works. Each district's icon follows the §5.4 addendum (no domes, no flags, no
+protected emblems).
 
 ### 5.4 City View pictograms (M1)
 - **One colour per category.** The legend swatch, the bar segment and the figure's clothing use the same hex value.
@@ -394,3 +421,7 @@ grassland variants and the dusted Alps. *Acceptance:* the new rows render; no co
 - 2026-12-01: §4 lens rules rewritten for M2 (dark-to-light ramps, index direction, population-aware domains,
   categorical limits, map context, units).
 - 2026-12-01: §4 domain rule exempts true zero minima from the 10% end-colour limit (M2 re-review).
+- 2026-12-01: §5.3 rewritten for M3: wonders are the World Heritage properties; First Nations properties use a
+  plain `country` emblem (Parks Australia and ICIP); generic Opera House vault; generic district names. §0.4 updated.
+- 2026-12-01: §5.3 `country` emblem is a plain panel with one horizon band; forms from Aboriginal visual languages
+  are ruled out explicitly.
