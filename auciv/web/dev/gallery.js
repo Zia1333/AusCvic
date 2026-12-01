@@ -1166,12 +1166,12 @@ const AU_RESOURCE_GROUPS = [
   ["Base and precious metals", [["gold", "Gold"], ["copper", "Copper"], ["nickel", "Nickel"], ["lead_zinc", "Zinc-lead"]]],
   ["Critical and energy minerals", [["lithium", "Lithium"], ["rare_earths", "Rare earths"], ["uranium", "Uranium"]]],
 ];
-const AU_NEW_ICONS = new Set(["r-lng", "r-offshore_gas", "r-bauxite", "r-nickel", "r-lithium", "r-iron", "r-rare_earths"]); // new or redrawn in M3
+const AU_NEW_ICONS = new Set(["r-lng", "r-offshore_gas", "r-bauxite", "r-nickel", "r-lithium", "r-iron", "r-rare_earths", "r-uranium"]); // new or redrawn in M3
 
 function renderResourcesAU() {
   const sec = section("resources-au", "Resources AU <span class=\"ref au\">M3</span>",
     "The AU resource medallions (<code>icons.js</code>, drawn by <code>render/map.js</code>) in the six legend groups, at the " +
-    "overview size (12 px), zoomed-in sizes (18 and 24 px, with 1, 3 and 5 value pips = the item's <code>score</code>) and " +
+    "overview size (12 px), zoomed-in sizes (16 and 24 px, with 1, 3 and 5 value pips = the item's <code>score</code>) and " +
     "32 px. On the map the face takes the type's <code>color</code> from resources.json; here each glyph's own medallion " +
     "colour (STYLE_AU 5.2). <b>New</b> marks the M3 glyphs. Last row: an offshore site on a water hex (offshore items sit " +
     "on water cells and count in their <code>state</code> in the overview).");
@@ -1185,7 +1185,7 @@ function renderResourcesAU() {
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         const icon = `r-${id}`;
         drawIcon(ctx, icon, x + 8, y + 18, 12);
-        drawIcon(ctx, icon, x + 32, y + 18, 18, { pips: 1 });
+        drawIcon(ctx, icon, x + 32, y + 18, 16, { pips: 1 });
         drawIcon(ctx, icon, x + 60, y + 18, 24, { pips: 3 });
         drawIcon(ctx, icon, x + 96, y + 18, 32, { pips: 5 });
         text(ctx, `${label}${AU_NEW_ICONS.has(icon) ? " · new" : ""}`, x, y + 44, { align: "left", color: AU_NEW_ICONS.has(icon) ? inkColor() : dimColor(), font: "10.5px -apple-system, system-ui, sans-serif" });
