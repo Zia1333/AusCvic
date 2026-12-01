@@ -92,7 +92,8 @@ export class Camera {
     this.zoomTarget = null;
     const s1 = this.clampScale(scale);
     const path = zoomPath(this.x, this.y, this.w / this.scale, x, y, this.w / s1);
-    const dur = Math.min(Math.max(ms, 2400), Math.max(ms, path.S * 520));
+    // prefers-reduced-motion: no flight, the view cuts to the target on the next frame (callers still see `moving`).
+    const dur = reduceMotion() ? 1 : Math.min(Math.max(ms, 2400), Math.max(ms, path.S * 520));
     this.flight = { path, x1: x, y1: y, s1, t: 0, ms: Math.max(1, dur) };
   }
 
@@ -132,7 +133,7 @@ export class Camera {
     }
     if (this.zoomTarget) {
       const z = this.zoomTarget;
-      const k = 1 - Math.exp(-dt * 14); // ~90% of the way in 160 ms
+      const k = reduceMotion() ? 1 : 1 - Math.exp(-dt * 14); // ~90% of the way in 160 ms (reduced motion: at once)
       const ratio = z.scale / this.scale;
       if (Math.abs(Math.log(ratio)) < 0.002) {
         this.zoomAt(z.sx, z.sy, ratio);
@@ -156,6 +157,11 @@ export class Camera {
 
 // van Wijk & Nuij, "Smooth and efficient zooming and panning" (2003): the path through (centre, view width)
 // space that feels like constant speed. Returns p(t) → [x, y, viewWidth] for t in 0..1, with p.S its length.
+// The OS "reduce motion" setting (read live, so changing it applies without a reload).
+const reduceMotion = () => {
+  try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
+};
+
 const RHO = 1.3; // < √2 zooms out a little less than the "optimal" path, which suits a map this size
 function zoomPath(x0, y0, w0, x1, y1, w1) {
   const dx = x1 - x0, dy = y1 - y0, d2 = dx * dx + dy * dy;

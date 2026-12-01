@@ -52,9 +52,9 @@ export async function mount(ctx) {
       link.hover({ states: new Set(hot.map((s) => s.ref)), dimOthers: true, label: `${r.label}: above the national share` });
     },
     onClick: (r) => {
-      if (r.key === "dwellings") { specInfo.innerHTML = `Ownership of dwellings has no jobs, so no city can specialise in it.`; specBody.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      if (r.key === "dwellings") { specInfo.innerHTML = `Ownership of dwellings has no jobs, so no city can specialise in it.`; specBody.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); return; }
       setIndustry(r.key);
-      specBody.scrollIntoView({ behavior: "smooth", block: "start" });
+      specBody.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
     },
   });
   const stTable = createTable(indBody, {

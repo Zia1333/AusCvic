@@ -20,6 +20,10 @@ button { font: inherit; color: inherit; }
 svg.icon { display: inline-block; flex: none; }
 .emoji { display: inline-block; line-height: 1; vertical-align: middle; }
 :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+/* prefers-reduced-motion: no CSS transitions or animations anywhere (the camera cuts instead of flying: camera.js). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
 
 #map { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; display: block; touch-action: none; }
 #map.dragging { cursor: grabbing; }
