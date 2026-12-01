@@ -173,6 +173,11 @@ def hex_mean(parts: list[list[tuple[int, float]]], vals: list) -> list[float | N
     return out
 
 
+def density_round(v: float) -> float:
+    """1 decimal, 2 under 10, 4 under 0.01 (so a near-empty desert SA2 never reads as a real 0)."""
+    return round(v, 1 if v >= 10 else 2 if v >= 0.01 else 4)
+
+
 def rounder(fmt: str, lid: str):
     if fmt == "pct":
         return lambda v: round(v, 3)
@@ -181,7 +186,7 @@ def rounder(fmt: str, lid: str):
     if fmt == "usd":
         return lambda v: round(v, -2) if abs(v) >= 10000 else round(v)
     if lid == "density":
-        return lambda v: round(v, 2 if v < 10 else 1)
+        return density_round
     return lambda v: int(round(v))
 
 
@@ -452,7 +457,7 @@ def build() -> None:
         area = s["area_km2"]
         area_r = None if area is None else round(area, 2 if area < 10 else 1)
         pop = people[k]
-        dens = None if not area or pop is None else round(pop / area, 2 if pop / area < 10 else 1)
+        dens = None if not area or pop is None else density_round(pop / area)
         inc = vals[k]["income"]
         score, decile = seifa_sa2[k]
         rows.append([s["code"], s["name"], state_abbr(s), pop, area_r, dens, None if inc is None else round(inc),
