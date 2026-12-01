@@ -75,6 +75,7 @@ uv run python -m pipeline check                       # validate web/data + data
 uv run python -m pipeline all [--offline]             # fetch + process + build + check
 uv run python -m pipeline serve [--port 8765]         # serve web/
 uv run python -m pipeline package                     # auciv.zip
+uv run python -m pipeline credits                     # regenerate the dataset tables in CREDITS.md from sources.json
 uv run python -m unittest discover -s tests           # tests
 ```
 
@@ -85,7 +86,8 @@ uv run python -m unittest discover -s tests           # tests
 2. Write `pipeline/sources/<name>.py` with a `Source` subclass and a `SourceInfo` whose `license` holds the exact
    attribution wording.
 3. Agree any new JSON shape in `docs/DATA_CONTRACTS.md` before writing code. Then use the source from a builder.
-4. Run `fetch`, `process`, `build --deps <builder>` and `check`. Then add the dataset to `CREDITS.md`.
+4. Run `fetch`, `process`, `build --deps <builder>` and `check`. Then run `credits` to add the dataset to `CREDITS.md` (a new publisher or licence must first be added to
+   `pipeline/credits.py`).
 
 ## Reading the map honestly
 
