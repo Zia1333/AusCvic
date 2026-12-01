@@ -30,6 +30,9 @@ const PROFILES = {
     citiesNoun: "metro and micro areas", // "#3 of 412 metro and micro areas"
     citiesShort: "Metros", // leaderboard tab
     smallAreas: "counties", // a city's member areas (cities.json `counties`)
+    adj: "U.S.", // "the U.S. share"
+    cityNoun: "metro", // "the metro's GDP"
+    gdpPublisher: "BEA",
     smallArea: "County",
     popSource: "Census population estimates (July 1, today's metro borders). They differ slightly from the ACS count above.",
     // Stat-row labels. scope: "city" | "state" | "nation"; o: the record (for its kind).
@@ -64,6 +67,9 @@ const PROFILES = {
     citiesNoun: "cities",
     citiesShort: "Cities",
     smallAreas: "SA2 areas", // cities.json `counties` holds ABS SA2 codes in AU
+    adj: "Australian",
+    cityNoun: "city",
+    gdpPublisher: "ABS",
     smallArea: "SA2",
     popSource: "ABS Estimated Resident Population (30 June, on the 2021 ASGS borders). Census counts (the citizen mix, jobs and incomes) are from Census night 2021, so they differ from these.",
     // home_value: the capitals' ABS median established-house price; states' ABS mean dwelling price; other cities
@@ -152,4 +158,10 @@ export function cityOfficial(c) {
   const base = full.replace(/\s*\((Greater Capital City Statistical Area|Significant Urban Area)\)\s*$/i, "").trim();
   const tag = c?.kind === "gccsa" ? "GCCSA" : c?.kind === "sua" ? "SUA" : "";
   return base ? `${base}${tag ? ` · ${tag}` : ""}` : full;
+}
+
+/** Financial years in display text take an en dash: "2025-26" → "2025–26" (only a year followed by the next year's
+ * two digits, so months such as "2026-10" and dates are left alone). Data strings keep their hyphen. */
+export function fyDash(text) {
+  return String(text ?? "").replace(/\b((?:19|20)\d\d)-(\d\d)\b/g, (m, y, n) => ((+y + 1) % 100 === +n ? `${y}–${n}` : m));
 }

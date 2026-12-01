@@ -2,7 +2,7 @@ import { css } from "../color.js";
 import { esc, popShort, pct } from "../format.js";
 import { isCapital } from "../world.js";
 import { yieldGrid, amenities, industries, gdpRow, popLine, growthSpan, showPanel } from "./infoPanel.js";
-import { L, landKeys, landLabel, landColor, landSource } from "../app/locale.js";
+import { fyDash, L, landKeys, landLabel, landColor, landSource } from "../app/locale.js";
 
 const fin = Number.isFinite;
 
@@ -72,7 +72,7 @@ export function openStatePanel(idx, ctx) {
   const lf = loc.region === "au" && st.unemployment_latest?.source
     ? (ctx.sources || []).find((s) => s.id === st.unemployment_latest.source) : null;
   const foot = hasStats
-    ? `Source: ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(nation.gdp_vintage)}` : ""}${lf ? `; latest unemployment: ${esc(lf.title)}` : ""}. ${rankNote}${
+    ? `Source: ${esc(nation.vintage)}${nation.gdp_vintage ? `; GDP: ${esc(fyDash(nation.gdp_vintage))}` : ""}${lf ? `; latest unemployment: ${esc(lf.title)}` : ""}. ${rankNote}${
       loc.region === "au" ? ` Census figures are for ${esc(String(nation.census_year || 2021))}; population is the ERP.` : ""}`
     : `Statistics: ${esc(nation.vintage || "not in this data build")}.${src ? ` Land cover: ${esc(src.vintage || src.title)}.` : ""}`;
 

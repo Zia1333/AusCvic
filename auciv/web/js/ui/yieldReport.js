@@ -7,7 +7,7 @@ import { compact, dollars, esc, int, money, pct, isMoneyUnit } from "../format.j
 import { hasIcon } from "../icons.js";
 import { icon, glyph } from "./icon.js";
 import { DISTRICT_ICON } from "./infoPanel.js";
-import { L, gdpYearLabel, labourForceLabel } from "../app/locale.js";
+import { L, gdpYearLabel, labourForceLabel, fyDash } from "../app/locale.js";
 import { approx } from "../app/estimates.js";
 
 export const METRO_MIN = 250000; // metros in growth / specialisation / per-person rankings
@@ -64,8 +64,8 @@ export function statDefs(nation) {
     color: y.color,
     yield: y,
     unit: y.unit,
-    description: y.description || "",
-    source: y.key === "gold" ? nation.gdp_vintage || nation.vintage || "" : nation.vintage || "",
+    description: fyDash(y.description || ""),
+    source: fyDash(y.key === "gold" ? nation.gdp_vintage || nation.vintage || "" : nation.vintage || ""),
     value: y.key === "gold" ? n.gdp ?? n.yields?.gold ?? null : n.yields?.[y.key] ?? null,
   }));
   // The US build names its ACS tables; elsewhere the definitions come from the region's own sources (AU: Census, ERP).
