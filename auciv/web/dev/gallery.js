@@ -660,12 +660,15 @@ function renderSpecimensAU() {
 
 function renderCities() {
   const sec = section("cities", "City tiles",
-    "<code>render/art/city.js drawCityTile()</code> on a grassland hex, by population, plus the national capital. " +
+    "<code>render/art/city.js drawCityTile()</code> on a grassland hex, by population, plus the national capital: the US " +
+    "reference capitol, and the AU parliament (<code>region: \"au\"</code>; a colonnade with a grassed mound and a bare flagpole, a forecourt and a lake shore). " +
     "At small zoom a city is a dot (<code>cityIsDot</code>) or hidden (<code>cityTileVisible</code>).");
   // One population per size class (render/art/city.js cityClass), labelled with the class.
   const pops = [8e4, 2.5e5, 8e5, 3e6, 2e7];
   const specs = pops.map((p, k) => ({ id: `c${k}`, name: `${p}`, population: p, capital: false, label: `${cityClass(p).id} · ${fmtPop(p)}` }));
-  specs.push({ id: "cap", name: "Capital", population: 6.3e6, capital: true, label: "Capital (6.3M)" });
+  specs.push({ id: "cap", name: "Capital", population: 6.3e6, capital: true, label: "Capital, US (6.3M)" });
+  // AU national capital: the generic parliament (region "au"), at Canberra's size class.
+  specs.push({ id: "cap-au", name: "Capital", population: 4.85e5, capital: true, region: "au", label: "Capital, AU (485K)" });
   const grass = "rgb(150,170,92)";
   for (const Rpx of TIERS) {
     const s = Rpx / R;
@@ -694,7 +697,7 @@ function renderCities() {
           return;
         }
         worldAt(ctx, px, py, 0, 0, s);
-        drawCityTile(ctx, city, 0, 0, R, { Rpx, s, lod: lodFor(Rpx), stateColor: STATE_PALETTE[k % STATE_PALETTE.length], seed: 1000 + k * 37 });
+        drawCityTile(ctx, city, 0, 0, R, { Rpx, s, lod: lodFor(Rpx), stateColor: STATE_PALETTE[k % STATE_PALETTE.length], seed: 1000 + k * 37, region: city.region || "us" });
         if (opts.lodLabels) text(ctx, cityIsDot(city, Rpx) ? "dot" : "tile", px, py + rowH / 2 - 2, { color: dimColor(), font: "10px -apple-system, system-ui, sans-serif" });
       });
     });
