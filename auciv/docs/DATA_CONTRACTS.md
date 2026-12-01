@@ -2,6 +2,11 @@
 
 ## AU changelog
 
+* 2026-12-01 AU M4 details from the build (no shape change): base locality `basis` is "base" | **"near"** (was
+  "town"); airport GA matching rule, aliases + KALGOORLIE → Kalgoorlie-Boulder, **Canberra id CBR** (GA's 2012 file
+  says CNB, Coonamble's code), airport `name` rule; ports **45** (Barrow Island and Varanus Island have no land hex);
+  `census.bachelors` uses the citizens code (exactly `bachelors_plus`; the lens formula differs by perturbation, e.g.
+  Mount Gambier 0.1445 vs 0.1457).
 * 2026-12-01 **AU M4, vetted sources and final decisions** (revises the AU M4 entry below; the map branch built on
   `a5a9a18`, the UI on dev). Changes since `a5a9a18`:
   * **Sources** final (`docs/m4-sources`): `bitre_airport_traffic`, `bitre_intl_city_pairs`,
@@ -1504,13 +1509,17 @@ working (airports keep `hub`); ports have no tonnage, so `portTier` gets `tons: 
   designation (`rules.airports` says so): `L` ≥ 10,000,000, `M` ≥ 1,000,000, `S` ≥ 250,000, `N` ≥ 100,000; `null`
   below 100,000 (Wellcamp). `freight_t` = Σ `Freight_Total_(tonnes)` over FY2023–24 (July 2023 – June 2024) for the
   airport's `AustralianPort`, rounded to whole tonnes; domestic air freight by airport is not published.
-* **Airport points.** GA Major Aviation Terminals by BITRE name, with the researcher's aliases (NEWCASTLE →
-  Williamtown NTL, THURSDAY ISLAND → Horn Island HID); one point per IATA code (the mean of its terminals);
-  `point_basis` "official". Toowoomba Wellcamp (built 2014, not in GA's 2012 file): the Major Airport point of
+* **Airport points.** GA Major Aviation Terminals by BITRE name (GA `NAME` equal to it, or it followed by " -",
+  " (" or " International": terminal rows; "Brisbane-Archerfield" and the like are other airports), with the
+  researcher's aliases (NEWCASTLE → Williamtown NTL, THURSDAY ISLAND → Horn Island HID, KALGOORLIE →
+  Kalgoorlie-Boulder); one point per airport (the mean of its terminals); `point_basis` "official". `id` = the
+  terminals' IATA code, with one documented correction: GA's 2012 file codes Canberra "CNB" (Coonamble's code), so
+  Canberra is **CBR**. `name` = GA's name without its terminal suffix, with " Airport" added unless it ends in
+  "Airport" or "International" ("Williamtown Airport", "Cairns International"). Toowoomba Wellcamp (built 2014, not in GA's 2012 file): the Major Airport point of
   `kfr_points` ("official"). Moranbah and Olympic Dam (not in GA's file): the ABS SAL point of the locality
   ("locality", ≈, `estimates: ["point"]`). An airport that cannot be placed is left out and printed (none expected).
-* **Ports.** Every Major Seaport of `kfr_points` (47) whose point has an AU land cell within 2 rings (offshore island
-  terminals such as Barrow or Varanus Island may not: left out and printed). Sorted by `state`, then `name`. `rank` and
+* **Ports.** Every Major Seaport of `kfr_points` (47) whose point has an AU land cell within 2 rings: **45**
+  (Barrow Island Port and Port Varanus Island have none and are left out, named in `rules.ports`). Sorted by `state`, then `name`. `rank` and
   every throughput field are `null`: BITRE's Australian Sea Freight and the ABS port tables are not reachable by script,
   and `rules.ports` and the Almanac say "port tonnage is not openly published". `state` = the owner of `cell` (the map
   files Amrun under NT; it is in Queensland).
@@ -1572,7 +1581,8 @@ the formulas of the M2 lenses of the same name (so the AUS values equal the lens
   "year": 2021, "source": "abs_census_gcp_2021",
   "median_age": 38.0,             // G02 median age of persons, years (1 decimal); 0 → null
   "veterans": 0.0254,             // G22 previously served ÷ (persons 15+ − ADF service not stated)
-  "bachelors": 0.3197,            // adults 25+ with a bachelor degree or higher, = citizens education.bachelors_plus
+  "bachelors": 0.32,              // adults 25+ with a bachelor degree or higher: the citizens rule (au_census), so it
+                                  // equals citizens.json education.bachelors_plus exactly
   "faith": 56.0,                  // affiliated per 100 who answered (G14), 1 decimal
   "health": 0.3165,               // age-standardised share with one or more long-term conditions (G20, 2021 Australian weights)
   "transit": 0.0672               // public transport share of people who travelled to work (G62), as the commute lens
@@ -1625,9 +1635,10 @@ dated config `pipeline/config/defence_bases_2026-12-01.csv`, cited as source `de
   `air_force`; several services, or listed only under "Department of Defence" → `joint`.
 * **Point**: the ABS SAL point (`abs_sal_points`) of the base's locality, `point_basis: "locality"`,
   `estimates: ["point"]`, via a documented locality table in the builder
-  (`pipeline/config/defence_base_localities.csv`: base name → SAL name and state, with `basis` "base" when the base
-  lies in that locality or "town" when it is the town the base is known by and the base lies nearby, e.g. RAAF Curtin
-  → Derby). A base whose locality cannot be found is **left off** (printed, and listed in `rules.points`), never
+  (`pipeline/config/defence_base_localities.csv`: base name → SAL name, with `basis` "base" when the base lies in
+  that locality, or "near" when it is the nearest named locality or the town the base is known by, the base within
+  about 30 km, e.g. RAAF Curtin → Derby (WA), RAAF Scherger → Weipa Airport). Every SAL name is checked against the
+  ABS service. A base whose locality cannot be found is **left off** (printed, and listed in `rules.points`), never
   guessed.
 * `state` = the directory's state filter as a postal abbr (HMAS Creswell is filed under ACT: it is in the Jervis Bay
   Territory, whose hex NSW owns). `ref` = the directory URL.
