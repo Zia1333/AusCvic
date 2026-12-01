@@ -41,6 +41,7 @@ class M4FixtureTest(unittest.TestCase):
         # military.json's key list is closed: the checks see the file without its `_fixture` marker
         cls.mil_marked, cls.mil = cls.mil, {k: v for k, v in cls.mil.items() if k != "_fixture"}
         cls.ids = {s["id"] for s in cls.src}
+        cls.blocks = load(FIX / "blocks.json")
 
     def docs(self, **over):
         d = {"cities.json": self.cities, "sources.json": self.src, "infrastructure.json": self.infra,
@@ -60,15 +61,16 @@ class M4FixtureTest(unittest.TestCase):
 
     def test_coverage(self):
         self.assertGreaterEqual(len(self.infra["ports"]), 3)
-        self.assertGreaterEqual(len(self.infra["airports"]), 3)
-        self.assertIn(len(self.trade["routes"]), (2, 3))
-        self.assertEqual(len(self.mil["installations"]), 3)
+        self.assertTrue(all(p["rank"] is None and p["tons"] is None for p in self.infra["ports"]))  # no tonnage
+        self.assertEqual({a["hub"] for a in self.infra["airports"]}, {"L", "M", "S", "N", None})
+        self.assertTrue(self.infra["roads"] and self.infra["rail"])
+        self.assertEqual({r["top_mode"] for r in self.trade["routes"]}, {"air"})
+        self.assertEqual({z["kind"] for z in self.trade["zones"]}, {"airport"})
+        self.assertEqual(self.trade["unit"], "passengers")
+        self.assertEqual({b["component"] for b in self.mil["installations"]}, {"army", "navy", "air_force", "joint"})
         sites = self.infra["ports"] + self.infra["airports"] + self.mil["installations"]
-        self.assertEqual({s["point_basis"] for s in sites}, {"official", "gazetteer"})
+        self.assertEqual({s["point_basis"] for s in sites}, {"official", "locality"})
         self.assertTrue(any(s["cbsa"] is None for s in sites) and any(s["cbsa"] for s in sites))
-        self.assertEqual({a["hub"] for a in self.infra["airports"]}, {"L", "M", "S"})
-        self.assertEqual({r["top_mode"] for r in self.trade["routes"]}, {"road", "sea"})
-        self.assertEqual({z["kind"] for z in self.trade["zones"]}, {"state", "port"})
 
     def test_fixture_passes(self):
         self.assertEqual(fails(K.check_au_m4, self.docs(), self.ctx, complete=False), [])
@@ -78,7 +80,7 @@ class M4FixtureTest(unittest.TestCase):
             self.assertEqual(list(it), K.AU_M4_MIL_ITEM_KEYS)
         r = K.Report(quiet=True)
         K.check_au_m4_military(r, self.mil, self.ctx, self.cities, self.ids, complete=True)
-        self.assertTrue(any(lvl == "WARN" and "3 bases" in m for lvl, m in r.lines))  # a 3-base file is partial
+        self.assertTrue(any(lvl == "WARN" and "4 bases" in m for lvl, m in r.lines))  # a 4-base file is partial
 
     def test_inactive_without_m4_data(self):
         r = K.Report(quiet=True)
@@ -104,39 +106,39 @@ class M4FixtureTest(unittest.TestCase):
     def test_check_rejects_bad_infrastructure(self):
         b = lambda m: self.broken("infrastructure.json", m)  # noqa: E731
         port = lambda d, i=0: d["ports"][i]  # noqa: E731
-        air = lambda d, i=0: d["airports"][i]  # noqa: E731
+        air = lambda d, k: next(a for a in d["airports"] if a["id"] == k)  # noqa: E731
         self.assertTrue(b(lambda d: d.pop("thresholds")))
-        self.assertTrue(b(lambda d: d["ports"].reverse()))                            # rank order
-        self.assertTrue(b(lambda d: port(d).update(throughput=10)))                   # below the threshold
-        self.assertTrue(b(lambda d: port(d).update(tons=None)))                       # tons = throughput in t
+        self.assertTrue(b(lambda d: d["ports"].reverse()))                            # state, name order
+        self.assertTrue(b(lambda d: port(d).update(rank=1)))                          # ranks: all or none
+        self.assertTrue(b(lambda d: port(d).update(state="TAS")))                     # owner of the cell
         self.assertTrue(b(lambda d: port(d).update(id="hedland")))
         self.assertTrue(b(lambda d: port(d).update(cell=0)))                          # not AU land
-        self.assertTrue(b(lambda d: port(d, 3).update(estimates=[])))                 # gazetteer ⇒ ["point"]
-        self.assertTrue(b(lambda d: port(d, 1).update(cbsa=None)))                    # footprint rule
         self.assertTrue(b(lambda d: port(d).update(year=2031)))
         self.assertTrue(b(lambda d: port(d).update(source="nope")))
-        self.assertTrue(b(lambda d: air(d).update(hub="M")))                          # class from passengers
-        self.assertTrue(b(lambda d: air(d).update(enplanements=1)))                   # US key
-        self.assertTrue(b(lambda d: air(d).update(id="Sydney")))
+        self.assertTrue(b(lambda d: air(d, "SYD").update(hub="M")))                   # class from passengers
+        self.assertTrue(b(lambda d: air(d, "WTB").update(hub="N")))                   # below 100,000: null
+        self.assertTrue(b(lambda d: air(d, "WTB").update(freight_t=10)))              # passes neither threshold
+        self.assertTrue(b(lambda d: air(d, "SYD").update(enplanements=1)))            # US key
+        self.assertTrue(b(lambda d: air(d, "SYD").update(id="Sydney")))
+        self.assertTrue(b(lambda d: air(d, "x-moranbah").update(estimates=[])))       # locality ⇒ ["point"]
+        self.assertTrue(b(lambda d: air(d, "SYD").update(point_basis="gazetteer")))
+        self.assertTrue(b(lambda d: air(d, "SYD").pop("passengers_intl")))
         self.assertTrue(b(lambda d: d["airports"].reverse()))
-        self.assertTrue(b(lambda d: air(d).update(movements=-1)))
         self.assertTrue(b(lambda d: d["roads"].append([0, 5, 0, None])))              # not neighbours / not AU
 
     def test_check_rejects_bad_trade(self):
         b = lambda m: self.broken("trade.json", m)  # noqa: E731
         rt = lambda d, i=0: d["routes"][i]  # noqa: E731
         self.assertTrue(b(lambda d: d.update(unit="AUD")))
-        self.assertTrue(b(lambda d: d["modes"].reverse()))
+        self.assertTrue(b(lambda d: d.pop("title")))
+        self.assertTrue(b(lambda d: d["modes"].append({"id": "road", "name": "Road"})))   # road after air: order
         self.assertTrue(b(lambda d: rt(d).update(value_musd=1.0)))                     # US key
         self.assertTrue(b(lambda d: rt(d).update(a=rt(d)["b"], b=rt(d)["a"])))         # undirected: a < b
-        self.assertTrue(b(lambda d: rt(d).update(modes={"road": 0.5, "rail": 0.2})))   # shares sum to 1
-        self.assertTrue(b(lambda d: rt(d).update(top_mode="rail")))
+        self.assertTrue(b(lambda d: rt(d).update(modes={"air": 0.5})))                 # shares sum to 1
         self.assertTrue(b(lambda d: rt(d).update(volume=0)))
         self.assertTrue(b(lambda d: d["routes"].reverse()))
-        self.assertTrue(b(lambda d: rt(d)["path"].pop(1)))                             # broken neighbour chain
-        self.assertTrue(b(lambda d: rt(d)["path"].pop()))                              # must end at b's anchor
-        self.assertTrue(b(lambda d: d["zones"][0].update(kind="city")))                # NSW is not a city id
-        self.assertTrue(b(lambda d: rt(d, 2)["path"].insert(len(rt(d, 2)["path"]) // 2, rt(d, 2)["path"][len(rt(d, 2)["path"]) // 2])))
+        self.assertTrue(b(lambda d: rt(d)["path"].append(rt(d)["path"][0])))           # air: 2 cells
+        self.assertTrue(b(lambda d: d["zones"][0].update(id="ZZZ")))                   # not an airport id
 
     def test_check_rejects_bad_military(self):
         b = lambda m: self.broken("military.json", m)  # noqa: E731
@@ -153,8 +155,31 @@ class M4FixtureTest(unittest.TestCase):
         self.assertTrue(b(lambda d: base(d).update(ref="http://example.invalid")))
         self.assertTrue(b(lambda d: d["components"].pop()))
         self.assertTrue(b(lambda d: base(d, 1).update(point_basis="survey")))
+        self.assertTrue(b(lambda d: d["installations"].reverse()))                     # component, name order
         self.assertTrue(fails(K.check_au_m4, self.docs(**{"military.json": self.mil_marked}), self.ctx,
                               complete=False))  # the closed key list rejects even the fixture marker
+
+    def blocks_docs(self, mutate=None):
+        bl = copy.deepcopy(self.blocks)
+        if mutate:
+            mutate(bl)
+        cities = [dict(c, **next((x for x in bl["cities"] if x["id"] == c["id"]), {})) for c in self.cities
+                  if c["id"] in {x["id"] for x in bl["cities"]}]
+        states = [dict(s) for s in bl["states"]]
+        return {"cities.json": cities, "states.json": states, "nation.json": {"nation": bl["nation"]}}
+
+    def test_blocks(self):
+        self.assertEqual(fails(K.check_au_m4_blocks, self.blocks_docs()), [])
+        b = lambda m: fails(K.check_au_m4_blocks, self.blocks_docs(m))  # noqa: E731
+        self.assertTrue(b(lambda d: d["cities"][0]["census"].update(veterans=3)))
+        self.assertTrue(b(lambda d: d["cities"][0]["census"].pop("transit")))
+        self.assertTrue(b(lambda d: d["cities"][1].pop("census")))
+        self.assertTrue(b(lambda d: d["states"][0]["disasters"].update(total=999)))
+        self.assertTrue(b(lambda d: d["nation"]["disasters"].update(total=1, by_year={"2017": 1}, by_hazard={"Flood": 1})))
+        self.assertTrue(b(lambda d: d["states"][0]["gdp_volume"]["series"].update({"2027": -1})))
+        lenses = {"lenses": [{"id": "age", "national": {"value": 45.0}}]}  # the nation's census must match the lens
+        docs = dict(self.blocks_docs(), **{"lenses.json": lenses})
+        self.assertTrue(fails(K.check_au_m4_blocks, docs))
 
     def test_check_rejects_bad_sources(self):
         src = copy.deepcopy(self.src)

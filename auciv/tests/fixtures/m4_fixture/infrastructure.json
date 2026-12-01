@@ -2,113 +2,295 @@
  "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m4_fixture.py). Not real data.",
  "version": 1,
  "vintage": {
-  "ports": "FIXTURE port throughput 2024–25",
-  "airports": "FIXTURE airport traffic 2024–25",
-  "roads": "none (not built in the fixture)",
-  "rail": "none (not built in the fixture)"
+  "ports": "FIXTURE Key Freight Routes Map (2022)",
+  "airports": "FIXTURE airport traffic 2023–24",
+  "roads": "FIXTURE Key Freight Routes Map (2022)",
+  "rail": "FIXTURE Key Freight Routes Map (2022)"
  },
  "sources": [
-  "bitre_ports",
+  "kfr_points",
+  "kfr_routes",
   "bitre_airport_traffic",
-  "ga_gazetteer"
+  "bitre_intl_city_pairs",
+  "ga_major_aviation_terminals",
+  "abs_sal_points"
  ],
  "rules": {
-  "ports": "FIXTURE (fake values). Ports handling at least 1 million tonnes a year.",
-  "airports": "FIXTURE (fake values). Airports with at least 100,000 revenue passengers a year. The size class (major, large, medium, regional) is derived from passengers, not an official designation.",
-  "roads": "FIXTURE (fake values). No roads in the fixture.",
-  "rail": "FIXTURE (fake values). No rail in the fixture.",
-  "points": "FIXTURE (fake values). Official coordinates where published, else the gazetteer point (≈)."
+  "ports": "FIXTURE (fake values). Every listed major seaport. Port tonnage is not openly published.",
+  "airports": "FIXTURE (fake values). Airports with at least 100,000 passenger movements, or 1,000 t of international freight. The size class is derived from passenger movements, not an official designation.",
+  "roads": "FIXTURE (fake values). Key freight routes (road), drawn on hex links; no volumes.",
+  "rail": "FIXTURE (fake values). Key freight routes (rail), drawn on hex links; no volumes.",
+  "points": "FIXTURE (fake values). Publisher coordinates where published, else the locality point (≈)."
  },
  "thresholds": {
   "ports": {
-   "min": 1000000,
-   "unit": "t",
-   "measure": "throughput",
-   "text": "FIXTURE (fake values). Ports handling at least 1 million tonnes in 2024–25."
+   "min": null,
+   "unit": null,
+   "measure": "listed",
+   "text": "FIXTURE (fake values). Every listed major seaport with a land hex within 2 hexes."
   },
   "airports": {
    "min": 100000,
    "unit": "passengers",
    "measure": "passengers",
-   "text": "FIXTURE (fake values). Airports with at least 100,000 revenue passengers in 2024–25."
+   "text": "FIXTURE (fake values). Airports with at least 100,000 passenger movements in 2023–24 …"
+  },
+  "airports_freight": {
+   "min": 1000,
+   "unit": "t",
+   "measure": "freight_t",
+   "text": "FIXTURE (fake values). … or at least 1,000 t of international air freight in 2023–24."
   }
  },
  "units": {
-  "throughput": "mass tonnes loaded and discharged",
-  "teu": "twenty-foot equivalent units",
-  "passengers": "revenue passengers, domestic and international, arriving and departing",
-  "movements": "aircraft movements (landings and take-offs)",
-  "freight_t": "tonnes of international air freight, inbound and outbound"
+  "passengers": "passenger movements: revenue passengers arriving plus departing on scheduled services (a domestic trip counts at both ends)",
+  "movements": "aircraft movements (arrivals plus departures, scheduled services)",
+  "freight_t": "tonnes of international air freight, inbound plus outbound"
  },
  "road_classes": [
   {
-   "id": "highway",
-   "name": "Highway"
+   "id": "key_freight",
+   "name": "Key freight route"
   },
   {
-   "id": "major",
-   "name": "Major road"
+   "id": "secondary_freight",
+   "name": "Secondary freight route"
   }
  ],
  "rail_tiers": [
   {
-   "id": "main",
-   "name": "Main line"
-  },
-  {
-   "id": "secondary",
-   "name": "Secondary line"
+   "id": "key_freight",
+   "name": "Key freight route"
   }
  ],
  "hubs": {
-  "L": "Major airport (10 million+ passengers)",
-  "M": "Large airport (2–10 million)",
-  "S": "Medium airport (0.5–2 million)",
-  "N": "Regional airport (under 0.5 million)"
+  "L": "Major airport (10 million+ passenger movements)",
+  "M": "Large airport (1–10 million)",
+  "S": "Medium airport (250,000–1 million)",
+  "N": "Regional airport (100,000–250,000)"
  },
- "roads": [],
- "rail": [],
+ "roads": [
+  [
+   7781,
+   7782,
+   1,
+   null
+  ],
+  [
+   7782,
+   7783,
+   1,
+   null
+  ],
+  [
+   7783,
+   7784,
+   1,
+   null
+  ],
+  [
+   9928,
+   9929,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9928,
+   10047,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9929,
+   9930,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9930,
+   9931,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9931,
+   9932,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9932,
+   9933,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9933,
+   9934,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9934,
+   9935,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9935,
+   9936,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   9936,
+   9937,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10047,
+   10167,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10167,
+   10286,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10286,
+   10406,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10406,
+   10525,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10525,
+   10645,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10645,
+   10764,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10764,
+   10884,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   10884,
+   11003,
+   0,
+   "FIXTURE Highway"
+  ],
+  [
+   11003,
+   11123,
+   0,
+   "FIXTURE Highway"
+  ]
+ ],
+ "rail": [
+  [
+   8544,
+   8545,
+   0
+  ],
+  [
+   8544,
+   8664,
+   0
+  ],
+  [
+   8545,
+   8546,
+   0
+  ],
+  [
+   8546,
+   8547,
+   0
+  ],
+  [
+   8547,
+   8548,
+   0
+  ],
+  [
+   8548,
+   8549,
+   0
+  ],
+  [
+   8549,
+   8550,
+   0
+  ],
+  [
+   8550,
+   8551,
+   0
+  ],
+  [
+   8551,
+   8552,
+   0
+  ],
+  [
+   8552,
+   8553,
+   0
+  ],
+  [
+   8664,
+   8783,
+   0
+  ],
+  [
+   8783,
+   8903,
+   0
+  ],
+  [
+   8903,
+   9022,
+   0
+  ],
+  [
+   9022,
+   9142,
+   0
+  ]
+ ],
  "ports": [
-  {
-   "id": "port-port-hedland",
-   "name": "FIXTURE Port Hedland",
-   "type": "coastal",
-   "rank": 1,
-   "throughput": 500000000,
-   "unit": "t",
-   "tons": 500000000,
-   "imports": 50000000,
-   "exports": 400000000,
-   "domestic": null,
-   "foreign": null,
-   "teu": null,
-   "year": 2025,
-   "period": "2024-25",
-   "x": 1070.6,
-   "y": 1516.7,
-   "cell": 4826,
-   "point_basis": "official",
-   "estimates": [],
-   "county": "510021267",
-   "cbsa": null,
-   "state": "WA",
-   "source": "bitre_ports"
-  },
   {
    "id": "port-port-of-newcastle",
    "name": "FIXTURE Port of Newcastle",
    "type": "coastal",
-   "rank": 2,
-   "throughput": 150000000,
-   "unit": "t",
-   "tons": 150000000,
-   "imports": 15000000,
-   "exports": 120000000,
+   "rank": null,
+   "throughput": null,
+   "unit": null,
+   "tons": null,
+   "imports": null,
+   "exports": null,
    "domestic": null,
    "foreign": null,
    "teu": null,
-   "year": 2025,
-   "period": "2024-25",
+   "year": 2022,
+   "period": "2022",
    "x": 4285.5,
    "y": 3002.0,
    "cell": 9698,
@@ -117,23 +299,48 @@
    "county": "111011208",
    "cbsa": "1025",
    "state": "NSW",
-   "source": "bitre_ports"
+   "source": "kfr_points"
+  },
+  {
+   "id": "port-port-of-brisbane",
+   "name": "FIXTURE Port of Brisbane",
+   "type": "coastal",
+   "rank": null,
+   "throughput": null,
+   "unit": null,
+   "tons": null,
+   "imports": null,
+   "exports": null,
+   "domestic": null,
+   "foreign": null,
+   "teu": null,
+   "year": 2022,
+   "period": "2022",
+   "x": 4515.3,
+   "y": 2408.4,
+   "cell": 7784,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "314021389",
+   "cbsa": "3GBRI",
+   "state": "QLD",
+   "source": "kfr_points"
   },
   {
    "id": "port-port-of-melbourne",
    "name": "FIXTURE Port of Melbourne",
    "type": "coastal",
-   "rank": 3,
-   "throughput": 100000000,
-   "unit": "t",
-   "tons": 100000000,
-   "imports": 10000000,
-   "exports": 80000000,
+   "rank": null,
+   "throughput": null,
+   "unit": null,
+   "tons": null,
+   "imports": null,
+   "exports": null,
    "domestic": null,
    "foreign": null,
-   "teu": 3000000,
-   "year": 2025,
-   "period": "2024-25",
+   "teu": null,
+   "year": 2022,
+   "period": "2022",
    "x": 3599.9,
    "y": 3465.9,
    "cell": 11123,
@@ -142,34 +349,32 @@
    "county": "210051445",
    "cbsa": "2GMEL",
    "state": "VIC",
-   "source": "bitre_ports"
+   "source": "kfr_points"
   },
   {
-   "id": "port-port-of-brisbane",
-   "name": "FIXTURE Port of Brisbane",
+   "id": "port-port-hedland",
+   "name": "FIXTURE Port Hedland",
    "type": "coastal",
-   "rank": 4,
-   "throughput": 40000000,
-   "unit": "t",
-   "tons": 40000000,
-   "imports": 4000000,
-   "exports": 32000000,
+   "rank": null,
+   "throughput": null,
+   "unit": null,
+   "tons": null,
+   "imports": null,
+   "exports": null,
    "domestic": null,
    "foreign": null,
-   "teu": 1500000,
-   "year": 2025,
-   "period": "2024-25",
-   "x": 4515.3,
-   "y": 2408.4,
-   "cell": 7784,
-   "point_basis": "gazetteer",
-   "estimates": [
-    "point"
-   ],
-   "county": "314021389",
-   "cbsa": "3GBRI",
-   "state": "QLD",
-   "source": "bitre_ports"
+   "teu": null,
+   "year": 2022,
+   "period": "2022",
+   "x": 1070.6,
+   "y": 1516.7,
+   "cell": 4826,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "510021267",
+   "cbsa": null,
+   "state": "WA",
+   "source": "kfr_points"
   }
  ],
  "airports": [
@@ -180,10 +385,11 @@
    "hub": "L",
    "passengers": 40000000,
    "passengers_prev": 38000000,
+   "passengers_intl": 15000000,
    "movements": 300000,
-   "freight_t": 400000,
-   "year": 2025,
-   "period": "2024-25",
+   "freight_t": 500000,
+   "year": 2024,
+   "period": "2023-24",
    "x": 4213.3,
    "y": 3107.5,
    "cell": 10056,
@@ -201,10 +407,11 @@
    "hub": "L",
    "passengers": 35000000,
    "passengers_prev": 33250000,
+   "passengers_intl": 11000000,
    "movements": 250000,
    "freight_t": 300000,
-   "year": 2025,
-   "period": "2024-25",
+   "year": 2024,
+   "period": "2023-24",
    "x": 3594.7,
    "y": 3446.5,
    "cell": 11123,
@@ -216,37 +423,17 @@
    "source": "bitre_airport_traffic"
   },
   {
-   "id": "PER",
-   "name": "FIXTURE Perth Airport",
-   "city": "Perth",
-   "hub": "L",
-   "passengers": 15000000,
-   "passengers_prev": 14250000,
-   "movements": null,
-   "freight_t": 100000,
-   "year": 2025,
-   "period": "2024-25",
-   "x": 965.1,
-   "y": 2844.5,
-   "cell": 9142,
-   "point_basis": "official",
-   "estimates": [],
-   "county": "506041133",
-   "cbsa": "5GPER",
-   "state": "WA",
-   "source": "bitre_airport_traffic"
-  },
-  {
    "id": "DRW",
    "name": "FIXTURE Darwin Airport",
    "city": "Darwin",
    "hub": "M",
    "passengers": 2000000,
    "passengers_prev": 1900000,
+   "passengers_intl": 200000,
    "movements": 40000,
-   "freight_t": null,
-   "year": 2025,
-   "period": "2024-25",
+   "freight_t": 250,
+   "year": 2024,
+   "period": "2023-24",
    "x": 2336.3,
    "y": 570.3,
    "cell": 1854,
@@ -264,20 +451,65 @@
    "hub": "S",
    "passengers": 500000,
    "passengers_prev": 475000,
-   "movements": null,
+   "passengers_intl": null,
+   "movements": 9000,
    "freight_t": null,
-   "year": 2025,
-   "period": "2024-25",
+   "year": 2024,
+   "period": "2023-24",
    "x": 2651.4,
    "y": 1837.5,
    "cell": 5941,
-   "point_basis": "gazetteer",
-   "estimates": [
-    "point"
-   ],
+   "point_basis": "official",
+   "estimates": [],
    "county": "702011046",
    "cbsa": "7001",
    "state": "NT",
+   "source": "bitre_airport_traffic"
+  },
+  {
+   "id": "x-moranbah",
+   "name": "FIXTURE Moranbah",
+   "city": "Moranbah",
+   "hub": "N",
+   "passengers": 150000,
+   "passengers_prev": 142500,
+   "passengers_intl": null,
+   "movements": null,
+   "freight_t": null,
+   "year": 2024,
+   "period": "2023-24",
+   "x": 4097.1,
+   "y": 1735.8,
+   "cell": 5615,
+   "point_basis": "locality",
+   "estimates": [
+    "point"
+   ],
+   "county": "312011341",
+   "cbsa": null,
+   "state": "QLD",
+   "source": "bitre_airport_traffic"
+  },
+  {
+   "id": "WTB",
+   "name": "FIXTURE Toowoomba Wellcamp Airport",
+   "city": "Toowoomba Wellcamp",
+   "hub": null,
+   "passengers": 50000,
+   "passengers_prev": 47500,
+   "passengers_intl": 0,
+   "movements": 3000,
+   "freight_t": 1500,
+   "year": 2024,
+   "period": "2023-24",
+   "x": 4379.3,
+   "y": 2406.9,
+   "cell": 7781,
+   "point_basis": "official",
+   "estimates": [],
+   "county": "317011458",
+   "cbsa": "3016",
+   "state": "QLD",
    "source": "bitre_airport_traffic"
   }
  ]
