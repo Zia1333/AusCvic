@@ -45,6 +45,8 @@ async function loadJSON(name, optional = false) {
 // others only when something asks for them (app.loadData(name)). A missing file (404) loads as null.
 const EAGER_DATA = ["infrastructure", "military", "wonders", "trade"];
 const DATA_NAME = /^[a-z0-9_-]+$/;
+// Lens ids that were renamed: links that carry the old id still read (an advisor's own lens is re-applied by it).
+const LENS_ALIAS = { "adv-au-metros-growth": "adv-au-cities-growth" };
 
 // render/snapshot.js draws a whole view into any canvas; optional, with a local fallback.
 const snapshotModule = import("./render/snapshot.js").catch(() => null);
@@ -770,7 +772,7 @@ async function main() {
       };
     },
     apply(p, { initial }) {
-      const lens = p.lens ? lensById.get(p.lens) || null : null;
+      const lens = p.lens ? lensById.get(LENS_ALIAS[p.lens] || p.lens) || null : null;
       if (lens !== state.lens || state.band) setLens(lens);
       if (lens) dock.remember(lens.id);
       const city = p.city ? cities.find((c) => c.id === p.city) : null;
@@ -830,6 +832,8 @@ async function main() {
     onPick(r) {
       if (r.kind === "city") selectCity(r.city, { fly: true });
       else selectState(r.index, { fly: true });
+      // Keyboard focus follows the pick into the panel it opened (not left on the page body).
+      requestAnimationFrame(focusPanel);
     },
   });
 
@@ -1065,6 +1069,15 @@ async function main() {
     }
     return null;
   }
+  // Map-layer sites in a hex (layers with sitesAt(cell) that are switched on), for the hex tooltip.
+  function sitesInCell(cell) {
+    const out = [];
+    for (const l of staticLayers) {
+      if (typeof l.sitesAt !== "function") continue;
+      try { out.push(...l.sitesAt(cell)); } catch (err) { layerError(l, "sitesAt", err); }
+    }
+    return out;
+  }
   let lastHover = { cell: -1, city: null, resource: null, layer: null, item: null };
   function emitHover(cell, city, resource, x = null, y = null, lh = null) {
     const layer = lh?.layer.id ?? null, item = lh?.item ?? null;
@@ -1115,7 +1128,7 @@ async function main() {
     }
     if (city) showCityTooltip(mx, my, city);
     else if (tip != null && tip !== "") showHtmlTooltip(mx, my, tip);
-    else if (cell >= 0) showCellTooltip(mx, my, w, cell, state.lens, state.showResources);
+    else if (cell >= 0) showCellTooltip(mx, my, w, cell, state.lens, state.showResources, sitesInCell(cell));
     else hideTooltip();
     if (events.has("hover")) emitHover(cell, city || w.cityByCell.get(cell) || null, hitResource(mx, my), mx, my, lh);
   }
