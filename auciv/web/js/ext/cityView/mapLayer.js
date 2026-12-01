@@ -253,12 +253,19 @@ export function createMapLayer(app, { focusRect = () => null, bannerRects = () =
       for (const d of m.placed) {
         const [sx, sy] = cam.toScreen(g.cx(d.cell), g.cy(d.cell));
         if (!onScreen(sx, sy, r * 3)) continue;
-        // A district on its real hex can stand just above the city, under the banner: its label then goes above it.
-        let lab = label && banner && overlaps(plaqueRect(ctx, d, sx, sy - lift, r, true), banner) ? "above" : label;
+        let y = sy - lift;
+        // A district on its real hex can stand just above the city, under the banner (most on phones): the plaque is
+        // nudged up clear of the banner, by less than a hex so it still reads as on its hex.
+        if (banner && overlaps(plaqueRect(ctx, d, sx, y, r, false), banner)) {
+          const ny = banner.y - r - 3;
+          if (ny < y && y - ny <= Rpx * 0.9) y = ny;
+        }
+        // Its label then goes above it when it would run into the banner.
+        let lab = label && banner && overlaps(plaqueRect(ctx, d, sx, y, r, true), banner) ? "above" : label;
         // Two labels that would overlap (neighbouring hexes on a phone): the weaker district keeps only its icon.
-        if (lab && labelled.some((o) => overlaps(o, plaqueRect(ctx, d, sx, sy - lift, r, lab)))) lab = false;
-        if (lab) labelled.push(plaqueRect(ctx, d, sx, sy - lift, r, lab));
-        plaque(d, sx, sy - lift, r, lab);
+        if (lab && labelled.some((o) => overlaps(o, plaqueRect(ctx, d, sx, y, r, lab)))) lab = false;
+        if (lab) labelled.push(plaqueRect(ctx, d, sx, y, r, lab));
+        plaque(d, sx, y, r, lab);
       }
       if (m.inCity.length && m.city.cell != null && Rpx >= 22) {
         // Small metros: the remaining districts in a row across the lower part of the city's hex.
