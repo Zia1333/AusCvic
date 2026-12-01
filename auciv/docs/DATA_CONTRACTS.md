@@ -2,6 +2,15 @@
 
 ## AU changelog
 
+* 2026-12-01 **AU M4 fact-check fixes.** military.json installations **+ `locality`** (string: the ABS locality
+  of the point, state suffix dropped; location metadata only, the closed key list gains it and nothing else); 46
+  bases "base", **11 "near"**. Airports: **Moranbah** placed by a documented override (the Queensland Government's
+  Moranbah Aerodrome polygon centroid, `point_basis` "official", new source **`airport_point_overrides`**), cell 5734
+  (was 5614 on its 3,047 km² locality's centroid); Olympic Dam stays on its locality point (cell 8347, checked).
+  The FY2023–24 airport and air-route year is stated in the sources and rules. sources.json tidy-ups:
+  `abs_sal_points` licence and vintage worded like the other ASGS entries; every vintage and title in the
+  human-readable date form (machine fields stay ISO); `lng_plants` says it is a curated list with no file and ≈
+  positions.
 * 2026-12-01 AU M4 details from the build (no shape change): base locality `basis` is "base" | **"near"** (was
   "town"); airport GA matching rule, aliases + KALGOORLIE → Kalgoorlie-Boulder, **Canberra id CBR** (GA's 2012 file
   says CNB, Coonamble's code), airport `name` rule; ports **45** (Barrow Island and Varanus Island have no land hex);
@@ -1431,7 +1440,8 @@ the Defence sites refuse scripted clients and are never worked around.
 | `ga_major_aviation_terminals` | Geoscience Australia, Major Aviation Terminals (2012) | CC BY 4.0 | airport points (official), IATA codes |
 | `kfr_points` | Department of Infrastructure, National Key Freight Routes Map (2022): Major Seaport and Major Airport layers | CC BY 4.0 | ports (list and points); the Toowoomba Wellcamp point |
 | `kfr_routes` | same map: Key Freight Route road and rail, Secondary Freight Route road | CC BY 4.0 | infrastructure.json `roads`, `rail` |
-| `abs_sal_points` | ABS ASGS 2021 Suburbs and Localities points (SAL_PT) | CC BY 4.0 | ≈ points for the airports GA lacks (Moranbah, Olympic Dam) and for every base |
+| `abs_sal_points` | ABS ASGS 2021 Suburbs and Localities points (SAL_PT) | CC BY 4.0 | ≈ points for Olympic Dam airport and for every base |
+| `airport_point_overrides` | auciv (curated): a documented point table; today Moranbah Aerodrome from the Queensland Government's Airport areas layer | CC BY 4.0 (Queensland) | the Moranbah airport point |
 | `defence_bases` | Department of Defence, Base induction directory, transcribed by hand on 2026-12-01 (names, services, states only) into `pipeline/config/defence_bases_2026-12-01.csv` | © Commonwealth, all rights reserved (facts only copied) | military.json bases, branch, state |
 | `abs_census_gcp_2021` | (M1) + the GCCSA, SUA, STE and AUS packs' tables G14, G20, G22, G37 | CC BY 4.0 | the `census` blocks |
 | `abs_state_accounts` | (M1) 5220001 `Data1` GSP chain volume measures | CC BY 4.0 | `gdp_volume` |
@@ -1450,7 +1460,7 @@ working (airports keep `hub`); ports have no tonnage, so `portTier` gets `tons: 
   "vintage": {"ports": "National Key Freight Routes Map (2022)", "airports": "BITRE Airport traffic data 2023–24",
               "roads": "National Key Freight Routes Map (2022)", "rail": "National Key Freight Routes Map (2022)"},
   "sources": ["kfr_points", "kfr_routes", "bitre_airport_traffic", "bitre_intl_city_pairs",
-              "ga_major_aviation_terminals", "abs_sal_points"],
+              "ga_major_aviation_terminals", "abs_sal_points", "airport_point_overrides"],
   "rules": {"ports": "…", "airports": "…", "roads": "…", "rail": "…", "points": "…"},   // quotable texts
   "thresholds": {                                            // (new) the inclusion rules as numbers
     "ports":    {"min": null, "unit": null, "measure": "listed",
@@ -1503,6 +1513,9 @@ working (airports keep `hub`); ports have no tonnage, so `portTier` gets `tons: 
 * **Absent in AU** (US-only meanings): airport `enplanements`, `enplanements_prev` (FAA boardings) and `cargo_lbs`
   (FAA landed weight). Readers use `passengers` (labelled "passenger movements", with the double-count note from
   `units.passengers`), `passengers_prev`, `freight_t`.
+* **Year.** Airports and air routes are both FY2023–24 **by design**: BITRE's annual airport file on data.gov.au
+  stops at 2023–24 (its newer workbook is on bitre.gov.au, which refuses scripts), although the city-pairs files run
+  to July 2026. `rules.airports`, trade.json `rule` and both sources' descriptions say so.
 * **Airports.** Every airport in BITRE's FY2023–24 file with `passengers` ≥ 100,000 (47), plus every airport with
   `freight_t` ≥ 1,000 t (adds Toowoomba Wellcamp): **48**. Avalon is not in BITRE's file (commercial in confidence).
   Sorted by `passengers`, descending (null last). **`hub`** is a size class from `passengers`, not an official
@@ -1515,9 +1528,13 @@ working (airports keep `hub`); ports have no tonnage, so `portTier` gets `tons: 
   Kalgoorlie-Boulder); one point per airport (the mean of its terminals); `point_basis` "official". `id` = the
   terminals' IATA code, with one documented correction: GA's 2012 file codes Canberra "CNB" (Coonamble's code), so
   Canberra is **CBR**. `name` = GA's name without its terminal suffix, with " Airport" added unless it ends in
-  "Airport" or "International" ("Williamtown Airport", "Cairns International"). Toowoomba Wellcamp (built 2014, not in GA's 2012 file): the Major Airport point of
-  `kfr_points` ("official"). Moranbah and Olympic Dam (not in GA's file): the ABS SAL point of the locality
-  ("locality", ≈, `estimates: ["point"]`). An airport that cannot be placed is left out and printed (none expected).
+  "Airport" or "International" ("Williamtown Airport", "Cairns International"). Toowoomba Wellcamp (built 2014, not
+  in GA's 2012 file): the Major Airport point of `kfr_points` ("official"). **Moranbah** (not in GA's file; its
+  locality covers 3,047 km² and its centroid lies 25.6 km from the airfield, in another hex): a documented override,
+  the centroid of the "Moranbah Aerodrome" polygon in the Queensland Government's Airport areas layer (CC BY 4.0), in
+  `pipeline/config/airport_point_overrides.csv`, source **`airport_point_overrides`** ("official"). **Olympic Dam**
+  (not in GA's file): the ABS SAL point of its locality ("locality", ≈, `estimates: ["point"]`); 282 of the
+  locality's 284 km², and all of Roxby Downs, lie in its hex. An airport that cannot be placed is left out and printed (none expected).
 * **Ports.** Every Major Seaport of `kfr_points` (47) whose point has an AU land cell within 2 rings: **45**
   (Barrow Island Port and Port Varanus Island have none and are left out, named in `rules.ports`). Sorted by `state`, then `name`. `rank` and
   every throughput field are `null`: BITRE's Australian Sea Freight and the ABS port tables are not reachable by script,
@@ -1636,7 +1653,7 @@ dated config `pipeline/config/defence_bases_2026-12-01.csv`, cited as source `de
 * **Point**: the ABS SAL point (`abs_sal_points`) of the base's locality, `point_basis: "locality"`,
   `estimates: ["point"]`, via a documented locality table in the builder
   (`pipeline/config/defence_base_localities.csv`: base name → SAL name, with `basis` "base" when the base lies in
-  that locality, or "near" when it is the nearest named locality or the town the base is known by, the base within
+  that locality (46 bases), or "near" (11 bases) when it is the nearest named locality or the town the base is known by, the base within
   about 30 km, e.g. RAAF Curtin → Derby (WA), RAAF Scherger → Weipa Airport). Every SAL name is checked against the
   ABS service. A base whose locality cannot be found is **left off** (printed, and listed in `rules.points`), never
   guessed.
@@ -1661,6 +1678,9 @@ dated config `pipeline/config/defence_bases_2026-12-01.csv`, cited as source `de
     "x": 0.0, "y": 0.0, "cell": 0,
     "point_basis": "locality",             // "official" | "locality" (≈ ABS SAL point)
     "estimates": ["point"],                // ["point"] exactly for a locality point
+    "locality": "Townsville City",         // (new) the ABS locality whose centre is the point, without its state
+                                           // suffix ("Derby (WA)" → "Derby"): location metadata for the tooltip
+                                           // ("≈ placed at the centre of Derby"), never anything about the base
     "county": "…" | null, "cbsa": "3017" | null, "state": "QLD",
     "source": "defence_bases",
     "ref": "https://www.defence.gov.au/about/locations-property/base-induction"
