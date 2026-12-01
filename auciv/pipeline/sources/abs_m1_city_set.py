@@ -43,7 +43,7 @@ class AbsM1CitySet(Source):
         "Statistical Area Level 2 (SA2), its Greater Capital City Statistical Area, Significant Urban Area and state. "
         "Cities are whole groups of SA2s: the 8 capital-city GCCSAs and 42 Significant Urban Areas with at least "
         "30,000 residents at 30 June 2025 (the list is fixed at that population vintage).",
-        used_for=["Which places are cities", "Each city's member SA2s and state parts"],
+        used_for=["Which places are cities", "Each city's member SA2s and state parts", "Member SA2 table: city"],
     )
 
     def fetch(self, force=False):

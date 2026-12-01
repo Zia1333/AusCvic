@@ -25,6 +25,7 @@ class AbsErpRegional(Source):
         "preliminary), all on ASGS 2021 boundaries, so growth since 2021 is like for like. ERP adds net Census "
         "undercount and residents temporarily overseas, so it is a few per cent above the Census count.",
         used_for=["Population and growth (cities, states, Australia)", "City-set threshold (30,000)",
+                  "Lenses: Population (density) and hex residents", "Member SA2 table: people",
                   "Sharing out the value of home ownership (GDP estimate)"],
     )
 

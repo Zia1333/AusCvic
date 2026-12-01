@@ -121,7 +121,8 @@ class DeaLandCover(Source):
         "cropland, wetland & mangrove, urban, bare ground, salt lake) and its land-cover shares come from about 400 "
         "points sampled inside it. One calendar year can still be skewed by drought or flood (ephemeral lakes, bare "
         "fallow); DEA does not separate sown pasture from native grassland, and plantations count as cropland.",
-        used_for=["Hex land cover (biomes)", "Forest / cropland / developed shares", "Salt lakes (with Natural Earth)"],
+        used_for=["Hex land cover (biomes)", "Forest / cropland / developed shares", "Salt lakes (with Natural Earth)",
+                  "Lenses: Forest, Cropland, Built-up"],
     )
 
     def _fetch_box(self, lon: float, lat: float, deg: float, force: bool, year: int = YEAR) -> None:

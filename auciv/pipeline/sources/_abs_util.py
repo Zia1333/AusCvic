@@ -151,3 +151,29 @@ def erp_table(path: Path, sheet: str, code_header: str, years: range) -> dict[st
         if key:
             out[key] = {y: int(v) for y, v in vals.items()}
     return out
+
+
+def datapack_columns(path: Path, columns: dict[str, list[str]]) -> dict[str, dict[str, float]]:
+    """{geography code: {"<table>:<column>": value}} for exactly the named columns of the named tables of a DataPack
+    zip (e.g. {"G22": ["P_Prev_ADF_Ncs_Tot", "P_Tot_Tot"]}). Keys always carry their table, so a name repeated across
+    tables (P_Tot_Tot is in G20B and G22) is never ambiguous. A missing column raises."""
+    out: dict[str, dict[str, float]] = {}
+    with zipfile.ZipFile(path) as z:
+        for t, cols in columns.items():
+            names = [n for n in z.namelist() if n.endswith(".csv") and f"_{t}_" in Path(n).name]
+            if len(names) != 1:
+                raise ValueError(f"{path.name}: expected one CSV for table {t}, found {names}")
+            with z.open(names[0]) as f:
+                rows = csv.reader(io.TextIOWrapper(f, encoding="utf-8-sig"))
+                header = next(rows)
+                missing = [c for c in cols if c not in header]
+                if missing:
+                    raise ValueError(f"{path.name} {t}: no columns {missing}")
+                idx = [(f"{t}:{c}", header.index(c)) for c in cols]
+                for row in rows:
+                    rec = out.setdefault(row[0], {})
+                    for k, j in idx:
+                        x = num(row[j])
+                        if x is not None:
+                            rec[k] = x
+    return out
