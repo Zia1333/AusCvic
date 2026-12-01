@@ -21,15 +21,18 @@ import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
 import { setLocale, L, dataAbsent } from "./app/locale.js";
 import { watchCanvas, onCanvasLoss, isLost } from "./render/canvasLoss.js";
+import { fixtureURL } from "./devFixture.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
 async function loadJSON(name, optional = false) {
+  // Dev only: ?fixture=<name> on localhost reads that fixture's files from tests/fixtures/ (devFixture.js).
+  const src = fixtureURL(name);
   // A file the region's build never writes (app/locale.js absentData) is not requested at all: no 404 in the console.
-  if (optional && dataAbsent(name)) return null;
+  if (!src && optional && dataAbsent(name)) return null;
   try {
-    const r = await fetch(`data/${name}.json`);
-    if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
+    const r = await fetch(src || `data/${name}.json`);
+    if (!r.ok) throw new Error(`${src ? "fixture " : "data/"}${name}.json: HTTP ${r.status}`);
     return await r.json();
   } catch (err) {
     if (optional) return null;

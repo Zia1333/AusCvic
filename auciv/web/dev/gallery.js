@@ -21,6 +21,7 @@ import { drawPort, drawAirport, drawTradeMarker, MODE_STYLE } from "../js/render
 import { drawFort, drawWonder, drawPlaque, WONDER_MOTIFS, MOTIF_LABELS } from "../js/render/art/sites.js";
 import { drawCitizen, citizenSVG, CITIZEN_KINDS, CITIZEN_ROWS } from "../js/render/art/people.js";
 import { createModel, SITE_RULES } from "../js/ext/layers/model.js";
+import { fixtureURL } from "../js/devFixture.js";
 import { makeLayers } from "../js/ext/layers/layers.js";
 
 const R = 25; // km, as in world.json
@@ -815,7 +816,7 @@ async function renderBanners() {
     "the capital and a selected city; first as seen zoomed out (name plate), then zoomed in (with the yield strip).");
   let cities, nation;
   try {
-    [cities, nation] = await Promise.all(["cities", "nation"].map((n) => fetch(`../data/${n}.json`).then((r) => {
+    [cities, nation] = await Promise.all(["cities", "nation"].map((n) => fetch(fixtureURL(n) || `../data/${n}.json`).then((r) => {
       if (!r.ok) throw new Error(`data/${n}.json: HTTP ${r.status}`);
       return r.json();
     })));
@@ -826,7 +827,7 @@ async function renderBanners() {
   const big = cities.filter((c) => c.population >= 1e5 && c.cell != null);
   if (big.length < 2) {
     // The AU cities arrive in M1 (data/cities.json is empty until then).
-    sec.insertAdjacentHTML("beforeend", "<p>No cities with 100,000+ people in data/cities.json yet, so no banner specimens.</p>");
+    sec.insertAdjacentHTML("beforeend", "<p>No cities with 100,000+ people in data/cities.json yet, so no banner specimens. (Dev: open this page with <code>?fixture=m1</code>, served from auciv/, for the fake M1 fixture.)</p>");
     return;
   }
   const byLen = [...big].sort((a, b) => a.name.length - b.name.length);
@@ -836,7 +837,7 @@ async function renderBanners() {
     { c: big.find((c) => Number.isFinite(c.growth) && c.growth > 0.05) || big[3], note: "fast growth" },
     { c: big.find((c) => Number.isFinite(c.growth) && c.growth < 0) || big[5], note: "shrinking" },
     { c: { ...big[1], id: `${big[1].id}-nogrowth`, growth: null }, note: "no growth data" },
-    { c: cities.find((c) => c.capital) || cities.find((c) => c.id === "47900"), note: "capital" },
+    { c: cities.find((c) => c.capital), note: "capital" },
     { c: big[0], note: "selected", selected: true },
   ].filter((p) => p.c);
   for (const Rpx of [6, 16, 30]) {
