@@ -22,7 +22,7 @@ size and sha256. If you reuse the data, keep these attributions.
 |---|---|---|
 | CC BY 4.0 | ABS (14), Geoscience Australia (6), DCCEEW (1), Dept of Infrastructure (2), Queensland Government (1) | Credit the publisher, name and link the licence, and say what was changed. ABS: "Source: Australian Bureau of Statistics" / "Based on ABS data". Commonwealth agencies: "© Commonwealth of Australia (…)"; DCCEEW also asks that the Australian Government be acknowledged as the source. Queensland: "© State of Queensland (…)". |
 | CC BY (version not stated) | Dept of Infrastructure (1) | Credit the publisher and the underlying source. |
-| CC BY 3.0 AU | BITRE (3) | Credit the publisher and name the licence. Some wording is **UNVERIFIED** (see below). |
+| CC BY 3.0 AU | BITRE (3) | Credit the publisher and name the licence. |
 | CC BY 2.5 AU | NEMA (1) | Credit the publisher and name the licence. |
 | AEMO copyright permission | AEMO (2) | AEMO permits use for any purpose "only with accurate and appropriate attribution of the relevant AEMO Material and AEMO as its author". |
 | All rights reserved (facts only used) | Defence (1) | Nothing but facts is copied; see the note below. |
@@ -59,9 +59,9 @@ size and sha256. If you reuse the data, keep these attributions.
 | 22 | National Key Freight Routes Map: major seaports and airports (`kfr_points`) | Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts | National Key Freight Routes Map (2022) | CC BY 4.0 | <https://data.gov.au/data/dataset/key-freight-route-seaports> |
 | 23 | National Key Freight Routes Map: key freight routes (road and rail) (`kfr_routes`) | Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts | National Key Freight Routes Map (2022) | CC BY 4.0 | <https://data.gov.au/data/dataset/key-freight-route-road> |
 | 24 | Census 2021 Mortgage and Rent Affordability Indicators for LGAs and SA2s (`rdh_rent_affordability`) | Regional Data Hub, Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts (ABS Census 2021 data) | Census 2021 (RAID, Regional Data Hub extract updated 13 Oct 2023) | CC BY (version not stated) | <https://catalogue.data.infrastructure.gov.au/dataset/rdh-census-housing-affordability-data-for-lgas-and-sa2s-mortgage-and-rent-affordability-indicators> |
-| 25 | Airport traffic data (years ended June) (`bitre_airport_traffic`) | Bureau of Infrastructure and Transport Research Economics (BITRE) | BITRE Airport traffic data 2023–24 | CC BY 3.0 AU (wording **UNVERIFIED**) | <https://data.gov.au/data/dataset/airport-traffic-data> |
-| 26 | Domestic airlines: top routes and totals (city pairs) (`bitre_domestic_city_pairs`) | Bureau of Infrastructure and Transport Research Economics (BITRE) | BITRE Domestic airlines: top routes and totals (monthly) | CC BY 3.0 AU (wording **UNVERIFIED**) | <https://data.gov.au/data/dataset/domestic-airlines-top-routes-and-totals> |
-| 27 | International airlines: traffic by city pairs (`bitre_intl_city_pairs`) | Bureau of Infrastructure and Transport Research Economics (BITRE) | BITRE International airlines: traffic by city pairs (monthly) | CC BY 3.0 AU (wording **UNVERIFIED**) | <https://data.gov.au/data/dataset/international-airlines-traffic-by-city-pairs> |
+| 25 | Airport traffic data (years ended June) (`bitre_airport_traffic`) | Bureau of Infrastructure and Transport Research Economics (BITRE) | BITRE Airport traffic data 2023–24 | CC BY 3.0 AU | <https://data.gov.au/data/dataset/airport-traffic-data> |
+| 26 | Domestic airlines: top routes and totals (city pairs) (`bitre_domestic_city_pairs`) | Bureau of Infrastructure and Transport Research Economics (BITRE) | BITRE Domestic airlines: top routes and totals (monthly) | CC BY 3.0 AU | <https://data.gov.au/data/dataset/domestic-airlines-top-routes-and-totals> |
+| 27 | International airlines: traffic by city pairs (`bitre_intl_city_pairs`) | Bureau of Infrastructure and Transport Research Economics (BITRE) | BITRE International airlines: traffic by city pairs (monthly) | CC BY 3.0 AU | <https://data.gov.au/data/dataset/international-airlines-traffic-by-city-pairs> |
 | 28 | DRFA Activation History by LGA (`nema_drfa_activations`) | National Emergency Management Agency | DRFA activations 8 Sep 2017 to 29 Jun 2026 | CC BY 2.5 AU | <https://www.data.gov.au/data/dataset/drfa-activation-history-by-lga> |
 | 29 | MMSDM monthly archive: participant registration tables (NEM) (`nemweb_registration`) | Australian Energy Market Operator (AEMO) | AEMO MMSDM Oct 2026 | AEMO copyright permission | <https://nemweb.com.au/Data_Archive/Wholesale_Electricity/MMSDM/> |
 | 30 | Wholesale Electricity Market (WA): registered facilities (`wem_facilities`) | Australian Energy Market Operator (AEMO), WA | AEMO WEM facilities (extracted 1 Dec 2026) | AEMO copyright permission | <https://data.wa.aemo.com.au/#facilities> |
@@ -79,20 +79,20 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
 <!-- credits:begin attribution -->
 **Australian Bureau of Statistics**
 
-- `abs_census_gcp_2021`: CC BY 4.0. Based on ABS data: Census of Population and Housing 2021. ABS data used with permission from the Australian Bureau of Statistics.
-- `abs_census_wpp_2021`: CC BY 4.0. Based on ABS data: Census of Population and Housing 2021. ABS data used with permission from the Australian Bureau of Statistics.
-- `abs_dwelling_prices`: CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data.
-- `abs_erp_regional`: CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data.
-- `abs_jobs_in_australia`: CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data.
-- `abs_labour_force`: CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data.
-- `abs_lga_2021`: CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
-- `abs_m1_city_set`: CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data.
-- `abs_place_points`: CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
-- `abs_sa2_2021`: CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
-- `abs_sal_points`: CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026.
-- `abs_seifa_2021_sa2`: CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data.
-- `abs_state_accounts`: CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data.
-- `abs_ste_2021`: CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
+- `abs_census_gcp_2021`: CC BY 4.0. © Commonwealth of Australia. Based on ABS data: Census of Population and Housing 2021. ABS data used with permission from the Australian Bureau of Statistics.
+- `abs_census_wpp_2021`: CC BY 4.0. © Commonwealth of Australia. Based on ABS data: Census of Population and Housing 2021. ABS data used with permission from the Australian Bureau of Statistics.
+- `abs_dwelling_prices`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data.
+- `abs_erp_regional`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data.
+- `abs_jobs_in_australia`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data.
+- `abs_labour_force`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data.
+- `abs_lga_2021`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
+- `abs_m1_city_set`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data.
+- `abs_place_points`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
+- `abs_sa2_2021`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
+- `abs_sal_points`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026.
+- `abs_seifa_2021_sa2`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data.
+- `abs_state_accounts`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data.
+- `abs_ste_2021`: CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, July 2021 – June 2026. Boundaries simplified and reprojected by auciv.
 
 **Geoscience Australia**
 
@@ -109,15 +109,15 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
 
 **Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts**
 
-- `kfr_points`: Creative Commons Attribution 4.0 (CC BY 4.0). Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts, National Key Freight Routes Map (2022).
-- `kfr_routes`: Creative Commons Attribution 4.0 (CC BY 4.0). Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts, National Key Freight Routes Map (2022).
-- `rdh_rent_affordability`: Creative Commons Attribution. Based on ABS Census 2021 data, via the Regional Data Hub.
+- `kfr_points`: Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia. Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts, National Key Freight Routes Map (2022).
+- `kfr_routes`: Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia. Department of Infrastructure, Transport, Regional Development, Communications, Sport and the Arts, National Key Freight Routes Map (2022).
+- `rdh_rent_affordability`: Creative Commons Attribution. © Commonwealth of Australia. Based on ABS Census 2021 data, via the Regional Data Hub. The catalogue gives no licence version (licence id cc-by); the department's own website licence is Creative Commons Attribution 4.0 International.
 
 **Bureau of Infrastructure and Transport Research Economics**
 
-- `bitre_airport_traffic`: Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). Source: Bureau of Infrastructure and Transport Research Economics (BITRE), Airport traffic data (data.gov.au). BITRE's preferred attribution wording is UNVERIFIED (its copyright page is unreachable to scripts).
-- `bitre_domestic_city_pairs`: Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). Source: Bureau of Infrastructure and Transport Research Economics (BITRE), Domestic Airlines – Top Routes and Totals (data.gov.au). BITRE's preferred attribution wording is UNVERIFIED (its copyright page is unreachable to scripts).
-- `bitre_intl_city_pairs`: Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). Source: Bureau of Infrastructure and Transport Research Economics (BITRE), International Airlines – Traffic by city pairs (data.gov.au). BITRE's preferred attribution wording is UNVERIFIED (its copyright page is unreachable to scripts).
+- `bitre_airport_traffic`: Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). © Commonwealth of Australia. Source: Bureau of Infrastructure and Transport Research Economics (BITRE), Airport traffic data (data.gov.au).
+- `bitre_domestic_city_pairs`: Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). © Commonwealth of Australia. Source: Bureau of Infrastructure and Transport Research Economics (BITRE), Domestic Airlines – Top Routes and Totals (data.gov.au).
+- `bitre_intl_city_pairs`: Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). © Commonwealth of Australia. Source: Bureau of Infrastructure and Transport Research Economics (BITRE), International Airlines – Traffic by city pairs (data.gov.au).
 
 **National Emergency Management Agency**
 
@@ -174,18 +174,22 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
   management names them, following Parks Australia's guidance and the ICIP principles (`docs/STYLE_AU.md` §5.3 in
   the repository).
 
-## Still UNVERIFIED
+## Verification status
 
 <!-- credits:begin unverified -->
-Flagged UNVERIFIED in `sources.json`: `bitre_airport_traffic`, `bitre_domestic_city_pairs`, `bitre_intl_city_pairs`.
+Nothing in `sources.json` is flagged UNVERIFIED.
 <!-- credits:end unverified -->
 
-- **BITRE attribution wording.** The licence (CC BY 3.0 AU, per data.gov.au) is known, but BITRE's preferred wording
-  is not, because its copyright page refuses scripted clients. Someone needs to check it by hand.
-
-From `docs/AU_SOURCES.md` (not flagged in `sources.json`):
-- **ABS wording.** The ABS gives no template, so the ABS attribution phrasing is our own and meets CC BY 4.0.
-- **Regional Data Hub licence version.** The page says only "Creative Commons Attribution".
+Checked by hand on 2 Dec 2026 (read in a browser, as the pages refuse scripted clients):
+- **BITRE attribution wording.** BITRE's copyright link goes to its department's page
+  (infrastructure.gov.au/copyright), which asks that material be attributed as "© Commonwealth of Australia". The
+  BITRE entries now carry that line with the CC BY 3.0 AU licence shown on data.gov.au.
+- **ABS wording.** The ABS copyright page gives "© Commonwealth of Australia" and CC BY 4.0, and asks that material
+  be attributed to the ABS; its old "Attributing ABS material" page now redirects to a citation guide with no
+  attribution template. Every ABS entry carries the copyright line, "Source: Australian Bureau of Statistics" and
+  "Based on ABS data".
+- **Regional Data Hub licence version.** The catalogue's licence field is the generic `cc-by` with no version. The
+  entry says so and notes that the department's own website licence is CC BY 4.0.
 - **Defence copyright terms** were read from search results, not from the copyright page itself. Only facts are
   used, so this doesn't change what we may publish.
 

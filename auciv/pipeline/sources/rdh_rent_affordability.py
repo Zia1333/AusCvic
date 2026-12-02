@@ -41,7 +41,10 @@ class RdhRentAffordability(Source):
         publisher="Regional Data Hub, Department of Infrastructure, Transport, Regional Development, Communications, "
                   "Sport and the Arts (ABS Census 2021 data)",
         homepage="https://catalogue.data.infrastructure.gov.au/dataset/rdh-census-housing-affordability-data-for-lgas-and-sa2s-mortgage-and-rent-affordability-indicators",
-        license="Creative Commons Attribution. Based on ABS Census 2021 data, via the Regional Data Hub.",
+        # The catalogue (CKAN licence id "cc-by") gives no version; checked 2 Dec 2026.
+        license="Creative Commons Attribution. © Commonwealth of Australia. Based on ABS Census 2021 data, via the Regional Data Hub. The "
+        "catalogue gives no licence version (licence id cc-by); the department's own website licence is Creative "
+        "Commons Attribution 4.0 International.",
         description="ABS Rent Affordability Indicator (RAID) from Census 2021: renting households paying more than 30% "
         "of household income on rent, and all renting households, by SA2, state and Australia (TableBuilder counts, "
         "randomly adjusted by the ABS). Cities sum their SA2s. The threshold is more than 30% of income, and "
