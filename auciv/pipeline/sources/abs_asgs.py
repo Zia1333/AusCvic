@@ -11,7 +11,7 @@ from ..core.geo import geojson_rings
 from ..core.source import Source, SourceInfo
 
 ABS_LICENCE = (
-    "CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, "
+    "CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) Edition 3, "
     "July 2021 – June 2026. Boundaries simplified and reprojected by auciv."
 )
 STE_URL = (
