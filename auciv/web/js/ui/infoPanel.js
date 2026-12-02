@@ -1,29 +1,34 @@
 // Shared building blocks for the city and state panels (both render into #city-panel).
 import { compact, dollars, esc, int, money, pct, yieldValue } from "../format.js";
 import { icon, glyph } from "./icon.js";
+import { L, gdpYearLabel, labourForceLabel } from "../app/locale.js";
+import { approx } from "../app/estimates.js";
 
 // Industry → a "district" glyph: SVG icons i-<key> from icons.js; these emoji are only the fallback.
 export const DISTRICT_ICON = {
   agriculture: "🌾", mining: "⛏️", construction: "🏗️", manufacturing: "🏭", wholesale: "📦", retail: "🛍️",
   transportation: "🚢", utilities: "⚡", information: "📡", finance: "🏦", real_estate: "🏘️", professional: "🔬",
-  management: "🏢", admin: "🗂️", education: "🎓", health: "🏥", arts: "🎭", accommodation: "🍽️", other: "🔧",
+  management: "🏢", admin: "🗂️", education: "🎓", health: "🩺", arts: "🎭", accommodation: "🍽️", other: "🔧",
   public_admin: "🏛️",
 };
 
 const panelEl = () => document.getElementById("city-panel");
 
-// Yield tiles; `ranks` (optional) adds "#3 of 49" under each.
-export function yieldGrid(nation, yields, ranks = null, rankOf = 0) {
+// Yield tiles; `ranks` (optional) adds "#3 of 49" under each. `rec` (the city or state) marks estimated values (≈,
+// its `estimates` list) and `rankNoun` names what the ranks compare.
+export function yieldGrid(nation, yields, ranks = null, rankOf = 0, rec = null, rankNoun = `mapped ${L().statesNoun}`) {
   return nation.yields
     .map((y) => {
       const v = yields?.[y.key];
       const r = ranks?.[y.key];
       const label = y.key === "gold" ? "GDP" : y.label;
+      const ap = v != null ? approx(rec, `yields.${y.key}`) : "";
+      const rap = r ? approx(rec, `ranks.${y.key}`) : "";
       return `<div class="yield-tile" title="${esc(y.label)}${y.key === "gold" ? " (GDP)" : ""}: ${esc(y.description || "")}">
         <div class="ico" style="color:${esc(y.color)}">${glyph(y, 20)}</div>
-        <div class="val" style="color:${esc(y.color)}">${yieldValue(y, v)}</div>
+        <div class="val" style="color:${esc(y.color)}">${ap}${yieldValue(y, v)}</div>
         <div class="lbl">${esc(label)}</div>
-        ${r ? `<div class="rank" title="Rank among the ${rankOf} mapped states (1 = largest)">#${r} of ${rankOf}</div>` : ""}</div>`;
+        ${r ? `<div class="rank" title="Rank among the ${rankOf} ${esc(rankNoun)} (1 = largest)${rap ? "; ranks an estimate" : ""}">${rap}#${r} of ${rankOf}</div>` : ""}</div>`;
     })
     .join("");
 }
@@ -34,20 +39,40 @@ export function statRow(ic, fallback, label, v, nv, fmt, higherIsGood) {
   if (v != null && nv != null && nv !== 0) {
     const ratio = v / nv;
     const cls = Math.abs(ratio - 1) < 0.03 || higherIsGood == null ? "" : (higherIsGood ? ratio >= 1 : ratio <= 1) ? "good" : "bad";
-    // Within 3% of the U.S. value reads as level: no arrow, no colour (the colour uses the same band).
-    const arrow = Math.abs(ratio - 1) < 0.03 ? "≈" : ratio > 1 ? "▲" : "▼";
-    cmp = `<span class="cmp ${cls}">${arrow} US ${fmt(nv)}</span>`;
+    // Within 3% of the national value reads as level: no arrow, no colour (the colour uses the same band).
+    // AU: ≈ is reserved for estimates (app/estimates.js), so a level value shows no mark.
+    const level = Math.abs(ratio - 1) < 0.03;
+    const arrow = level ? (L().region === "au" ? "" : "≈") : ratio > 1 ? "▲" : "▼";
+    cmp = `<span class="cmp ${cls}" title="${esc(L().country)}: ${esc(fmt(nv))}">${arrow ? `${arrow} ` : ""}${esc(L().cmp)} ${fmt(nv)}</span>`;
   }
   return `<div class="stat-row"><span class="sl">${icon(ic, fallback, { size: 14 })}${esc(label)}</span><span><b>${fmt(v)}</b>${cmp}</span></div>`;
 }
 
-export function amenities(o, n) {
+// scope: "city" | "state". In AU a state also shows its latest monthly Labour Force rate (`unemployment_latest`,
+// labelled with its period and basis); the Census 2021 rate stays for comparison with cities and Australia.
+export function amenities(o, n, scope = "city") {
+  const loc = L();
+  const au = loc.region === "au";
+  const ul = o.unemployment_latest;
+  // States have the Labour Force trend series and Australia's headline is seasonally adjusted: different series are
+  // never compared with ▲▼, so Australia's rate is shown beside it with its own label and no arrow.
+  const nl = n.unemployment_latest;
+  const same = nl && Number.isFinite(nl.rate) && nl.period === ul?.period && nl.basis === ul?.basis;
+  const latest = au && scope === "state" && ul && Number.isFinite(ul.rate)
+    ? (same
+      ? statRow("unemployment", "😐", `Unemployment, ${labourForceLabel(ul)}`, ul.rate, nl.rate, (x) => pct(x), false)
+      : `<div class="stat-row"><span class="sl">${icon("unemployment", "😐", { size: 14 })}${esc(`Unemployment, ${labourForceLabel(ul)}`)}</span><span><b>${pct(ul.rate)}</b>${
+        nl && Number.isFinite(nl.rate) ? `<span class="cmp" title="${esc(`${L().country}, ${labourForceLabel(nl)}: a different series, so not compared`)}">${esc(L().cmp)} ${pct(nl.rate)} ${esc(String(nl.basis || "").toLowerCase() === "seasonally adjusted" ? "SA" : String(nl.basis || "").toLowerCase())}</span>` : ""}</span></div>`)
+    : "";
+  // A city's median house price and the national mean dwelling price are different measures: no comparison.
+  const homeCmp = au && scope === "city" ? null : n.home_value;
   return `
-    ${statRow("unemployment", "😐", "Unemployment", o.unemployment, n.unemployment, (x) => pct(x), false)}
-    ${statRow("l-income", "💵", "Median household income", o.median_income, n.median_income, dollars, true)}
-    ${statRow("l-home", "🏠", "Median home value", o.home_value, n.home_value, dollars, null)}
-    ${statRow("l-homeownership", "🔑", "Median gross rent / mo", o.median_rent, n.median_rent, dollars, false)}
-    ${statRow(null, "⚖️", "Rent ÷ income", o.rent_burden, n.rent_burden, (x) => pct(x), false)}`;
+    ${latest}
+    ${statRow("unemployment", "😐", au ? `Unemployment (Census ${esc(String(n.census_year || 2021))})` : "Unemployment", o.unemployment, n.unemployment, (x) => pct(x), false)}
+    ${statRow("l-income", "💵", loc.incomeLabel, o.median_income, n.median_income, dollars, true)}
+    ${statRow("l-home", "🏠", loc.homeValueLabel(scope, o), o.home_value, homeCmp, dollars, null)}
+    ${statRow("l-homeownership", "🔑", loc.rentLabel, o.median_rent, n.median_rent, dollars, false)}
+    ${statRow(null, "⚖️", loc.rentBurdenLabel, o.rent_burden, n.rent_burden, (x) => pct(x), false)}`;
 }
 
 // Workforce by industry with location quotients vs. the nation ("specialisation"). limit = max rows (0 = all).
@@ -76,21 +101,22 @@ export function industries(o, nation, limit = 0) {
     .join("");
 }
 
+// ≈ marks an estimate (the record's `estimates`, e.g. a city's GDP in AU) and GDP per person derived from it.
 export const gdpRow = (o) =>
   o.gdp != null
-    ? `<div class="stat-row"><span class="sl">${icon("y-gold", "💰", { size: 14 })}GDP${o.gdp_year ? ` (${o.gdp_year})` : ""}</span><span><b>${money(o.gdp)}</b>${
-        o.population ? `<span class="cmp">${money(o.gdp / o.population)} per person</span>` : ""}</span></div>`
+    ? `<div class="stat-row"><span class="sl">${icon("y-gold", "💰", { size: 14 })}GDP${o.gdp_year ? ` (${gdpYearLabel(o.gdp_year)})` : ""}</span><span><b>${approx(o, "gdp")}${money(o.gdp)}</b>${
+        o.population ? `<span class="cmp">${approx(o, "gdp_per_capita")}${money(o.gdp / o.population)} per person</span>` : ""}</span></div>`
     : "";
 
-// " · ▲ 3.4% since 2021" from growth / growth_years (cities and states), compared with the U.S. in the tooltip.
+// " · ▲ 3.4% since 2021" from growth / growth_years (cities and states), compared with the nation in the tooltip.
 // Empty when growth is missing (null means "not measured", never zero).
 export function growthSpan(o, n = null) {
   if (!Number.isFinite(o?.growth)) return "";
   const yrs = Array.isArray(o.growth_years) && o.growth_years.length === 2 ? o.growth_years : null;
   const p = (g) => `${g >= 0 ? "+" : "−"}${Math.abs(g * 100).toFixed(1)}%`;
   const period = yrs ? `${yrs[0]}–${yrs[1]}` : "the last few years";
-  const us = Number.isFinite(n?.growth) ? ` (U.S. ${p(n.growth)})` : "";
-  const tip = `Population change ${period}, Census population estimates: ${p(o.growth)}${us}`;
+  const us = Number.isFinite(n?.growth) ? ` (${L().short} ${p(n.growth)})` : "";
+  const tip = `Population change ${period}, ${L().growthSource}: ${p(o.growth)}${us}`;
   const cls = o.growth >= 0 ? "good" : "bad";
   return ` · <span class="growth ${cls}" title="${esc(tip)}">${o.growth >= 0 ? "▲" : "▼"} ${Math.abs(o.growth * 100).toFixed(1)}%${
     yrs ? ` <span class="since">since ${yrs[0]}</span>` : ""}</span>`;
@@ -106,13 +132,14 @@ export const popLine = (o, extra = "") =>
 export function showPanel(spec) {
   const panel = panelEl();
   panel.dataset.kind = spec.kind;
-  panel.setAttribute("aria-label", `${spec.kind === "state" ? "State" : "City"}: ${spec.title}`);
+  const kindLabel = spec.kindLabel || (spec.kind === "state" ? "State" : "City");
+  panel.setAttribute("aria-label", `${kindLabel}: ${spec.title}`);
   panel.innerHTML = `
     <div class="sheet-grip" aria-hidden="true"></div>
     <div class="cp-head">
       <div class="stripe" style="background:${spec.stripe}"></div>
       <button class="icon-btn cp-close" aria-label="Close panel (Esc)" title="Close (Esc)">${icon("close", "✕", { size: 13 })}</button>
-      <div class="cp-kind">${spec.kind === "state" ? "State" : "City"}</div>
+      <div class="cp-kind">${esc(kindLabel)}</div>
       <h2 class="cp-name">${spec.titleHtml ?? esc(spec.title)}</h2>
       ${spec.sub ? `<div class="cp-full">${spec.sub}</div>` : ""}
       ${spec.headExtra || ""}

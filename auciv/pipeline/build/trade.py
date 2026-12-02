@@ -29,11 +29,13 @@ from collections import defaultdict
 from pathlib import Path
 
 from ..core.hexgrid import HexGrid
+from . import web_region
 from ..core.paths import WEB_DATA
 from ..core.store import load_interim, load_interim_payload, write_web
 
 REQUIRES = ["_world", "faf5", "census_boundaries", "cities.json", "infrastructure.json"]
 PRODUCES = ["trade.json"]
+REGIONS = {"us"}  # US data only; the AU build writes placeholders (build/au_placeholders.py)
 
 TOP_N = 40
 MIN_KM = 250
@@ -327,6 +329,8 @@ def check(web_dir: Path) -> list[tuple[str, str]]:
     path = Path(web_dir) / "trade.json"
     if not path.exists():
         return [("NOTE", "trade.json not built (optional; run: build trade --deps)")]
+    if web_region(web_dir) == "au":  # the AU file has its own contract, checked by pipeline/check.py (AU M4)
+        return [("NOTE", "trade.json: AU file, checked by pipeline/check.py check_au_m4")]
     out = []
     doc = json.loads(path.read_text())
     for k in ("version", "vintage", "year", "sources", "rule", "modes", "commodities", "zones", "routes"):

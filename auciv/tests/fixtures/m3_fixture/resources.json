@@ -1,0 +1,614 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m3_fixture.py). Not real data.",
+ "vintage": "FIXTURE (fake values)",
+ "sources": [
+  "ga_aimr_2025",
+  "ga_battery_storage",
+  "ga_major_power_stations",
+  "lng_plants"
+ ],
+ "ranking": {
+  "rule": "score",
+  "text": "FIXTURE (fake values). Zoomed out, one icon per hex: the site with the highest score wins; ties go to the earlier type."
+ },
+ "coverage_note": "FIXTURE (fake values). Geoscience Australia's dataset predates many recent plants; about half of registered wind and solar capacity is not mapped.",
+ "groups": [
+  {
+   "id": "power",
+   "name": "Power stations",
+   "category": "energy"
+  },
+  {
+   "id": "storage",
+   "name": "Storage",
+   "category": "energy"
+  },
+  {
+   "id": "gas",
+   "name": "Gas and LNG",
+   "category": "energy"
+  },
+  {
+   "id": "bulk",
+   "name": "Bulk minerals",
+   "category": "mineral"
+  },
+  {
+   "id": "metals",
+   "name": "Base and precious metals",
+   "category": "mineral"
+  },
+  {
+   "id": "critical",
+   "name": "Critical and energy minerals",
+   "category": "mineral"
+  }
+ ],
+ "types": [
+  {
+   "id": "coal_plant",
+   "name": "Coal power station",
+   "category": "energy",
+   "group": "power",
+   "emoji": "🏭",
+   "icon": "r-coal_plant",
+   "color": "#5a5a5a",
+   "unit": "MW",
+   "value_kind": "capacity",
+   "threshold": {
+    "min": 400,
+    "unit": "MW",
+    "per": "site",
+    "text": "FIXTURE (fake values). Coal power stations: at least 400 MW per site."
+   },
+   "description": "FIXTURE (fake values). Coal power stations, at least 400 MW per site. Values in MW as the source publishes them.",
+   "source": "ga_major_power_stations",
+   "sources": [
+    "ga_major_power_stations"
+   ]
+  },
+  {
+   "id": "wind",
+   "name": "Wind farms",
+   "category": "energy",
+   "group": "power",
+   "emoji": "🌬️",
+   "icon": "r-wind",
+   "color": "#9fd8cb",
+   "unit": "MW",
+   "value_kind": "capacity",
+   "threshold": {
+    "min": 400,
+    "unit": "MW",
+    "per": "hex",
+    "text": "FIXTURE (fake values). Wind farmss: at least 400 MW summed per hex."
+   },
+   "description": "FIXTURE (fake values). Wind farmss, at least 400 MW summed per hex. Values in MW as the source publishes them.",
+   "source": "ga_major_power_stations",
+   "sources": [
+    "ga_major_power_stations"
+   ]
+  },
+  {
+   "id": "battery",
+   "name": "Battery storage",
+   "category": "energy",
+   "group": "storage",
+   "emoji": "🔋",
+   "icon": "r-battery",
+   "color": "#7bc96f",
+   "unit": "MW",
+   "value_kind": "capacity",
+   "threshold": {
+    "min": 250,
+    "unit": "MW",
+    "per": "hex",
+    "text": "FIXTURE (fake values). Battery storages: at least 250 MW summed per hex."
+   },
+   "description": "FIXTURE (fake values). Battery storages, at least 250 MW summed per hex. Values in MW as the source publishes them.",
+   "source": "ga_battery_storage",
+   "sources": [
+    "ga_battery_storage"
+   ]
+  },
+  {
+   "id": "lng",
+   "name": "LNG export plant",
+   "category": "energy",
+   "group": "gas",
+   "emoji": "🚢",
+   "icon": "r-lng",
+   "color": "#4f8fb8",
+   "unit": "Mt/yr",
+   "value_kind": "capacity",
+   "threshold": {
+    "min": null,
+    "unit": "Mt/yr",
+    "per": "operating",
+    "text": "FIXTURE (fake values). LNG export plants: every operating site."
+   },
+   "description": "FIXTURE (fake values). LNG export plants, every operating site. Values in Mt/yr as the source publishes them.",
+   "source": "lng_plants",
+   "sources": [
+    "lng_plants"
+   ]
+  },
+  {
+   "id": "iron",
+   "name": "Iron ore mine",
+   "category": "mineral",
+   "group": "bulk",
+   "emoji": "⛓️",
+   "icon": "r-iron",
+   "color": "#8a4b2a",
+   "unit": "Mt (resource class)",
+   "value_kind": "resource_class",
+   "threshold": {
+    "min": null,
+    "unit": "Mt (resource class)",
+    "per": "operating",
+    "text": "FIXTURE (fake values). Iron ore mines: every operating site."
+   },
+   "description": "FIXTURE (fake values). Iron ore mines, every operating site. Values in Mt (resource class) as the source publishes them.",
+   "source": "ga_aimr_2025",
+   "sources": [
+    "ga_aimr_2025"
+   ]
+  },
+  {
+   "id": "gold",
+   "name": "Gold mine",
+   "category": "mineral",
+   "group": "metals",
+   "emoji": "🥇",
+   "icon": "r-gold",
+   "color": "#d4af37",
+   "unit": "t (resource class)",
+   "value_kind": "resource_class",
+   "threshold": {
+    "min": 100,
+    "unit": "t (resource class)",
+    "per": "class",
+    "text": "FIXTURE (fake values). Gold mines: resource class of at least 100 t (resource class)."
+   },
+   "description": "FIXTURE (fake values). Gold mines, resource class of at least 100 t (resource class). Values in t (resource class) as the source publishes them.",
+   "source": "ga_aimr_2025",
+   "sources": [
+    "ga_aimr_2025"
+   ]
+  },
+  {
+   "id": "lithium",
+   "name": "Lithium mine",
+   "category": "mineral",
+   "group": "critical",
+   "emoji": "🧪",
+   "icon": "r-lithium",
+   "color": "#c7e3f0",
+   "unit": "kt (resource class)",
+   "value_kind": "resource_class",
+   "threshold": {
+    "min": null,
+    "unit": "kt (resource class)",
+    "per": "operating",
+    "text": "FIXTURE (fake values). Lithium mines: every operating site."
+   },
+   "description": "FIXTURE (fake values). Lithium mines, every operating site. Values in kt (resource class) as the source publishes them.",
+   "source": "ga_aimr_2025",
+   "sources": [
+    "ga_aimr_2025"
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "coal_plant-fixture-coal-station-a",
+   "type": "coal_plant",
+   "name": "FIXTURE Coal Station A",
+   "x": 4218.1,
+   "y": 2932.7,
+   "cell": 9457,
+   "value": 2600,
+   "value_class": null,
+   "value_text": "2,600 MW",
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). NSW",
+   "state": "NSW",
+   "cbsa": null,
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "nemweb_registration",
+    "status": "current",
+    "refs": [
+     "FIXTURE Coal Station A"
+    ]
+   },
+   "score": 1.0,
+   "source": "ga_major_power_stations"
+  },
+  {
+   "id": "coal_plant-fixture-coal-station-b",
+   "type": "coal_plant",
+   "name": "FIXTURE Coal Station B",
+   "x": 4317.9,
+   "y": 1992.5,
+   "cell": 6459,
+   "value": 1600,
+   "value_class": null,
+   "value_text": "1,600 MW",
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). QLD",
+   "state": "QLD",
+   "cbsa": null,
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "nemweb_registration",
+    "status": "current",
+    "refs": [
+     "FIXTURE Coal Station B"
+    ]
+   },
+   "score": 0.615,
+   "source": "ga_major_power_stations"
+  },
+  {
+   "id": "wind-fixture-wind-cluster",
+   "type": "wind",
+   "name": "FIXTURE Wind Cluster",
+   "x": 4013.2,
+   "y": 3231.1,
+   "cell": 10413,
+   "value": 450,
+   "value_class": null,
+   "value_text": "450 MW",
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). ACT",
+   "state": "ACT",
+   "cbsa": null,
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_major_power_stations",
+    "status": "Operational",
+    "refs": [
+     "FIXTURE Wind Cluster"
+    ]
+   },
+   "score": 1.0,
+   "source": "ga_major_power_stations"
+  },
+  {
+   "id": "battery-fixture-big-battery",
+   "type": "battery",
+   "name": "FIXTURE Big Battery",
+   "x": 4216.8,
+   "y": 3096.7,
+   "cell": 10056,
+   "value": 800,
+   "value_class": null,
+   "value_text": "800 MW",
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). NSW",
+   "state": "NSW",
+   "cbsa": "1GSYD",
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_battery_storage",
+    "status": "In Service",
+    "refs": [
+     "FIXTURE Big Battery"
+    ]
+   },
+   "score": 1.0,
+   "source": "ga_battery_storage"
+  },
+  {
+   "id": "lng-fixture-lng-plant",
+   "type": "lng",
+   "name": "FIXTURE LNG Plant",
+   "x": 890.9,
+   "y": 1569.6,
+   "cell": 5181,
+   "value": 16.0,
+   "value_class": null,
+   "value_text": "≈ 16 Mt/yr",
+   "value_year": 2026,
+   "detail": "FIXTURE (fake values). WA",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": false,
+   "curated": true,
+   "estimates": [
+    "point"
+   ],
+   "data_note": null,
+   "register": {
+    "source": "lng_plants",
+    "status": "operating (curated)",
+    "refs": [
+     "FIXTURE LNG Plant"
+    ]
+   },
+   "score": 1.0,
+   "source": "lng_plants"
+  },
+  {
+   "id": "lng-fixture-floating-lng",
+   "type": "lng",
+   "name": "FIXTURE Floating LNG",
+   "x": 1509.2,
+   "y": 754.3,
+   "cell": 2435,
+   "value": null,
+   "value_class": null,
+   "value_text": "–",
+   "value_year": null,
+   "detail": "FIXTURE (fake values). WA",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": true,
+   "curated": true,
+   "estimates": [
+    "point"
+   ],
+   "data_note": null,
+   "register": {
+    "source": "lng_plants",
+    "status": "operating (curated)",
+    "refs": [
+     "FIXTURE Floating LNG"
+    ]
+   },
+   "score": 0.5,
+   "source": "lng_plants"
+  },
+  {
+   "id": "iron-fixture-iron-ore-mine",
+   "type": "iron",
+   "name": "FIXTURE Iron Ore Mine",
+   "x": 1151.2,
+   "y": 1777.6,
+   "cell": 5666,
+   "value": 1000.0,
+   "value_class": "1000-5000",
+   "value_text": "1000–5000 Mt (resource class)",
+   "value_year": 2024,
+   "detail": "FIXTURE (fake values). WA",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Iron Ore Mine"
+    ]
+   },
+   "score": 0.8,
+   "source": "ga_aimr_2025"
+  },
+  {
+   "id": "iron-fixture-iron-ore-mine-2",
+   "type": "iron",
+   "name": "FIXTURE Iron Ore Mine 2",
+   "x": 1106.5,
+   "y": 1838.6,
+   "cell": 5905,
+   "value": null,
+   "value_class": "<100",
+   "value_text": "<100 Mt (resource class)",
+   "value_year": null,
+   "detail": "FIXTURE (fake values). WA",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Iron Ore Mine 2"
+    ]
+   },
+   "score": 0.2,
+   "source": "ga_aimr_2025"
+  },
+  {
+   "id": "gold-fixture-gold-mine",
+   "type": "gold",
+   "name": "FIXTURE Gold Mine",
+   "x": 1468.4,
+   "y": 2657.7,
+   "cell": 8553,
+   "value": 500.0,
+   "value_class": ">500",
+   "value_text": ">500 t (resource class)",
+   "value_year": 2024,
+   "detail": "FIXTURE (fake values). WA",
+   "state": "WA",
+   "cbsa": "5007",
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Gold Mine"
+    ]
+   },
+   "score": 1.0,
+   "source": "ga_aimr_2025"
+  },
+  {
+   "id": "gold-fixture-gold-mine-2",
+   "type": "gold",
+   "name": "FIXTURE Gold Mine 2",
+   "x": 4004.4,
+   "y": 1426.0,
+   "cell": 4652,
+   "value": 100.0,
+   "value_class": "100-500",
+   "value_text": "100–500 t (resource class)",
+   "value_year": 2024,
+   "detail": "FIXTURE (fake values). QLD",
+   "state": "QLD",
+   "cbsa": "3017",
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Gold Mine 2"
+    ]
+   },
+   "score": 0.8,
+   "source": "ga_aimr_2025"
+  },
+  {
+   "id": "lithium-fixture-lithium-mine",
+   "type": "lithium",
+   "name": "FIXTURE Lithium Mine",
+   "x": 1003.7,
+   "y": 3055.2,
+   "cell": 9863,
+   "value": 500.0,
+   "value_class": "500-1500",
+   "value_text": "500–1500 kt (resource class)",
+   "value_year": 2024,
+   "detail": "FIXTURE (fake values). WA",
+   "state": "WA",
+   "cbsa": null,
+   "offshore": false,
+   "curated": false,
+   "estimates": [],
+   "data_note": null,
+   "register": {
+    "source": "ga_operating_mines_2025",
+    "status": "Operating mine",
+    "refs": [
+     "FIXTURE Lithium Mine"
+    ]
+   },
+   "score": 0.8,
+   "source": "ga_aimr_2025"
+  }
+ ],
+ "summary": {
+  "note": "FIXTURE (fake values). Totals of the mapped sites only (each type's threshold applies); resource classes are never summed.",
+  "national": {
+   "coal_plant": {
+    "count": 2,
+    "value": 4200,
+    "unit": "MW"
+   },
+   "wind": {
+    "count": 1,
+    "value": 450,
+    "unit": "MW"
+   },
+   "battery": {
+    "count": 1,
+    "value": 800,
+    "unit": "MW"
+   },
+   "lng": {
+    "count": 2,
+    "value": 16.0,
+    "unit": "Mt/yr",
+    "lower_bound": true
+   },
+   "iron": {
+    "count": 2,
+    "value": null,
+    "unit": "Mt (resource class)"
+   },
+   "gold": {
+    "count": 2,
+    "value": null,
+    "unit": "t (resource class)"
+   },
+   "lithium": {
+    "count": 1,
+    "value": null,
+    "unit": "kt (resource class)"
+   }
+  },
+  "states": {
+   "NSW": {
+    "coal_plant": {
+     "count": 1,
+     "value": 2600,
+     "unit": "MW"
+    },
+    "battery": {
+     "count": 1,
+     "value": 800,
+     "unit": "MW"
+    }
+   },
+   "QLD": {
+    "coal_plant": {
+     "count": 1,
+     "value": 1600,
+     "unit": "MW"
+    },
+    "gold": {
+     "count": 1,
+     "value": null,
+     "unit": "t (resource class)"
+    }
+   },
+   "ACT": {
+    "wind": {
+     "count": 1,
+     "value": 450,
+     "unit": "MW"
+    }
+   },
+   "WA": {
+    "lng": {
+     "count": 2,
+     "value": 16.0,
+     "unit": "Mt/yr",
+     "lower_bound": true
+    },
+    "iron": {
+     "count": 2,
+     "value": null,
+     "unit": "Mt (resource class)"
+    },
+    "gold": {
+     "count": 1,
+     "value": null,
+     "unit": "t (resource class)"
+    },
+    "lithium": {
+     "count": 1,
+     "value": null,
+     "unit": "kt (resource class)"
+    }
+   }
+  }
+ }
+}

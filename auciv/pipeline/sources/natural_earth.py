@@ -20,6 +20,11 @@ class NaturalEarth(Source):
     )
 
     FILES = ["ne_50m_admin_0_countries", "ne_50m_lakes", "ne_50m_rivers_lake_centerlines"]
+    BBOX = BBOX
+
+    def is_home(self, props: dict) -> bool:
+        """True for the mapped country's own features (left out: the map's states cover them)."""
+        return props.get("ADM0_A3") == "USA"
 
     def _path(self, name):
         return f"{TAG}/{name}.geojson"
@@ -34,23 +39,25 @@ class NaturalEarth(Source):
     def process(self):
         # Every non-US country with land in the window (Canada, Mexico, Cuba, the Bahamas, Bermuda...),
         # keeping only its rings there, so foreign coasts inside the map are land rather than sea.
+        bbox = self.BBOX
         countries = []
         for f in self._features("ne_50m_admin_0_countries"):
-            if f["properties"].get("ADM0_A3") == "USA":
+            if self.is_home(f["properties"]):
                 continue
-            rings = [r for r in geojson_rings(f["geometry"]) if bbox_intersects(r, BBOX)]
+            rings = [r for r in geojson_rings(f["geometry"]) if bbox_intersects(r, bbox)]
             if rings:
-                countries.append({"name": f["properties"]["ADMIN"], "rings": rings})
+                countries.append({"name": f["properties"]["ADMIN"], "a3": f["properties"].get("ADM0_A3"), "rings": rings})
         lakes = []
         for f in self._features("ne_50m_lakes"):
             rings = geojson_rings(f["geometry"])
-            if rings and bbox_intersects(rings[0], BBOX):
-                lakes.append({"name": f["properties"].get("name"), "rings": rings})
+            if rings and bbox_intersects(rings[0], bbox):
+                lakes.append({"name": f["properties"].get("name"), "featurecla": f["properties"].get("featurecla"),
+                              "rings": rings})
         rivers = []
         for f in self._features("ne_50m_rivers_lake_centerlines"):
             p = f["properties"]
             for line in geojson_lines(f["geometry"]):
-                if bbox_intersects(line, BBOX):
+                if bbox_intersects(line, bbox):
                     rivers.append(
                         {"name": p.get("name"), "rank": p.get("scalerank", 10), "featurecla": p.get("featurecla"), "line": line}
                     )
@@ -61,6 +68,63 @@ class NaturalEarth(Source):
             "lakes": lakes,
             "rivers": rivers,
         }
+
+
+AU_BBOX = (100.0, -50.0, 166.0, -3.0)  # lon/lat window around the Australian map rectangle (see etopo.AU_LAT/AU_LON)
+# Australia and its external territories are not foreign land (sovereign "AU1": e.g. Ashmore and Cartier Islands,
+# the Indian Ocean Territories, Norfolk Island, Heard Island); the map's states cover what is on the map.
+AU_SOVEREIGN = "AU1"
+SALT_LAKE_FEATURECLA = "Alkaline Lake"
+# Natural Earth 1:10m lakes plus its Australian supplement (the regional file adds Lefroy, Austin, Callabonna, Blanche,
+# Macleod …; the global one has Amadeus, Carnegie, Carey, Wells, Moore …). Only their salt lakes are used.
+SALT_FILES = ["ne_10m_lakes", "ne_10m_lakes_australia"]
+
+
+def salt_lakes(feature_lists, bbox) -> list[dict]:
+    """Salt lakes ("Alkaline Lake") with a ring in `bbox` from several Natural Earth lake files, as interim lake dicts."""
+    out = []
+    for features in feature_lists:
+        for f in features:
+            p = f["properties"]
+            if p.get("featurecla") != SALT_LAKE_FEATURECLA or not f.get("geometry"):
+                continue
+            rings = [r for r in geojson_rings(f["geometry"]) if bbox_intersects(r, bbox)]
+            if rings:
+                out.append({"name": p.get("name"), "featurecla": SALT_LAKE_FEATURECLA,
+                            "scalerank": p.get("scalerank"), "rings": rings})
+    return out
+
+
+class NaturalEarthAU(NaturalEarth):
+    info = SourceInfo(
+        id="natural_earth_au",
+        title="Natural Earth 1:50m (countries, lakes, rivers) and 1:10m salt lakes: Australian window",
+        publisher="Natural Earth",
+        homepage="https://www.naturalearthdata.com/",
+        license="Public domain",
+        description="Neighbouring countries (Papua New Guinea, Indonesia, Timor-Leste; shown fogged), permanent lakes "
+        "such as Lake Argyle and major rivers (Murray, Darling …) at 1:50m. Salt lakes (Kati Thanda–Lake Eyre, Torrens, "
+        "Gairdner, Frome, Amadeus, Carnegie, Barlee, Lefroy …) come from the 1:10m lakes file and its Australian "
+        "supplement, since the 1:50m file lacks many of them. Natural Earth's 1:50m rivers omit many Australian rivers "
+        f"(the Murrumbidgee, Lachlan, Cooper Creek …). Files are pinned to the natural-earth-vector release {TAG}.",
+        used_for=["Foreign land (Papua New Guinea, Indonesia, Timor-Leste)", "Lakes and salt lakes", "Rivers"],
+    )
+    BBOX = AU_BBOX
+    FILES = NaturalEarth.FILES + SALT_FILES
+
+    def is_home(self, props: dict) -> bool:
+        return props.get("ADM0_A3") == "AUS" or props.get("SOV_A3") == AU_SOVEREIGN
+
+    def process(self):
+        out = super().process()
+        # Salt lakes come from the 1:10m files instead: the 1:50m lakes lack Amadeus, Carnegie, Lefroy and others.
+        # Permanent lakes and reservoirs stay 1:50m, so the map's open water is unchanged.
+        out["lakes"] = [l for l in out["lakes"] if l["featurecla"] != SALT_LAKE_FEATURECLA]
+        out["lakes"] += salt_lakes((self._features(n) for n in SALT_FILES), self.BBOX)
+        out["vintage"] = f"Natural Earth {TAG} (1:50m; salt lakes 1:10m), Australian window"
+        print(f"    foreign: {sorted(c['name'] for c in out['countries'])}")
+        print(f"    lakes: {sorted((l['name'] or '?', l['featurecla']) for l in out['lakes'])}")
+        return out
 
 
 class NaturalEarthRoads(Source):

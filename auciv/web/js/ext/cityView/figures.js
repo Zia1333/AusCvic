@@ -7,8 +7,15 @@
 // figure). Until it loads, or if it fails to, the fallback below draws everything.
 //
 //   loadPainter() → Promise<void>          try render/art/people.js once
-//   figureCanvas(row, key, cssH, dpr) → canvas   a cached canvas of one figure, cssH css px tall, 2:3 aspect
-//   CATEGORY_COLOR[row][key]                the colour a category uses in legends and the U.S. bar
+//   figureCanvas(row, key, cssH, dpr, {region}) → canvas   a cached canvas of one figure, cssH css px tall, 2:3
+//                                           aspect; region "au" | "us" (default: the app's locale)
+//   categoryColor(row, key, region)         the colour a category uses in its swatch, bar segment and (AU) clothing
+//   auFigureList() → [{row, key, label, color}]   every AU category in display order (for the art gallery)
+//
+// AU categories each have their own painter, keyed by their AU name (PAINT_AU); none draws a US figure by alias.
+
+import { L } from "../../app/locale.js";
+import { newCanvas, onCanvasLoss } from "../../render/canvasLoss.js";
 
 let external = null; // render/art/people.js's drawCitizen, once loaded
 let tried = null;
@@ -42,25 +49,68 @@ export const CATEGORY_COLOR = {
   },
   nativity: { born_in_state: "#c9a45c", other_state: "#5f9a7a", native_abroad: "#5a8ac0", foreign_born: "#c45a7a" },
 };
+// AU (Census 2021, DATA_CONTRACTS.md "AU M1" citizens.json): one colour per category, used for the swatch, the
+// Australia bar segment AND the figure's clothing (AU figures are painted by this module, in that colour). Every pair
+// in a row is at least ΔE 14 apart (CIE76). Workforce colours from the art director (M1 review).
+const AU_COLOR = {
+  workforce: {
+    managers: "#2c3e66", professionals: "#2f7f86", technicians_trades: "#e8792b", community_personal: "#9a3a3a",
+    clerical_admin: "#3f7a4a", sales: "#c4587a", machinery_drivers: "#6a4c9c", labourers: "#a08048",
+  },
+  age: { child: "#7cc4e8", young: "#5fae6a", midlife: "#c08a4a", elder: "#a8a4b8" },
+  commute: { drove_alone: "#c0503a", carpool: "#d0a040", transit: "#3a8ad0", walk: "#5fae6a", other: "#9a6ac4", home: "#7f8c99" },
+  education: { no_qualification: "#7a7f88", certificate: "#c0823a", diploma: "#3f9a8a", bachelors: "#3a6ad0", postgraduate: "#7a3ac4" },
+  nativity: { australia: "#c9a45c", english_speaking: "#5f9a7a", other_overseas: "#c45a7a" },
+};
+const au = () => L().region === "au";
+const regionOf = (region) => (region === "au" || region === "us" ? region : au() ? "au" : "us");
+/** The colour of a category: its swatch, bar segment and (AU) figure clothing. region: "au" | "us" | omitted (locale). */
+export const categoryColor = (row, key, region) =>
+  (regionOf(region) === "au" ? AU_COLOR[row]?.[key] : CATEGORY_COLOR[row]?.[key]) || "#8a8a8a";
+
+// Short names of the AU categories, for the art gallery (the City View's legend wording lives in citizens.js).
+const AU_LABEL = {
+  workforce: { managers: "Managers", professionals: "Professionals", technicians_trades: "Technicians & trades", community_personal: "Community & personal service",
+    clerical_admin: "Clerical & admin", sales: "Sales", machinery_drivers: "Machinery operators & drivers", labourers: "Labourers" },
+  age: { child: "0–17", young: "18–34", midlife: "35–64", elder: "65+" },
+  commute: { drove_alone: "Car, as driver", carpool: "Car, as passenger", transit: "Public transport", walk: "Walked only", other: "Bicycle & other", home: "Worked at home" },
+  education: { no_qualification: "No non-school qualification", certificate: "Certificate I–IV", diploma: "Diploma", bachelors: "Bachelor degree", postgraduate: "Postgraduate" },
+  nativity: { australia: "Born in Australia", english_speaking: "Main English-speaking countries", other_overseas: "Other overseas" },
+};
+/** Every AU citizen category in display order: [{row, key, label, color}] (for /dev/art.html). */
+export function auFigureList() {
+  return Object.entries(AU_COLOR).flatMap(([row, keys]) =>
+    Object.entries(keys).map(([key, color]) => ({ row, key, label: AU_LABEL[row]?.[key] || key, color })));
+}
 
 const SKIN = "#e9cfa4"; // one parchment tone for every figure: the rows show occupations, ages and journeys, not race
 const SKIN_RIM = "#7a5a32";
 const INK = "#120d06";
 
-const cache = new Map(); // `${row}|${key}|${cssH}|${dpr}` → canvas
+const cache = new Map(); // `${region}|${row}|${key}|${cssH}|${dpr}` → canvas
 
-export function figureCanvas(row, key, cssH, dpr = 1) {
-  const k = `${row}|${key}|${cssH}|${dpr}`;
+// The cached figures are canvases too: Chrome can wipe their backing stores (GPU reset, sleep, memory pressure) and
+// hand them back blank. They are watched (render/canvasLoss.js newCanvas), and a loss empties the cache so the next
+// figureCanvas() repaints; citizens.js then redraws the open City View's rows (it listens to the same channel).
+/** Forget every cached figure (they are repainted on demand). */
+export function resetFigureCache() {
+  cache.clear();
+}
+onCanvasLoss(resetFigureCache);
+
+export function figureCanvas(row, key, cssH, dpr = 1, { region } = {}) {
+  const reg = regionOf(region);
+  const k = `${reg}|${row}|${key}|${cssH}|${dpr}`;
   let cv = cache.get(k);
   if (cv) return cv;
   const cssW = Math.round(cssH * 2 / 3);
-  cv = document.createElement("canvas");
-  cv.width = Math.ceil(cssW * dpr);
-  cv.height = Math.ceil(cssH * dpr);
+  cv = newCanvas(Math.ceil(cssW * dpr), Math.ceil(cssH * dpr));
   const ctx = cv.getContext("2d");
   ctx.scale(dpr, dpr);
   let done = false;
-  if (external) {
+  // The shared painter (render/art/people.js) dresses each kind in its own fixed colours, so in AU, where a
+  // category's colour must match its swatch, this module paints every figure itself.
+  if (external && reg === "us") {
     try {
       done = external(ctx, key, cssW / 2, cssH / 2, cssH, { row, color: CATEGORY_COLOR[row]?.[key] }) !== false;
     } catch (e) {
@@ -72,7 +122,7 @@ export function figureCanvas(row, key, cssH, dpr = 1) {
     // Art units: the box is 2 × 3 units (x 0..2, y 0..3), feet at y ≈ 2.9.
     const u = cssH / 3;
     ctx.scale(u, u);
-    paint(ctx, row, key, CATEGORY_COLOR[row]?.[key] || "#8a8a8a");
+    paint(ctx, row, key, categoryColor(row, key, reg), reg);
   }
   cache.set(k, cv);
   return cv;
@@ -168,8 +218,8 @@ function rect(ctx, x, y, w, h, fill, lw = 0.07) {
   outlined(ctx, fill, lw);
 }
 
-function paint(ctx, row, key, color) {
-  const f = PAINT[row]?.[key];
+function paint(ctx, row, key, color, region = "us") {
+  const f = (region === "au" ? PAINT_AU : PAINT)[row]?.[key];
   if (f) f(ctx, color);
   else person(ctx, color);
 }
@@ -240,7 +290,7 @@ function car(ctx, color, heads = 1) {
   ctx.fillStyle = "#bcd8ea";
   ctx.fill();
   // heads in the window
-  const xs = heads === 1 ? [0.95] : heads === 2 ? [0.85, 1.32] : [0.8, 1.1, 1.4];
+  const xs = heads === 0 ? [] : heads === 1 ? [0.95] : heads === 2 ? [0.85, 1.32] : [0.8, 1.1, 1.4];
   for (const x of xs) {
     ctx.beginPath();
     ctx.arc(x, 1.7, 0.15, Math.PI, 0);
@@ -693,5 +743,245 @@ const PAINT = {
       ctx.lineWidth = 0.03;
       ctx.stroke();
     },
+  },
+};
+
+// --- AU figures (art director's M1 specs) ----------------------------------------------------------------------------
+// One painter per AU category, keyed by its AU name. Base: person() (parchment skin, ink outline, 2 × 3 box, feet at
+// y 2.92, head ≈ (1, 0.73) r 0.36, shoulders ≈ 1.15, hip ≈ 2.10), clothing in the category colour (AU_COLOR); props
+// in the right-hand zone x 1.30–1.98, y 1.6–2.7 unless noted, outlined at 0.05–0.07.
+const line = (ctx, pts, color, w) => {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.lineCap = "round";
+  ctx.stroke();
+};
+const dot = (ctx, x, y, r, fill, rim = INK, lw = 0.05) => {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  outlined(ctx, fill, lw);
+  if (rim !== INK) { ctx.strokeStyle = rim; ctx.lineWidth = lw; ctx.stroke(); }
+};
+
+const PAINT_AU = {
+  workforce: {
+    managers: (ctx, c) => PAINT.workforce.executive(ctx, c),
+    professionals: (ctx, c) => PAINT.workforce.engineer(ctx, c),
+    technicians_trades: (ctx, c) => PAINT.workforce.builder(ctx, c),
+    // a carer: scrub V-neck, lanyard and ID card, a satchel with a heart (nothing red-cross-like)
+    community_personal(ctx, c) {
+      const p = person(ctx, c, { hair: "#5a3a22" });
+      ctx.beginPath();
+      ctx.moveTo(p.cx - 0.18, p.sh);
+      ctx.lineTo(p.cx, p.sh + 0.22);
+      ctx.lineTo(p.cx + 0.18, p.sh);
+      ctx.closePath();
+      ctx.fillStyle = "#f4efe4";
+      ctx.fill();
+      line(ctx, [[p.cx - 0.14, p.sh], [p.cx, p.sh + 0.55], [p.cx + 0.14, p.sh]], "#e6bd55", 0.04);
+      rect(ctx, p.cx - 0.11, p.sh + 0.55, 0.22, 0.28, "#ffffff", 0.05);
+      rect(ctx, 1.34, 1.95, 0.5, 0.42, "#d9c9a8", 0.06);
+      const hx = 1.59, hy = 2.14;
+      ctx.beginPath();
+      ctx.arc(hx - 0.07, hy - 0.02, 0.08, Math.PI, 0);
+      ctx.arc(hx + 0.07, hy - 0.02, 0.08, Math.PI, 0);
+      ctx.lineTo(hx, hy + 0.13);
+      ctx.closePath();
+      ctx.fillStyle = "#c9a45c";
+      ctx.fill();
+    },
+    // headset with ear cup and mic boom, a folder (collar kept, no parcel)
+    clerical_admin(ctx, c) {
+      const p = person(ctx, c, { hair: "#2a1e14" });
+      ctx.beginPath();
+      ctx.moveTo(p.cx - 0.2, p.sh);
+      ctx.lineTo(p.cx, p.sh + 0.2);
+      ctx.lineTo(p.cx + 0.2, p.sh);
+      ctx.closePath();
+      ctx.fillStyle = "#f4efe4";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(1, p.hy, 0.42, (200 * Math.PI) / 180, (340 * Math.PI) / 180);
+      ctx.strokeStyle = "#2a2f3a";
+      ctx.lineWidth = 0.07;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(1.38, p.hy + 0.04, 0.09, 0.13, 0, 0, Math.PI * 2);
+      outlined(ctx, "#2a2f3a", 0.04);
+      line(ctx, [[1.36, p.hy + 0.14], [1.18, p.hy + 0.32]], "#2a2f3a", 0.05);
+      dot(ctx, 1.18, p.hy + 0.32, 0.05, "#2a2f3a", INK, 0.03);
+      const fy = 1.98;
+      rect(ctx, 1.34, fy, 0.48, 0.38, "#e8dcc0", 0.06);
+      line(ctx, [[1.42, fy + 0.12], [1.74, fy + 0.12]], INK, 0.03);
+      line(ctx, [[1.42, fy + 0.22], [1.66, fy + 0.22]], INK, 0.03);
+    },
+    // a driver's cap and a steering wheel held at the chest
+    machinery_drivers(ctx, c) {
+      const p = person(ctx, c, { hair: "#3a2a1a" });
+      ctx.beginPath();
+      ctx.ellipse(p.hx, p.hy - 0.3, 0.36, 0.2, 0, Math.PI, 0);
+      ctx.closePath();
+      outlined(ctx, shade(c, -0.2), 0.05);
+      rect(ctx, p.hx - 0.31, p.hy - 0.3, 0.62, 0.08, "#2a2f3a", 0.04);
+      const wx = 1.0, wy = 1.72;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 0.34, 0, Math.PI * 2);
+      ctx.strokeStyle = "#2a2f3a";
+      ctx.lineWidth = 0.09;
+      ctx.stroke();
+      for (const deg of [90, 210, 330]) {
+        const a = (deg * Math.PI) / 180;
+        line(ctx, [[wx, wy], [wx + Math.cos(a) * 0.32, wy + Math.sin(a) * 0.32]], "#2a2f3a", 0.06);
+      }
+      dot(ctx, wx, wy, 0.08, "#2a2f3a", INK, 0.03);
+      dot(ctx, 0.72, 1.62, 0.07, SKIN, INK, 0.035);
+      dot(ctx, 1.28, 1.62, 0.07, SKIN, INK, 0.035);
+    },
+    // AU: a sales worker with a shopping bag and a name badge
+    sales(ctx, c) {
+      const p = person(ctx, c, { hair: "#5a3a22" });
+      rect(ctx, p.cx + 0.12, p.sh + 0.18, 0.22, 0.12, "#f4efe4", 0.04);
+      rect(ctx, 1.42, 1.95, 0.5, 0.5, "#f2d27a");
+      ctx.beginPath();
+      ctx.arc(1.67, 1.95, 0.14, Math.PI, 0);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 0.06;
+      ctx.stroke();
+    },
+    // a labourer with a shovel and a hi-vis stripe
+    labourers(ctx, c) {
+      const p = person(ctx, c, { hair: "#3a2a1a" });
+      ctx.fillStyle = "#f2e04a";
+      ctx.fillRect(p.cx - 0.5, p.sh + 0.45, 1.0, 0.1);
+      ctx.beginPath();
+      ctx.moveTo(1.72, 1.0);
+      ctx.lineTo(1.72, 2.55);
+      ctx.strokeStyle = "#7a5a32";
+      ctx.lineWidth = 0.1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(1.56, 2.5);
+      ctx.lineTo(1.88, 2.5);
+      ctx.lineTo(1.82, 2.86);
+      ctx.lineTo(1.62, 2.86);
+      ctx.closePath();
+      outlined(ctx, "#9aa3ad", 0.06);
+    },
+  },
+  age: {
+    child: (ctx, c) => PAINT.age.child(ctx, c),
+    young: (ctx, c) => PAINT.age.young(ctx, c),
+    midlife: (ctx, c) => PAINT.age.midlife(ctx, c),
+    elder: (ctx, c) => PAINT.age.elder(ctx, c),
+  },
+  commute: {
+    drove_alone: (ctx, c) => PAINT.commute.drove_alone(ctx, c),
+    // "Car, as passenger": two heads, the passenger (rear right) rimmed in gold, the driver in ink
+    carpool(ctx, c) {
+      car(ctx, c, 0);
+      for (const [x, rim] of [[0.85, INK], [1.32, "#e6bd55"]]) {
+        ctx.beginPath();
+        ctx.arc(x, 1.7, 0.15, Math.PI, 0);
+        ctx.closePath();
+        ctx.fillStyle = SKIN;
+        ctx.fill();
+        ctx.lineWidth = 0.045;
+        ctx.strokeStyle = rim;
+        ctx.stroke();
+      }
+    },
+    transit: (ctx, c) => PAINT.commute.transit(ctx, c),
+    walk: (ctx, c) => PAINT.commute.walk(ctx, c),
+    other: (ctx, c) => PAINT.commute.other(ctx, c),
+    home: (ctx, c) => PAINT.commute.home(ctx, c),
+  },
+  education: {
+    // a plain person, relaxed hands, no prop
+    no_qualification(ctx, c) { person(ctx, c, { hair: "#4a3420" }); },
+    // VET / TAFE: a tool belt and a certificate card with a seal (no ribbon)
+    certificate(ctx, c) {
+      const p = person(ctx, c, { hair: "#2a1e14" });
+      rect(ctx, p.cx - 0.5, p.hip - 0.12, 1.0, 0.14, "#6b4a2a", 0.05);
+      rect(ctx, p.cx - 0.36, p.hip - 0.02, 0.16, 0.2, "#6b4a2a", 0.05);
+      rect(ctx, p.cx + 0.2, p.hip - 0.02, 0.16, 0.2, "#6b4a2a", 0.05);
+      rect(ctx, 1.3, 1.7, 0.58, 0.4, "#f4efe4", 0.06);
+      line(ctx, [[1.38, 1.8], [1.66, 1.8]], INK, 0.03);
+      line(ctx, [[1.38, 1.9], [1.6, 1.9]], INK, 0.03);
+      dot(ctx, 1.76, 2.0, 0.08, "#e6bd55", INK, 0.04);
+    },
+    // a rolled diploma tied with a ribbon band and two tails (no mortarboard)
+    diploma(ctx, c) {
+      person(ctx, c, { hair: "#5a3a22" });
+      const x0 = 1.3, y0 = 2.3, x1 = 1.86, y1 = 1.8;
+      line(ctx, [[x0, y0], [x1, y1]], INK, 0.22);
+      line(ctx, [[x0, y0], [x1, y1]], "#f4efe4", 0.16);
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      const ux = (x1 - x0) / Math.hypot(x1 - x0, y1 - y0), uy = (y1 - y0) / Math.hypot(x1 - x0, y1 - y0);
+      line(ctx, [[mx - uy * 0.09, my + ux * 0.09], [mx + uy * 0.09, my - ux * 0.09]], "#c45a7a", 0.06);
+      line(ctx, [[mx + uy * 0.08, my - ux * 0.08], [mx + uy * 0.08 - 0.06, my - ux * 0.08 + 0.12]], "#c45a7a", 0.04);
+      line(ctx, [[mx + uy * 0.08, my - ux * 0.08], [mx + uy * 0.08 + 0.05, my - ux * 0.08 + 0.12]], "#c45a7a", 0.04);
+    },
+    bachelors(ctx, c) {
+      const p = person(ctx, c, { hair: "#2a1e14" });
+      mortarboard(ctx, p);
+    },
+    // mortarboard and a hood (the gown in the category colour)
+    postgraduate(ctx, c) {
+      const p = person(ctx, c, { hair: "#4a3420" });
+      ctx.beginPath();
+      ctx.moveTo(p.cx - 0.5, p.sh + 0.05);
+      ctx.quadraticCurveTo(p.cx, p.sh + 0.6, p.cx + 0.5, p.sh + 0.05);
+      ctx.lineTo(p.cx + 0.3, p.sh + 0.05);
+      ctx.quadraticCurveTo(p.cx, p.sh + 0.35, p.cx - 0.3, p.sh + 0.05);
+      ctx.closePath();
+      outlined(ctx, "#e6bd55", 0.05);
+      mortarboard(ctx, p, "#ffd65a");
+    },
+  },
+  nativity: {
+    // a gum-leaf sprig (no flag, pennant, Southern Cross, map, crest or animal emblem)
+    australia(ctx, c) {
+      person(ctx, c, { hair: "#4a3420" });
+      ctx.beginPath();
+      ctx.moveTo(1.46, 2.5);
+      ctx.quadraticCurveTo(1.72, 2.1, 1.7, 1.62);
+      ctx.strokeStyle = "#6a4a22";
+      ctx.lineWidth = 0.05;
+      ctx.stroke();
+      for (const [x, y, deg] of [[1.62, 1.72, -35], [1.74, 1.95, 35], [1.56, 2.08, -35]]) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((deg * Math.PI) / 180);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 0.07, 0.22, 0, 0, Math.PI * 2);
+        outlined(ctx, "#6f8f5a", 0.04);
+        ctx.beginPath();
+        ctx.ellipse(-0.02, -0.04, 0.025, 0.13, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#8fae74";
+        ctx.fill();
+        ctx.restore();
+      }
+    },
+    // a speech bubble with two lines (no suitcase)
+    english_speaking(ctx, c) {
+      const p = person(ctx, c, { hair: "#2a1e14" });
+      const x = 1.3, y = p.hy - 0.55, w = 0.62, h = 0.4, r = 0.1;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.lineTo(x + 0.26, y + h);
+      ctx.lineTo(1.3, p.hy - 0.08);
+      ctx.lineTo(x + 0.12, y + h);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+      outlined(ctx, "#f4efe4", 0.05);
+      line(ctx, [[x + 0.12, y + 0.14], [x + 0.48, y + 0.14]], INK, 0.035);
+      line(ctx, [[x + 0.12, y + 0.26], [x + 0.36, y + 0.26]], INK, 0.035);
+    },
+    other_overseas: (ctx, c) => PAINT.nativity.foreign_born(ctx, c),
   },
 };

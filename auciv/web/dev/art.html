@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Art gallery — United States atlas (dev)</title>
+  <title>Art gallery — Australian atlas (dev)</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
   <style>
@@ -34,6 +34,13 @@
     .tier h3 { margin: 0 0 6px; font: normal 13px var(--serif); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-bright); }
     body.light .tier h3 { color: #7a5a1c; }
     .tier h3 .muted { color: var(--ink-dim); font: 12px var(--sans); letter-spacing: 0; text-transform: none; margin-left: 8px; }
+    h2 .ref, h3 .ref { display: inline-block; margin-left: 10px; padding: 1px 7px; border: 1px solid var(--ink-dim); border-radius: 3px; font: 11px var(--sans); letter-spacing: .04em; text-transform: none; color: var(--ink-dim); vertical-align: middle; }
+    h3 .au, h2 .au { border-color: var(--gold); color: var(--gold-bright); }
+    .cap { margin: 8px 0 3px; font-size: 11.5px; color: var(--ink-dim); }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.4); }
+    .figs { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+    .fig { display: flex; flex-direction: column; align-items: flex-start; width: 150px; font-size: 11px; color: var(--ink-dim); }
+    .fig .row { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 4px; }
     .scroll { overflow-x: auto; background: var(--card); border: 1px solid rgba(201,164,92,.3); border-radius: 6px; padding: 6px; }
     canvas { display: block; }
     .err { color: #f08a6a; }
@@ -45,9 +52,9 @@
   <header>
     <h1>Art gallery</h1>
     <nav>
-      <a href="#terrain">Terrain</a><a href="#scene">Landscape</a><a href="#cities">Cities</a><a href="#water">Water</a>
-      <a href="#layers">Map layers</a><a href="#sites">Sites</a><a href="#citizens">Citizens</a>
-      <a href="#icons">Icons</a><a href="#banners">Banners</a><a href="trailer.html">Trailer</a>
+      <a href="#terrain">Terrain</a><a href="#terrain-au">Terrain AU</a><a href="#scene">Landscape</a><a href="#scene-au">Landscape AU</a><a href="#specimens-au">AU specimens</a><a href="#cities">Cities</a><a href="#water">Water</a>
+      <a href="#layers">Map layers</a><a href="#sites">Sites</a><a href="#resources-au">Resources AU</a><a href="#wonders-au">Wonders AU</a><a href="#districts-au">Districts AU</a><a href="#sites-au">Commerce &amp; defence AU</a><a href="#routes-au">Freight routes AU</a><a href="#citizens">Citizens</a>
+      <a href="#icons">Icons</a><a href="#lenses-au">Lenses AU</a><a href="#banners">Banners</a><a href="trailer.html">Trailer</a>
     </nav>
     <span class="spacer"></span>
     <label><input type="checkbox" id="opt-outline"> hex outlines</label>

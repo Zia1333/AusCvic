@@ -1,0 +1,192 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m4_fixture.py). Not real data.",
+ "cities": [
+  {
+   "id": "1GSYD",
+   "census": {
+    "year": 2021,
+    "source": "abs_census_gcp_2021",
+    "median_age": 37.0,
+    "veterans": 0.018,
+    "bachelors": 0.36,
+    "faith": 60.0,
+    "health": 0.3,
+    "transit": 0.15
+   }
+  },
+  {
+   "id": "3017",
+   "census": {
+    "year": 2021,
+    "source": "abs_census_gcp_2021",
+    "median_age": 34.0,
+    "veterans": 0.06,
+    "bachelors": 0.22,
+    "faith": 58.0,
+    "health": 0.33,
+    "transit": 0.02
+   }
+  }
+ ],
+ "states": [
+  {
+   "abbr": "NSW",
+   "census": {
+    "year": 2021,
+    "source": "abs_census_gcp_2021",
+    "median_age": 39.0,
+    "veterans": 0.024,
+    "bachelors": 0.31,
+    "faith": 61.0,
+    "health": 0.31,
+    "transit": 0.09
+   },
+   "gdp_volume": {
+    "measure": "chain volume measures",
+    "unit": "aud",
+    "source": "abs_state_accounts",
+    "series": {
+     "2016": 600000000000.0,
+     "2017": 615000000000.0,
+     "2018": 630375000000.0,
+     "2019": 646134000000.0,
+     "2020": 662288000000.0,
+     "2021": 678845000000.0,
+     "2022": 695816000000.0,
+     "2023": 713211000000.0,
+     "2024": 731042000000.0,
+     "2025": 749318000000.0,
+     "2026": 768051000000.0
+    }
+   },
+   "disasters": {
+    "source": "nema_drfa_activations",
+    "since": "2017-09-08",
+    "total": 37,
+    "by_year": {
+     "2017": 1,
+     "2018": 3,
+     "2019": 4,
+     "2020": 6,
+     "2021": 5,
+     "2022": 8,
+     "2023": 4,
+     "2024": 3,
+     "2025": 2,
+     "2026": 1
+    },
+    "by_hazard": {
+     "Flood": 20,
+     "Bushfire": 10,
+     "Storm": 7
+    }
+   }
+  },
+  {
+   "abbr": "QLD",
+   "census": {
+    "year": 2021,
+    "source": "abs_census_gcp_2021",
+    "median_age": 38.0,
+    "veterans": 0.032,
+    "bachelors": 0.25,
+    "faith": 57.0,
+    "health": 0.32,
+    "transit": 0.05
+   },
+   "gdp_volume": {
+    "measure": "chain volume measures",
+    "unit": "aud",
+    "source": "abs_state_accounts",
+    "series": {
+     "2016": 400000000000.0,
+     "2017": 410000000000.0,
+     "2018": 420250000000.0,
+     "2019": 430756000000.0,
+     "2020": 441525000000.0,
+     "2021": 452563000000.0,
+     "2022": 463877000000.0,
+     "2023": 475474000000.0,
+     "2024": 487361000000.0,
+     "2025": 499545000000.0,
+     "2026": 512034000000.0
+    }
+   },
+   "disasters": {
+    "source": "nema_drfa_activations",
+    "since": "2017-09-08",
+    "total": 30,
+    "by_year": {
+     "2017": 2,
+     "2018": 2,
+     "2019": 5,
+     "2020": 3,
+     "2021": 4,
+     "2022": 6,
+     "2023": 5,
+     "2024": 2,
+     "2025": 1,
+     "2026": 0
+    },
+    "by_hazard": {
+     "Flood": 18,
+     "Cyclone": 8,
+     "Storm": 4
+    }
+   }
+  }
+ ],
+ "nation": {
+  "census": {
+   "year": 2021,
+   "source": "abs_census_gcp_2021",
+   "median_age": 38.0,
+   "veterans": 0.025,
+   "bachelors": 0.32,
+   "faith": 56.0,
+   "health": 0.32,
+   "transit": 0.07
+  },
+  "gdp_volume": {
+   "measure": "chain volume measures",
+   "unit": "aud",
+   "source": "abs_state_accounts",
+   "series": {
+    "2016": 2000000000000.0,
+    "2017": 2050000000000.0,
+    "2018": 2101250000000.0,
+    "2019": 2153781000000.0,
+    "2020": 2207626000000.0,
+    "2021": 2262816000000.0,
+    "2022": 2319387000000.0,
+    "2023": 2377372000000.0,
+    "2024": 2436806000000.0,
+    "2025": 2497726000000.0,
+    "2026": 2560169000000.0
+   }
+  },
+  "disasters": {
+   "source": "nema_drfa_activations",
+   "since": "2017-09-08",
+   "total": 67,
+   "by_year": {
+    "2017": 3,
+    "2018": 5,
+    "2019": 9,
+    "2020": 9,
+    "2021": 9,
+    "2022": 14,
+    "2023": 9,
+    "2024": 5,
+    "2025": 3,
+    "2026": 1
+   },
+   "by_hazard": {
+    "Flood": 38,
+    "Bushfire": 10,
+    "Storm": 11,
+    "Cyclone": 8
+   }
+  }
+ }
+}

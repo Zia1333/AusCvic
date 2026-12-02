@@ -1,11 +1,15 @@
 // Share popover: copy a link to the current view, or download a 1600×900 PNG of it with a caption strip.
+import { drawBrandMark } from "../render/art/brand.js";
+import { L } from "./locale.js";
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 
-// The address printed on shared images. Set it to the published site (e.g. "example.com/us-atlas"); when left
+// The address printed on shared images. Set it to the published site (e.g. "example.com/auciv"); when left
 // empty, the page's own host and path are used, except on a local dev server, where SITE_FALLBACK is printed.
-export const SITE_URL = "karpathy.ai/usaciv";
-const SITE_FALLBACK = "usaciv";
+// TODO(host): auciv has no published address yet. Set SITE_URL here, and the canonical / og:url / og:image tags in
+// web/index.html, once the host is chosen.
+export const SITE_URL = "";
+const SITE_FALLBACK = "auciv";
 
 export function siteLabel() {
   if (SITE_URL) return SITE_URL;
@@ -25,7 +29,8 @@ export const IMG_H = 900;
 export const CAPTION_H = 118;
 const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
-const CREDIT = "Data: Census ACS, BEA, NOAA, USGS/MRLC, EIA, Natural Earth";
+// Fallback credit line; main.js passes info.credit built from sources.json publishers.
+const CREDIT = "Data: see the Almanac's Sources";
 
 async function copyText(text) {
   try {
@@ -97,25 +102,13 @@ export function composeImage(info, { height = IMG_H } = {}) {
 
   // Emblem + title
   const ex = 64;
-  ctx.beginPath();
-  ctx.arc(ex, cy, 30, 0, Math.PI * 2);
-  ctx.fillStyle = "#120d06";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(ex, cy, 28, 0, Math.PI * 2);
-  ctx.fillStyle = "#c9a45c";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(ex, cy, 24.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#2a4d8f";
-  ctx.fill();
-  star(ctx, ex, cy + 1, 14, 6, "#f8f0d8");
+  drawBrandMark(ctx, ex, cy, 32); // the plain gold hex medallion (render/art/brand.js)
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ecd08e";
   ctx.font = `bold 36px ${SERIF}`;
   spaced(ctx, 5);
-  ctx.fillText("UNITED STATES", 112, cy + 2);
+  ctx.fillText(String(info.brand || L().brand).toUpperCase(), 112, cy + 2); // region brand by default ("Australia")
   spaced(ctx, 0);
   ctx.fillStyle = "#b9ab88";
   ctx.font = `italic 17px ${SERIF}`;
@@ -161,7 +154,7 @@ export function composeImage(info, { height = IMG_H } = {}) {
     ctx.font = `13px ${SANS}`;
     ctx.fillStyle = "#b9ab88";
     spaced(ctx, 2);
-    ctx.fillText(sel.kind === "state" ? "STATE" : "CITY", rx, cy - 30);
+    ctx.fillText(String(sel.label || (sel.kind === "state" ? "State" : "City")).toUpperCase(), rx, cy - 30);
     spaced(ctx, 0);
     ctx.font = `bold 24px ${SERIF}`;
     ctx.fillStyle = "#f3e6c4";
@@ -169,7 +162,7 @@ export function composeImage(info, { height = IMG_H } = {}) {
   }
   ctx.font = `14px ${SANS}`;
   ctx.fillStyle = "#b9ab88";
-  ctx.fillText(CREDIT, rx, cy + 20);
+  ctx.fillText(fit(ctx, info.credit || CREDIT, 460), rx, cy + 20);
   ctx.font = `bold 17px ${SERIF}`;
   ctx.fillStyle = "#c9a45c";
   spaced(ctx, 1);
@@ -191,18 +184,6 @@ function fit(ctx, text, maxW) {
   return t + "…";
 }
 
-function star(ctx, x, y, R, r, color) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 ? r : R;
-    ctx[i ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
 /**
  * opts: {button, getInfo() → composeImage info, fileName() → string, onToast(msg)}
  */
@@ -222,7 +203,9 @@ export function initShare(opts) {
   const urlBox = pop.querySelector(".sp-url");
 
   function position() {
-    const r = btn.getBoundingClientRect();
+    let r = btn.getBoundingClientRect();
+    // Phones: Share lives in the top bar's "More" menu, which closes as it opens; anchor to the menu's button.
+    if (!r.width) r = document.getElementById("btn-more")?.getBoundingClientRect() || r;
     const w = pop.offsetWidth || 250;
     pop.style.top = r.bottom + 8 + "px";
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + "px";
@@ -247,6 +230,8 @@ export function initShare(opts) {
     if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false);
   });
   window.addEventListener("resize", () => !pop.hidden && position());
+  // A link pasted or Back/Forward also changes the view the popover was opened on.
+  for (const ev of ["hashchange", "popstate"]) window.addEventListener(ev, () => close(false));
 
   pop.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-act]");

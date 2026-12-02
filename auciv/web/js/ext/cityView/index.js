@@ -1,4 +1,4 @@
-// City View: a Civ-style city screen as an app mode ("city").
+// City View: a strategy-game-style city screen as an app mode ("city").
 //
 //   * Clicking a city on the map opens it directly; the quick city panel (search, reports, state lists) gets an
 //     "Open City View" button. Esc or the ✕ leaves it and flies back to the camera from before.
@@ -17,6 +17,7 @@ import { createBannerFocus } from "./bannerFocus.js";
 import { render, goToSection } from "./screen.js";
 import { icon } from "../../ui/icon.js";
 import { esc } from "../../format.js";
+import { L } from "../../app/locale.js";
 
 const MODE = "city";
 const CSS_HREF = new URL("../../../css/cityview.css", import.meta.url).href;
@@ -40,7 +41,7 @@ function injectCss() {
 export async function install(app) {
   await injectCss();
   const banners = createBannerFocus(app);
-  const layer = createMapLayer(app, { focusRect: banners.focusRect });
+  const layer = createMapLayer(app, { focusRect: banners.focusRect, bannerRects: banners.allRects });
   const cv = {
     city: null, model: null, dock: null, legend: null, highlight: null,
     pinned: -1, prevCam: null, fromPreview: false, restoreCam: true, exiting: false, resForced: false, timer: 0,
@@ -57,7 +58,9 @@ export async function install(app) {
     b.type = "button";
     b.className = "cv-open";
     b.innerHTML = `<span class="cv-open-ic" aria-hidden="true">${icon("layers", "▦", { size: 15 })}</span><span>Open City View</span><span class="cv-open-go" aria-hidden="true">›</span>`;
-    b.title = `Open ${city.name} in the City View: its metro on the map, citizens, economy, workforce, resources and peers`;
+    b.title = L().region === "au"
+      ? `Open ${city.name} in the City View: the city on the map, its citizens, districts, economy, workforce, resources and peers`
+      : `Open ${city.name} in the City View: its metro on the map, citizens, economy, workforce, resources and peers`;
     b.onclick = () => openCityView(city);
     head.appendChild(b);
     addDistrictsLink(panel, city);
@@ -70,7 +73,9 @@ export async function install(app) {
     if (!sec || sec.querySelector(".cv-plink")) return;
     const p = document.createElement("p");
     p.className = "cv-plink";
-    p.innerHTML = `These are residents' industries (ACS). The metro's specialised districts, from jobs counted at employers (BLS QCEW), are in the City View. <button type="button">Districts ›</button>`;
+    p.innerHTML = L().region === "au"
+      ? `These are residents' industries (Census, counted where people live). The city's specialised districts, from jobs counted at their place of work, are in the City View. <button type="button">Districts ›</button>`
+      : `These are residents' industries (ACS). The metro's specialised districts, from jobs counted at employers (BLS QCEW), are in the City View. <button type="button">Districts ›</button>`;
     p.querySelector("button").onclick = () => openCityView(city, { section: "districts" });
     sec.appendChild(p);
   }
@@ -135,6 +140,7 @@ export async function install(app) {
         onDistricts: (list) => {
           if (cv.model !== m) return;
           placeDistricts(m, list);
+          if (L().region === "au") updateLegend(m);
           app.requestDraw();
         },
       });
@@ -210,15 +216,23 @@ export async function install(app) {
     }
     const col = `rgb(${m.stateRGB.map((v) => v | 0).join(",")})`;
     const n = m.footprint.length;
-    cv.legend.setAttribute("aria-label", `${m.city.name} metro on the map`);
+    // The key lists only what the map shows: residents per hex need the SA2 density lens (AU M2), districts need
+    // districts.json (AU M3; AU districts stand where their jobs are counted, US ones at schematic positions).
+    const au = L().region === "au";
+    const hasRes = m.residentsSum > 0;
+    const hasDistricts = !au || m.districts.length > 0;
+    cv.legend.setAttribute("aria-label", `${m.city.name} ${au ? "city" : "metro"} on the map`);
     cv.legend.innerHTML = `
       <div class="cv-ml-t"><i class="cv-ml-sw" style="--sc:${col}"></i><b title="${esc(m.city.full || m.city.name)}">${esc(m.city.name)}</b><span class="cv-ml-k">· ${n} hex${n === 1 ? "" : "es"}</span><button type="button" class="cv-ml-i" aria-controls="cv-ml-body" title="Map key">i</button></div>
-      <div class="cv-ml-sch">${icon("layers", "▦", { size: 11 })}District positions are schematic</div>
+      ${hasDistricts ? `<div class="cv-ml-sch">${icon("layers", "▦", { size: 11 })}${au ? "Districts stand where their jobs are counted" : "District positions are schematic"}</div>` : ""}
       <div class="cv-ml-body" id="cv-ml-body">
-        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("pop", "👥", { size: 11 })}≈</span>residents per hex <small>(density × area)</small></div>
+        ${hasRes ? `<div class="cv-ml-r"><span class="cv-ml-pill">${icon("pop", "👥", { size: 11 })}≈</span>residents per hex <small>(density × area)</small></div>` : ""}
         <div class="cv-ml-r"><span class="cv-ml-pill">${icon("l-developed", "▦", { size: 11 })}%</span>main land use</div>
-        <div class="cv-ml-r"><span class="cv-ml-hex" aria-hidden="true"></span>districts: real specialisations <small>(BLS QCEW)</small></div>
-        <p class="cv-ml-n">The districts are real (industries with a high share of the metro's jobs), but their positions are schematic: they are not where the jobs are.</p>
+        ${hasDistricts && au ? `<div class="cv-ml-r"><span class="cv-ml-hex" aria-hidden="true"></span>districts: real specialisations <small>(Census place of work)</small></div>
+        <p class="cv-ml-n">The outlined hexes are the city's footprint: hexes mostly inside its ABS ${esc(L().smallAreas)}. Each district stands on the hex with most of its jobs; one with no hex of its own stands beside the city.</p>`
+        : hasDistricts ? `<div class="cv-ml-r"><span class="cv-ml-hex" aria-hidden="true"></span>districts: real specialisations <small>(BLS QCEW)</small></div>
+        <p class="cv-ml-n">The districts are real (industries with a high share of the metro's jobs), but their positions are schematic: they are not where the jobs are.</p>`
+        : `<p class="cv-ml-n">The outlined hexes are the city's footprint: hexes mostly inside its ABS ${esc(L().smallAreas)}.</p>`}
       </div>`;
     setLegendOpen(legendOpen ?? false);
   }
@@ -313,6 +327,9 @@ export async function install(app) {
         queueMicrotask(() => app.mode === MODE && app.setMode(null));
         return;
       }
+      // Where keyboard focus returns on exit: the control that opened the City View (e.g. "Open City View").
+      const ae = document.activeElement;
+      cv.opener = ae && ae !== document.body ? ae : null;
       cv.prevCam = { x: app.cam.x, y: app.cam.y, scale: app.cam.scale };
       cv.fromPreview = app.state.selectedCity === city && !!app.panels.element && !app.panels.element.hidden;
       cv.restoreCam = true;
@@ -333,6 +350,10 @@ export async function install(app) {
     },
     exit() {
       cv.exiting = true;
+      const ae = document.activeElement;
+      const hadFocus = !ae || ae === document.body || !!cv.dock?.contains(ae);
+      const opener = cv.opener;
+      cv.opener = null;
       try {
         stopAnim();
         const city = cv.city;
@@ -373,6 +394,17 @@ export async function install(app) {
       } finally {
         cv.exiting = false;
       }
+      // Focus back to the opener: the panel's "Open City View" button when the panel returns, else the control that
+      // opened it, else the panel. Only when focus was in the City View (or lost), so another mode keeps its own.
+      if (hadFocus) requestAnimationFrame(() => {
+        if (app.mode === MODE) return;
+        const panel = app.panels.element;
+        const back = (panel && !panel.hidden && panel.querySelector(".cv-open")) || (opener?.isConnected && opener.offsetParent !== null ? opener : null)
+          || (panel && !panel.hidden ? panel : null);
+        if (!back) return;
+        if (back === panel && !panel.hasAttribute("tabindex")) panel.tabIndex = -1;
+        back.focus({ preventScroll: true });
+      });
     },
   });
 
@@ -406,7 +438,7 @@ export async function install(app) {
         cv.pinned = s.item.cell ?? -1;
         layer.focus(cv.pinned);
         const row = cv.dock?.querySelector(`[data-site="${m.sites.indexOf(s)}"]`);
-        row?.scrollIntoView({ block: "center", behavior: "smooth" });
+        row?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         row?.classList.add("flash");
         setTimeout(() => row?.classList.remove("flash"), 1200);
       }

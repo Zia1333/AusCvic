@@ -1,0 +1,149 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m4_fixture.py). Not real data.",
+ "version": 1,
+ "title": "Major air passenger routes",
+ "vintage": "FIXTURE domestic airline top routes 2023–24",
+ "year": 2024,
+ "period": "2023-24",
+ "sources": [
+  "bitre_domestic_city_pairs"
+ ],
+ "rule": "FIXTURE (fake values). Domestic city pairs with at least 250,000 passenger trips in 2023–24, both directions.",
+ "path_note": "FIXTURE (fake values). Drawn as arcs between the two airports: not flight paths. Passengers, not freight.",
+ "unit": "passengers",
+ "units": {
+  "volume": "passenger trips a year, both directions"
+ },
+ "directed": false,
+ "modes": [
+  {
+   "id": "air",
+   "name": "Air passengers"
+  }
+ ],
+ "national": null,
+ "zones": [
+  {
+   "id": "ASP",
+   "kind": "airport",
+   "name": "FIXTURE Alice Springs Airport",
+   "short": "Alice Springs",
+   "states": [
+    "NT"
+   ],
+   "cities": [
+    "7001"
+   ],
+   "anchor": {
+    "cell": 5941,
+    "x": 2651.4,
+    "y": 1837.5,
+    "city": "7001"
+   }
+  },
+  {
+   "id": "DRW",
+   "kind": "airport",
+   "name": "FIXTURE Darwin Airport",
+   "short": "Darwin",
+   "states": [
+    "NT"
+   ],
+   "cities": [
+    "7GDAR"
+   ],
+   "anchor": {
+    "cell": 1854,
+    "x": 2336.3,
+    "y": 570.3,
+    "city": "7GDAR"
+   }
+  },
+  {
+   "id": "MEL",
+   "kind": "airport",
+   "name": "FIXTURE Melbourne Airport",
+   "short": "Melbourne",
+   "states": [
+    "VIC"
+   ],
+   "cities": [
+    "2GMEL"
+   ],
+   "anchor": {
+    "cell": 11123,
+    "x": 3594.7,
+    "y": 3446.5,
+    "city": "2GMEL"
+   }
+  },
+  {
+   "id": "SYD",
+   "kind": "airport",
+   "name": "FIXTURE Sydney Airport",
+   "short": "Sydney",
+   "states": [
+    "NSW"
+   ],
+   "cities": [
+    "1GSYD"
+   ],
+   "anchor": {
+    "cell": 10056,
+    "x": 4213.3,
+    "y": 3107.5,
+    "city": "1GSYD"
+   }
+  }
+ ],
+ "routes": [
+  {
+   "a": "MEL",
+   "b": "SYD",
+   "rank": 1,
+   "volume": 8000000,
+   "modes": {
+    "air": 1
+   },
+   "top_mode": "air",
+   "commodity": null,
+   "dist_km": 705,
+   "path": [
+    11123,
+    10056
+   ]
+  },
+  {
+   "a": "DRW",
+   "b": "SYD",
+   "rank": 2,
+   "volume": 600000,
+   "modes": {
+    "air": 1
+   },
+   "top_mode": "air",
+   "commodity": null,
+   "dist_km": 3150,
+   "path": [
+    1854,
+    10056
+   ]
+  },
+  {
+   "a": "ASP",
+   "b": "MEL",
+   "rank": 3,
+   "volume": 300000,
+   "modes": {
+    "air": 1
+   },
+   "top_mode": "air",
+   "commodity": null,
+   "dist_km": 1890,
+   "path": [
+    5941,
+    11123
+   ]
+  }
+ ]
+}

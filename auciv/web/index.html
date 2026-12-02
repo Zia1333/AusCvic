@@ -1,51 +1,103 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>usaciv — the United States as a strategy game</title>
-  <meta name="description" content="The real United States drawn like a 4X strategy map: hex terrain, cities with yields, lenses and resources, all from public data.">
+  <title>auciv — Australia as a strategy game</title>
+  <meta name="description" content="The real Australia drawn like a 4X strategy map: hex terrain and land cover, states and territories, all from public data.">
   <meta name="theme-color" content="#131e2a">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%232a4d8f'/%3E%3Cpath fill='%23f8f0d8' d='M32 14l4.9 11.3 12.2 1.1-9.3 8.1 2.8 12-10.6-6.4-10.6 6.4 2.8-12-9.3-8.1 12.2-1.1z'/%3E%3C/svg%3E">
-  <!-- Social cards. Crawlers need absolute URLs: if you host your own copy, change https://karpathy.ai/usaciv/ to its address
-       (og:url, og:image, twitter:image, canonical). og-image.png is a 1200x630 render of the home view. -->
-  <link rel="canonical" href="https://karpathy.ai/usaciv/">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32.0,1.0 58.8,16.5 58.8,47.5 32.0,63.0 5.2,47.5 5.2,16.5' fill='%23120d06'/%3E%3Cpolygon points='32.0,4.7 55.6,18.4 55.6,45.6 32.0,59.3 8.4,45.6 8.4,18.3' fill='%23c9a45c'/%3E%3Cpolygon points='32.0,13.4 48.1,22.7 48.1,41.3 32.0,50.6 15.9,41.3 15.9,22.7' fill='none' stroke='%238a6a2e' stroke-width='3'/%3E%3Cpolygon points='32.0,25.2 37.9,28.6 37.9,35.4 32.0,38.8 26.1,35.4 26.1,28.6' fill='%238a6a2e'/%3E%3C/svg%3E">
+  <!-- Social cards. Crawlers need absolute URLs.
+       TODO(host): auciv has no published address yet. When it does, add
+         <link rel="canonical" href="https://HOST/auciv/"> and <meta property="og:url" content="https://HOST/auciv/">,
+       make og:image and twitter:image absolute (https://HOST/auciv/og-image.png), and set SITE_URL in js/app/share.js.
+       og-image.png is a 1200x630 render of the AU home view (render/snapshot.js renderToCanvas, no banners);
+       re-render it when the map's look changes. -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="usaciv">
-  <meta property="og:title" content="The United States as a strategy-game map">
-  <meta property="og:description" content="The real U.S. economy drawn like a 4X strategy map: hex terrain, cities with yields, lenses and resources, all from public data (Census ACS, BEA, NOAA, USGS, EIA).">
-  <meta property="og:url" content="https://karpathy.ai/usaciv/">
-  <meta property="og:image" content="https://karpathy.ai/usaciv/og-image.png">
+  <meta property="og:site_name" content="auciv">
+  <meta property="og:title" content="Australia as a strategy-game map">
+  <meta property="og:description" content="The real Australia drawn like a 4X strategy map: hex terrain, land cover and the states and territories, from public data (ABS, Geoscience Australia, NOAA, Natural Earth).">
+  <meta property="og:image" content="og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Hex map of the contiguous United States with city banners, in the style of a strategy game">
+  <meta property="og:image:alt" content="Hex map of mainland Australia and Tasmania in the style of a strategy game">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="The United States as a strategy-game map">
-  <meta name="twitter:description" content="The real U.S. economy drawn like a 4X strategy map, from public data.">
-  <meta name="twitter:image" content="https://karpathy.ai/usaciv/og-image.png">
-  <meta name="twitter:image:alt" content="Hex map of the contiguous United States with city banners, in the style of a strategy game">
+  <meta name="twitter:title" content="Australia as a strategy-game map">
+  <meta name="twitter:description" content="The real Australia drawn like a 4X strategy map, from public data.">
+  <meta name="twitter:image" content="og-image.png">
+  <meta name="twitter:image:alt" content="Hex map of mainland Australia and Tasmania in the style of a strategy game">
   <link rel="stylesheet" href="css/style.css">
+  <!-- Load performance (docs/PERFORMANCE.md): fetch the data the first map frame needs and every module main.js
+       imports statically while the HTML is still parsing, instead of one import level per round trip and the data
+       only after the last module has run. Keep both lists in step with main.js (tests/test_web_perf.py checks). -->
+  <link rel="preload" href="data/world.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/cities.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/nation.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/lenses.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/sources.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/resources.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/states.json" as="fetch" crossorigin>
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="js/app/api.js">
+  <link rel="modulepreload" href="js/app/estimates.js">
+  <link rel="modulepreload" href="js/app/help.js">
+  <link rel="modulepreload" href="js/app/locale.js">
+  <link rel="modulepreload" href="js/app/search.js">
+  <link rel="modulepreload" href="js/app/share.js">
+  <link rel="modulepreload" href="js/app/sheets.js">
+  <link rel="modulepreload" href="js/app/urlstate.js">
+  <link rel="modulepreload" href="js/camera.js">
+  <link rel="modulepreload" href="js/color.js">
+  <link rel="modulepreload" href="js/devFixture.js">
+  <link rel="modulepreload" href="js/ext/cityView/fmt.js">
+  <link rel="modulepreload" href="js/ext/index.js">
+  <link rel="modulepreload" href="js/format.js">
+  <link rel="modulepreload" href="js/hex.js">
+  <link rel="modulepreload" href="js/icons.js">
+  <link rel="modulepreload" href="js/render/art/brand.js">
+  <link rel="modulepreload" href="js/render/art/city.js">
+  <link rel="modulepreload" href="js/render/art/lod.js">
+  <link rel="modulepreload" href="js/render/art/sprites.js">
+  <link rel="modulepreload" href="js/render/art/terrain.js">
+  <link rel="modulepreload" href="js/render/art/water.js">
+  <link rel="modulepreload" href="js/render/banners.js">
+  <link rel="modulepreload" href="js/render/canvasLoss.js">
+  <link rel="modulepreload" href="js/render/map.js">
+  <link rel="modulepreload" href="js/render/overlays.js">
+  <link rel="modulepreload" href="js/render/snapshot.js">
+  <link rel="modulepreload" href="js/terrain.js">
+  <link rel="modulepreload" href="js/ui/cityPanel.js">
+  <link rel="modulepreload" href="js/ui/icon.js">
+  <link rel="modulepreload" href="js/ui/infoPanel.js">
+  <link rel="modulepreload" href="js/ui/lenses.js">
+  <link rel="modulepreload" href="js/ui/minimap.js">
+  <link rel="modulepreload" href="js/ui/pedia.js">
+  <link rel="modulepreload" href="js/ui/statePanel.js">
+  <link rel="modulepreload" href="js/ui/tooltip.js">
+  <link rel="modulepreload" href="js/ui/topbar.js">
+  <link rel="modulepreload" href="js/ui/yieldReport.js">
+  <link rel="modulepreload" href="js/world.js">
 </head>
 <body>
   <header id="topbar">
-    <div class="brand" title="United States"><span class="brand-emblem" aria-hidden="true">★</span><span class="brand-text">United States</span></div>
+    <div class="brand" title="Australia"><span class="brand-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><polygon points="12.00,0.50 21.96,6.25 21.96,17.75 12.00,23.50 2.04,17.75 2.04,6.25" fill="#120d06"/><polygon points="12.00,1.90 20.75,6.95 20.75,17.05 12.00,22.10 3.25,17.05 3.25,6.95" fill="#c9a45c"/><polygon points="12.00,5.10 17.98,8.55 17.98,15.45 12.00,18.90 6.02,15.45 6.02,8.55" fill="none" stroke="#8a6a2e" stroke-width="1.1"/><polygon points="12.00,9.50 14.17,10.75 14.17,13.25 12.00,14.50 9.83,13.25 9.83,10.75" fill="#8a6a2e"/></svg></span><span class="brand-text">Australia</span></div>
     <div id="yields" class="yields" aria-label="National yields"></div>
     <div class="spacer"></div>
     <div class="search" role="search">
       <span class="search-ic" aria-hidden="true"></span>
-      <input id="search-input" type="search" placeholder="Search cities &amp; states" autocomplete="off" spellcheck="false"
-        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search cities and states (/ or Ctrl K)">
+      <input id="search-input" type="search" placeholder="Search" autocomplete="off" spellcheck="false"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search (/ or Ctrl K)">
       <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
     <div id="turn" class="turn"></div>
     <div class="tb-buttons">
       <button id="btn-share" class="btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Share this view" title="Share: copy a link or download an image"></button>
-      <button id="btn-help" class="btn btn-icon" aria-label="Keyboard and mouse help" title="Help (?)"></button>
+      <button id="btn-help" class="btn btn-icon" aria-label="Keyboard and mouse help" title="Help (?)" data-menu-label="Help"></button>
       <button id="btn-pedia" class="btn" aria-label="Open the Almanac" title="What every number means and where it comes from"></button>
     </div>
   </header>
 
-  <canvas id="map" role="img" aria-label="Hex map of the contiguous United States"></canvas>
+  <canvas id="map" role="img" aria-label="Hex map of mainland Australia and Tasmania"></canvas>
 
   <div id="tooltip" class="tooltip" hidden></div>
   <aside id="city-panel" class="panel" hidden role="region" aria-label="Details"></aside>

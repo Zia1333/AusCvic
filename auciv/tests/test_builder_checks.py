@@ -84,6 +84,33 @@ class BuilderChecksTest(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class RegionBuilderChecksTest(unittest.TestCase):
+    """In an AU build, US-only builders' expected NOTEs (missing US inputs) collapse into one line; anything else stays."""
+
+    def lines(self, checks, region):
+        r = check.Report(quiet=True)
+        check.run_builder_checks(r, Path("."), checks, region)
+        return r.lines
+
+    def test_us_only_builder_notes_collapse_in_au(self):
+        notes = lambda wd: [("NOTE", "lens faith not built (needs interim usrc_2020)"), ("NOTE", "x (needs acs_5yr)")]
+        lines = self.lines([("lenses", notes)], "au")
+        self.assertEqual(lines, [("NOTE", "lenses: not part of the AU build yet (2 note(s) on its missing inputs or "
+                                          "output skipped)")])
+        self.assertFalse(any("usrc_2020" in m or "acs_5yr" in m for _, m in lines))
+
+    def test_real_problems_are_not_hidden(self):
+        lines = self.lines([("disasters", lambda wd: [("NOTE", "n"), ("FAIL", "stale US file in web/data")])], "au")
+        self.assertIn(("FAIL", "disasters: stale US file in web/data"), lines)
+        self.assertIn(("NOTE", "disasters: n"), lines)
+
+    def test_us_region_and_shared_builders_keep_their_lines(self):
+        self.assertIn(("NOTE", "lenses: needs usrc_2020"),
+                      self.lines([("lenses", lambda wd: [("NOTE", "needs usrc_2020")])], "us"))
+        self.assertIn(("NOTE", "world: n"), self.lines([("world", lambda wd: [("NOTE", "n")])], "au"))
+        self.assertIn(("NOTE", "demo: n"), self.lines([("demo", lambda wd: [("NOTE", "n")])], "au"))
+
+
 class CategoricalLensTest(unittest.TestCase):
     def lens(self):
         return {"id": "faith_tradition", "group": "people", "name": "Largest tradition", "icon": "l-faith", "emoji": "*",

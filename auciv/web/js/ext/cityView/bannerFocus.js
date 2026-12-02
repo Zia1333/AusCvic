@@ -44,10 +44,22 @@ export function createBannerFocus(app) {
     const t = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
     const k = t && t.a > 0 ? t.a : 1;
     pctx.setTransform(k, 0, 0, k, 0, 0);
-    const st = { cities: [], selectedCity: model.city, bannerFocus: model.city, hoverCell: -1, nation: app.data.nation, cityBadges: app.state.cityBadges };
+    const st = { cities: [], selectedCity: model.city, bannerFocus: model.city, hoverCell: -1, nation: app.data.nation, cityBadges: app.state.cityBadges, bannerBounds: app.state.bannerBounds };
     const h = drawBanners(pctx, cam, app.w, st, app.data.nation?.yields || [], app.data.nation)[0];
     return h ? { x: h.x, y: h.y, w: h.w, h: h.h } : null;
   }
 
-  return { set, focusRect };
+  // Every banner's rect this frame ({x, y, w, h, city}), laid out exactly as render/banners.js will draw them (same
+  // state, same device scale; drawn into the 1×1 probe). The map layer's pills give way to the neighbour plates.
+  function allRects(ctx, cam) {
+    if (!model) return [];
+    const t = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+    const k = t && t.a > 0 ? t.a : 1;
+    pctx.setTransform(k, 0, 0, k, 0, 0);
+    const st = { ...app.state, nation: app.data.nation };
+    return drawBanners(pctx, cam, app.w, st, app.data.nation?.yields || [], app.data.nation)
+      .map((h) => ({ x: h.x, y: h.y, w: h.w, h: h.h, city: h.city }));
+  }
+
+  return { set, focusRect, allRects };
 }

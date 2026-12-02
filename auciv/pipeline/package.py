@@ -1,7 +1,8 @@
-"""Build the deploy package: one file, usaciv.zip in the project root. It unzips to a usaciv/ folder holding the static
-site, ready to upload as /usaciv/. (dist/usaciv/ is the same folder unzipped, kept for local testing.)
+"""Build the deploy package: one file, auciv.zip in the project root. It unzips to an auciv/ folder holding the static
+site, ready to upload as /auciv/. (dist/auciv/ is the same folder unzipped, kept for local testing.)
 
-The site gets a copy of the source code as usaciv-source.zip, linked from the in-app help, so anyone can download,
+The site root also serves LICENSE and CREDITS.md next to index.html. The site gets a copy of the source code as
+auciv-source.zip, linked from the in-app help, so anyone can download,
 run and remix it. Both zips are deterministic (sorted entries, fixed timestamps), so rebuilding from unchanged files
 gives byte-identical archives.
 """
@@ -14,16 +15,18 @@ from pathlib import Path
 
 from .core.paths import ROOT, WEB
 
-NAME = "usaciv"
+NAME = "auciv"
 DIST = ROOT / "dist"
 SITE = DIST / NAME
 SOURCE_ZIP = f"{NAME}-source.zip"
 
 # What goes into the source zip (relative to ROOT). Downloads, caches and build output are left out: anyone can
 # recreate them with `uv run python -m pipeline all`.
-SOURCE_ITEMS = ["README.md", "LICENSE", "pyproject.toml", "uv.lock", ".gitignore", "docs", "pipeline", "tests", "web"]
+SOURCE_ITEMS = ["README.md", "LICENSE", "CREDITS.md", "pyproject.toml", "uv.lock", ".gitignore", "docs", "pipeline", "tests", "web"]
 SKIP_NAMES = {"__pycache__", ".DS_Store"}
 SKIP_SUFFIXES = {".pyc", ".part"}
+# Served at the site root next to index.html as well (/LICENSE, /CREDITS.md), not only inside the source zip.
+SITE_ROOT_ITEMS = ["LICENSE", "CREDITS.md"]
 # Dev-only pages (art gallery, trailer maker) ship in the source zip but not on the public site.
 SITE_SKIP_DIRS = {"dev"}
 
@@ -73,6 +76,14 @@ def cmd_package() -> None:
         shutil.copy2(f, dst)
         n_site += 1
 
+    # The licence and the data credits at the site root, so the live site serves /LICENSE and /CREDITS.md.
+    missing = [n for n in SITE_ROOT_ITEMS if not (ROOT / n).is_file()]
+    if missing:
+        raise SystemExit(f"{', '.join(missing)} missing in {ROOT} (CREDITS.md: run `uv run python -m pipeline credits`)")
+    for n in SITE_ROOT_ITEMS:
+        shutil.copy2(ROOT / n, SITE / n)
+        n_site += 1
+
     # 2. The source code, served next to the site.
     src_files = list(_files(ROOT, SOURCE_ITEMS))
     src_size = _zip(SITE / SOURCE_ZIP, src_files, ROOT, NAME)
@@ -81,6 +92,10 @@ def cmd_package() -> None:
     bundle = ROOT / f"{NAME}.zip"
     site_size = _zip(bundle, _files(SITE, ["."]), SITE, NAME)
     (DIST / f"{NAME}-site.zip").unlink(missing_ok=True)  # older layout
+    # Outputs under the usaciv names this fork used to write (never the reference copy, which lives elsewhere).
+    (ROOT / "usaciv.zip").unlink(missing_ok=True)
+    if (DIST / "usaciv").is_dir():
+        shutil.rmtree(DIST / "usaciv")
 
     mb = lambda b: f"{b / 1e6:.1f} MB"
     print(f"{bundle.name}  ({mb(site_size)})  ← upload this: it unzips to {NAME}/ ({n_site} site files + {SOURCE_ZIP})")

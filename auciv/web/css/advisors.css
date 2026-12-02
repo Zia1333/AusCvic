@@ -47,6 +47,9 @@
   border: 1px solid rgba(201,164,92,.3); color: var(--ink); transition: border-color .15s, transform .15s;
 }
 .adv-card:hover, .adv-card:focus-visible { border-color: var(--adv); transform: translateX(2px); }
+/* an advisor whose data comes in a later milestone (AU): shown, dimmed, not a button */
+.adv-card.later { opacity: .55; cursor: default; filter: saturate(.4); }
+.adv-card.later:hover { border-color: var(--line); transform: none; }
 .adv-card .t { display: flex; flex-direction: column; min-width: 0; }
 .adv-card .r { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim); }
 .adv-card b { font-family: var(--serif); font-weight: normal; font-size: 17px; color: var(--gold-bright); letter-spacing: .03em; }
@@ -83,12 +86,16 @@
   font-size: 10px; line-height: 1.25; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); overflow-wrap: anywhere;
 }
 .adv-tile b { display: block; font-family: var(--serif); font-size: 19px; font-weight: normal; color: var(--tc); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A tile tinted with a data colour (e.g. Land's forest green) lightens its figure to keep WCAG AA (4.5:1) on the panel. */
+/* A tile whose figure is a name (Economy's top industry) wraps it in full instead of cutting it short. */
+.adv-tile.wrap b { white-space: normal; font-size: 14.5px; line-height: 1.2; overflow-wrap: anywhere; }
+.adv-tile.tinted b { color: color-mix(in srgb, var(--tc) 72%, #fff); }
 .adv-tile.long b { font-size: 15px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* the subtitle carries the source and caveat, so it wraps (up to 3 lines; full text in the title tooltip) */
 .adv-tile .s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 10.5px; line-height: 1.3; color: var(--ink-dim); overflow-wrap: break-word; }
 
 /* ---------- controls ---------- */
-.adv-seg { display: inline-flex; border: 1px solid rgba(201,164,92,.5); border-radius: 4px; overflow: hidden; flex: none; }
+.adv-seg { display: inline-flex; border: 1px solid rgba(201,164,92,.5); border-radius: 4px; overflow: hidden; flex: none; max-width: 100%; flex-wrap: wrap; }
 .adv-seg button {
   border: none; background: rgba(0,0,0,.25); color: var(--ink-dim); padding: 3px 9px; cursor: pointer; font-size: 12px;
   border-right: 1px solid rgba(201,164,92,.3);
@@ -236,7 +243,7 @@
   background: rgba(10,15,22,.96); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); box-shadow: 0 4px 12px rgba(0,0,0,.5);
 }
 .adv-ptip b { color: var(--gold-bright); font-weight: 600; }
-.adv-shint { text-align: right; margin-top: 1px; font-size: 10px; color: rgba(232,220,192,.5); pointer-events: none; } /* under the plot, clear of guide labels */
+.adv-shint { text-align: right; margin-top: 1px; font-size: 11px; color: rgba(232,220,192,.66); pointer-events: none; } /* under the plot, clear of guide labels */
 
 /* ---------- table ---------- */
 .adv-table { --cols: 1fr; margin: 4px 0; font-size: 12px; }
@@ -285,7 +292,7 @@
 .adv-sources ul { margin: 0 0 6px; padding-left: 16px; }
 .adv-sources li { margin: 2px 0; }
 .adv-sources b { color: var(--ink); font-weight: 600; }
-.adv-sources .v { color: var(--ink-dim); white-space: nowrap; }
+.adv-sources .v { color: var(--ink-dim); overflow-wrap: anywhere; }
 .adv-caveats li::marker { color: var(--gold); }
 
 /* ---------- explorer ---------- */
@@ -400,3 +407,8 @@ body.adv-tip-on #tooltip { display: none !important; }
 .adv-olist li { margin: 2px 0; }
 .adv-olist b { font-weight: 600; color: var(--ink); }
 .adv-cols-chart svg { height: 110px; }
+
+/* Phones: in-panel controls at least 36 px tall (44 px hit areas would overlap their neighbours). */
+@media (max-width: 700px) {
+  .adv-seg button, .adv-mini, .adv-chip, .adv-tsearch input, .adv-select select { min-height: 36px; }
+}

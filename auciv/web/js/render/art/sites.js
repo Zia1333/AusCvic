@@ -3,12 +3,17 @@
 // All original art drawn in code; painted once per (kind, size bucket) into sprites (render/art/sprites.js) and
 // stamped into the CACHED static map by ext/layers/ (never per frame).
 //
-//   FORT_KINDS, fortKind(component) → "army" | "navy" | "air" | "marines" | "guard" | "air_guard" | "reserve" | "other"
+//   FORT_KINDS, fortKind(component) → "army" | "navy" | "air" | "marines" | "guard" | "air_guard" | "reserve" | "joint" | "other"
 //   drawFort(ctx, kind, x, y, size, {tier, joint, muted, coastal})   size = glyph width in ctx user units
+//   drawBaseCluster(ctx, kind, x, y, size), drawCountBadge(ctx, x, y, text)   AU base clusters (3+ bases in a hex)
+//   drawReefRibbon(ctx, cells, grid, vp, o)                     the Great Barrier Reef's offshore patches (§5.3)
+//   AU_BASE_KINDS, drawBaseAU(ctx, kind, x, y, size)              AU M4 defence base: one generic glyph per base by
+//                                                                 branch (army, navy, air, joint); no weapons, craft,
+//                                                                 insignia or roundels
 //   drawRestricted(ctx, hatch, vp, o)                            hatched hexes + dashed boundary (see prepareCellSet)
 //   prepareCellSet(w, cells) → {path: Path2D, edges: Path2D, bbox}   hex area and its outer boundary, world km
 //   drawProtected(ctx, set, vp, o)                               protected land: soft green wash + dotted boundary
-//   WONDER_KINDS, WONDER_MOTIFS, MOTIF_LABELS, drawWonder(ctx, kind, x, y, size, {rank, motif, variant})
+//   WONDER_KINDS, WONDER_MOTIFS, AU_MOTIFS, MOTIF_LABELS, drawWonder(ctx, kind, x, y, size, {rank, motif, variant})
 //   drawPlaque(ctx, text, x, y, {kind, sub, scale})              screen-space name plate (css px)
 import { bucketPx, deviceScale, getSprite, drawSprite, makePattern } from "./sprites.js";
 
@@ -69,6 +74,7 @@ export const FORT_KINDS = {
   guard: { name: "Army National Guard", wall: "#a8a28c", accent: "#6a6a52", flag: "#cfc3a0", pad: "rgba(110,110,84,.55)" },
   air_guard: { name: "Air National Guard", wall: "#aeb0b2", accent: "#5a6a7a", flag: "#b9c8d8", pad: "rgba(90,106,122,.55)" },
   reserve: { name: "Reserve", wall: "#a49e92", accent: "#6a6258", flag: "#d8cfba", pad: "rgba(106,98,88,.5)" },
+  joint: { name: "Joint", wall: "#b4ab98", accent: "#5a5f6e", flag: "#e6c46a", pad: "rgba(96,92,110,.55)" },
   other: { name: "Defense agency", wall: "#a2a2a2", accent: "#4a4a5a", flag: "#d0d0d0", pad: "rgba(74,74,90,.5)" },
 };
 
@@ -82,6 +88,7 @@ export function fortKind(component) {
     case "army_guard": return "guard";
     case "air_guard": return "air_guard";
     case "army_reserve": case "navy_reserve": case "air_force_reserve": case "marine_reserve": return "reserve";
+    case "joint": return "joint"; // AU M4: a base Defence describes as shared by the services
     default: return "other";
   }
 }
@@ -97,6 +104,303 @@ export function drawFort(ctx, kind, x, y, size, { tier = "base", joint = false, 
   const sea = kind === "navy" && coastal && !air ? 1 : 0;
   const key = `site:fort:${kind}:${tier}:${joint ? 1 : 0}:${muted ? 1 : 0}:${sea}:${air}`;
   stamp(ctx, key, x, y, size, { x0: -1.25, y0: -1.35, x1: 1.25, y1: 1.15 }, (g, upx) => paintFort(g, upx, kind, tier, joint, muted, !!sea, !!air));
+}
+
+// --- AU defence bases (M4) -----------------------------------------------------------------------------------------
+//
+// DATA_CONTRACTS.md "AU M4" military.json: only that a base exists and which service it belongs to. So each base is one
+// neutral, generic glyph: a fenced compound on a tinted ground pad with a low gabled office and a bare flagpole, and
+// one plain civil cue for the branch. Nothing implies a unit, capability or size: no weapons, vehicles, ships or
+// aircraft, no flags, roundels, badges or other insignia (STYLE_AU §0.3, the user's M4 decision).
+//   army  = two rows of barrack blocks around a parade square (olive)
+//   navy  = a wharf on a strip of water with bollards (navy blue)
+//   air   = a runway strip, an arched hangar and a windsock (sky blue)
+//   joint = a gold-ringed pad with a central office and a three-band service key (olive, navy, sky)
+export const AU_BASE_KINDS = {
+  army: { name: "Army base", pad: "rgba(96,108,58,.75)", roof: "#5f6b3a", wall: "#d9cfb4" },
+  navy: { name: "Navy base", pad: "rgba(34,64,106,.62)", roof: "#2b4a74", wall: "#dcd8cc" },
+  // slate, matching the Military charts' Air Force tone (#8a9bb0), so Navy and Air Force are not both blue
+  air: { name: "Air Force base", pad: "rgba(110,124,142,.55)", roof: "#8a9bb0", wall: "#d8dce0" },
+  joint: { name: "Joint base", pad: "rgba(96,92,110,.6)", roof: "#5a5f6e", wall: "#ddd4c0" },
+};
+const AU_BASE_BOX = { x0: -1.25, y0: -1.3, x1: 1.25, y1: 1.15 };
+
+/**
+ * An AU defence base glyph; kind = fortKind(component) ("army" | "navy" | "air" | "joint"; anything else → joint).
+ * inland (Navy only): a paved yard in place of the water strip and wharf, for a base drawn on a hex with no water.
+ */
+export function drawBaseAU(ctx, kind, x, y, size, { inland = false } = {}) {
+  const k = Object.hasOwn(AU_BASE_KINDS, kind) ? kind : "joint";
+  const dry = k === "navy" && inland;
+  stamp(ctx, `site:aubase:${k}${dry ? ":dry" : ""}`, x, y, size, AU_BASE_BOX, (g, upx) => paintBaseAU(g, upx, k, dry));
+}
+
+function gabled(g, upx, x, y, w, h, roof, wall) {
+  // a low building seen from the front-left: wall box and a pitched roof
+  g.fillStyle = wall;
+  g.beginPath();
+  g.rect(x, y - h, w, h);
+  g.fill();
+  ink(g, upx, 0.9);
+  g.fillStyle = roof;
+  g.beginPath();
+  g.moveTo(x - 0.04, y - h); g.lineTo(x + w * 0.5, y - h - 0.16); g.lineTo(x + w + 0.04, y - h); g.closePath();
+  g.fill();
+  ink(g, upx, 0.9);
+}
+
+function paintBaseAU(g, upx, kind, dry = false) {
+  const pal = AU_BASE_KINDS[kind];
+  groundShadow(g, 0.62, 1.0, 0.26);
+  // tinted ground pad so the base reads on any terrain
+  g.beginPath();
+  g.ellipse(0, 0.38, 1.06, 0.48, 0, 0, TAU);
+  g.fillStyle = pal.pad;
+  g.fill();
+  ink(g, upx, 0.9, "rgba(30,20,10,.55)");
+  if (kind === "joint") {
+    g.beginPath();
+    g.ellipse(0, 0.4, 1.1, 0.5, 0, 0, TAU);
+    g.lineWidth = Math.max(1.6 / upx, 0.1);
+    g.strokeStyle = "#e6c46a";
+    g.stroke();
+    ink(g, upx, 0.7, "rgba(80,56,10,.8)");
+  }
+  // the compound: a pale yard inside a fence (dashed line)
+  g.beginPath();
+  g.moveTo(-0.86, 0.36); g.lineTo(-0.5, 0.02); g.lineTo(0.82, 0.02); g.lineTo(0.86, 0.36); g.lineTo(0.5, 0.72); g.lineTo(-0.82, 0.72); g.closePath();
+  g.fillStyle = "rgba(226,214,184,.82)";
+  g.fill();
+  g.setLineDash([0.07, 0.05]);
+  ink(g, upx, 0.9, "rgba(40,32,20,.8)");
+  g.setLineDash([]);
+
+  if (kind === "army") {
+    // a parade square between two rows of barrack blocks
+    g.fillStyle = "#b9a878";
+    g.beginPath(); g.rect(-0.3, 0.3, 0.6, 0.22); g.fill(); ink(g, upx, 0.7, "rgba(40,32,20,.6)");
+    for (const bx of [-0.66, -0.28, 0.1]) gabled(g, upx, bx, 0.22, 0.32, 0.16, pal.roof, pal.wall);
+    for (const bx of [-0.58, 0.42]) gabled(g, upx, bx, 0.62, 0.28, 0.14, pal.roof, pal.wall);
+  } else if (kind === "navy") {
+    if (dry) {
+      // inland: a paved yard in front with a row of bollards, no water and no wharf
+      g.fillStyle = "#9a978e";
+      g.beginPath();
+      g.moveTo(-0.9, 0.6); g.lineTo(0.9, 0.6); g.lineTo(0.8, 0.86); g.lineTo(-0.8, 0.86); g.closePath();
+      g.fill();
+      ink(g, upx, 0.7, "rgba(40,32,20,.6)");
+      g.fillStyle = "#2a2520";
+      for (const bx of [-0.4, -0.1, 0.2, 0.5]) { g.beginPath(); g.arc(bx, 0.73, 0.04, 0, TAU); g.fill(); }
+      gabled(g, upx, -0.7, 0.42, 0.5, 0.24, pal.roof, pal.wall);
+      gabled(g, upx, 0.12, 0.34, 0.38, 0.18, pal.roof, pal.wall);
+    } else {
+    // a strip of water in front with a wharf and bollards
+    g.fillStyle = "#3f7fa6";
+    g.beginPath();
+    g.moveTo(-1.1, 0.62); g.lineTo(1.1, 0.62); g.lineTo(1.0, 0.98); g.lineTo(-1.0, 0.98); g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(230,240,245,.55)";
+    g.lineWidth = Math.max(0.8 / upx, 0.03);
+    g.beginPath(); g.moveTo(-0.7, 0.82); g.quadraticCurveTo(-0.45, 0.76, -0.2, 0.82); g.moveTo(0.3, 0.88); g.quadraticCurveTo(0.55, 0.82, 0.8, 0.88); g.stroke();
+    // the wharf: a timber deck out over the water
+    g.fillStyle = "#8a6e4a";
+    g.beginPath(); g.rect(-0.12, 0.5, 0.9, 0.2); g.fill(); ink(g, upx, 0.9);
+    g.fillStyle = "#2a2520";
+    for (const bx of [0.02, 0.32, 0.62]) { g.beginPath(); g.arc(bx, 0.6, 0.045, 0, TAU); g.fill(); }
+    gabled(g, upx, -0.7, 0.42, 0.5, 0.24, pal.roof, pal.wall);
+    gabled(g, upx, 0.12, 0.34, 0.38, 0.18, pal.roof, pal.wall);
+    }
+  } else if (kind === "air") {
+    // a runway strip (centre dashes), an arched hangar and a windsock
+    g.save();
+    g.translate(0.08, 0.5);
+    g.rotate(-0.16);
+    g.fillStyle = "#5a5d62";
+    g.beginPath(); g.rect(-0.95, -0.09, 1.9, 0.18); g.fill(); ink(g, upx, 0.8);
+    g.strokeStyle = "#f2efe4";
+    g.lineWidth = Math.max(0.9 / upx, 0.03);
+    g.setLineDash([0.12, 0.09]);
+    g.beginPath(); g.moveTo(-0.8, 0); g.lineTo(0.8, 0); g.stroke();
+    g.setLineDash([]);
+    g.restore();
+    g.fillStyle = pal.wall;
+    g.beginPath();
+    g.moveTo(-0.62, 0.3); g.lineTo(-0.62, 0.12); g.bezierCurveTo(-0.58, -0.28, 0.06, -0.28, 0.1, 0.12); g.lineTo(0.1, 0.3); g.closePath();
+    g.fill();
+    ink(g, upx, 1);
+    g.fillStyle = pal.roof;
+    g.beginPath(); g.rect(-0.44, 0.12, 0.36, 0.18); g.fill();
+    // windsock: a pole and a striped cone, blowing east
+    g.strokeStyle = "#3a2c1c";
+    g.lineWidth = Math.max(1 / upx, 0.04);
+    g.beginPath(); g.moveTo(0.5, 0.3); g.lineTo(0.5, -0.32); g.stroke();
+    const cone = (x0, x1, h0, h1, col) => {
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(x0, -0.3 - h0); g.lineTo(x1, -0.27 - h1); g.lineTo(x1, -0.27 + h1); g.lineTo(x0, -0.3 + h0); g.closePath(); g.fill();
+    };
+    cone(0.5, 0.64, 0.1, 0.085, "#e8742e");
+    cone(0.64, 0.78, 0.085, 0.07, "#f4efe4");
+    cone(0.78, 0.9, 0.07, 0.055, "#e8742e");
+    g.beginPath(); g.moveTo(0.5, -0.4); g.lineTo(0.9, -0.325); g.lineTo(0.9, -0.215); g.lineTo(0.5, -0.2); g.closePath();
+    ink(g, upx, 0.8);
+  } else {
+    // joint: a central office and a three-band key of the services (olive, navy, sky), no emblem
+    gabled(g, upx, -0.42, 0.5, 0.84, 0.3, pal.roof, pal.wall);
+    g.fillStyle = "#3a3a44";
+    for (let c = 0; c < 4; c++) g.fillRect(-0.32 + c * 0.2, 0.32, 0.1, 0.08);
+    const bands = [AU_BASE_KINDS.army.roof, AU_BASE_KINDS.navy.roof, AU_BASE_KINDS.air.roof];
+    bands.forEach((col, j) => {
+      g.fillStyle = col;
+      g.beginPath(); g.rect(-0.36 + j * 0.24, 0.56, 0.22, 0.1); g.fill();
+    });
+    g.beginPath(); g.rect(-0.36, 0.56, 0.7, 0.1); ink(g, upx, 0.7);
+  }
+  // a bare flagpole by the office (no flag: STYLE_AU §5.4 government buildings)
+  const fx = kind === "navy" ? -0.45 : kind === "air" ? -0.82 : kind === "joint" ? 0 : 0.62;
+  const fy = kind === "joint" ? 0.04 : kind === "navy" ? 0.16 : kind === "air" ? 0.34 : 0.2;
+  g.strokeStyle = "#3a2c1c";
+  g.lineWidth = Math.max(1 / upx, 0.04);
+  g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - (kind === "joint" ? 0.72 : 0.6)); g.stroke();
+  g.fillStyle = "#e6c46a";
+  g.beginPath(); g.arc(fx, fy - (kind === "joint" ? 0.74 : 0.62), 0.045, 0, TAU); g.fill();
+}
+
+// --- AU defence base clusters (M4 art review) --------------------------------------------------------------------
+// Three or more bases in one hex draw as one neutral compound (a low office and a bare flagpole) on a plain plinth.
+// The plinth's rim is Joint gold when the branches are mixed, else that branch's tone. A count badge ("×6") and one ≈
+// chip are drawn by the layer in screen space (drawCountBadge, drawApproxChip).
+const CLUSTER_RIM = { army: "#5f6b3a", navy: "#2b4a74", air: "#8a9bb0", joint: "#e6c46a" };
+
+/** A base cluster glyph; kind = the members' one fort kind, or "joint" when mixed. size = glyph width (user units). */
+export function drawBaseCluster(ctx, kind, x, y, size) {
+  const k = Object.hasOwn(CLUSTER_RIM, kind) ? kind : "joint";
+  stamp(ctx, `site:aucluster:${k}`, x, y, size, AU_BASE_BOX, (g, upx) => paintBaseCluster(g, upx, CLUSTER_RIM[k]));
+}
+
+function paintBaseCluster(g, upx, rim) {
+  groundShadow(g, 0.66, 1.0, 0.26);
+  // plinth: a low stone drum with its rim in the branch tone
+  g.beginPath();
+  g.ellipse(0, 0.5, 1.0, 0.42, 0, 0, TAU);
+  g.fillStyle = "#8f8778";
+  g.fill();
+  g.beginPath();
+  g.ellipse(0, 0.4, 1.0, 0.42, 0, 0, TAU);
+  g.fillStyle = "#c9c0ac";
+  g.fill();
+  g.lineWidth = Math.max(2.2 / upx, 0.13);
+  g.strokeStyle = rim;
+  g.stroke();
+  ink(g, upx, 0.8, "rgba(30,20,10,.6)");
+  // a low office: two gabled wings either side of a taller centre block
+  const wall = "#e2dacb", roof = "#6a6a74";
+  for (const [bx, bw, bh] of [[-0.62, 0.42, 0.22], [0.2, 0.42, 0.22]]) {
+    g.fillStyle = wall;
+    g.beginPath(); g.rect(bx, 0.5 - bh, bw, bh); g.fill(); ink(g, upx, 0.9);
+    g.fillStyle = roof;
+    g.beginPath(); g.moveTo(bx - 0.03, 0.5 - bh); g.lineTo(bx + bw / 2, 0.5 - bh - 0.12); g.lineTo(bx + bw + 0.03, 0.5 - bh); g.closePath(); g.fill(); ink(g, upx, 0.8);
+  }
+  g.fillStyle = wall;
+  g.beginPath(); g.rect(-0.22, 0.14, 0.44, 0.36); g.fill(); ink(g, upx, 0.9);
+  g.fillStyle = roof;
+  g.beginPath(); g.moveTo(-0.26, 0.14); g.lineTo(0, -0.04); g.lineTo(0.26, 0.14); g.closePath(); g.fill(); ink(g, upx, 0.8);
+  g.fillStyle = "#3a3a44";
+  for (let c = 0; c < 3; c++) g.fillRect(-0.15 + c * 0.11, 0.26, 0.06, 0.07);
+  // a bare flagpole (no flag)
+  g.strokeStyle = "#3a2c1c";
+  g.lineWidth = Math.max(1 / upx, 0.04);
+  g.beginPath(); g.moveTo(0.66, 0.46); g.lineTo(0.66, -0.42); g.stroke();
+  g.fillStyle = "#e6c46a";
+  g.beginPath(); g.arc(0.66, -0.44, 0.045, 0, TAU); g.fill();
+}
+
+/** The cluster's count badge, "×6" (screen units, css px): gold sans 9 px on a dark ink pill; (x, y) = its centre. */
+export function drawCountBadge(ctx, x, y, text) {
+  ctx.save();
+  ctx.font = "600 9px -apple-system, \"Helvetica Neue\", \"Segoe UI\", system-ui, sans-serif";
+  const w = Math.ceil(ctx.measureText(text).width) + 8, h = 13;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+  ctx.fillStyle = "rgba(22,16,8,.92)";
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(201,164,92,.9)";
+  ctx.stroke();
+  ctx.fillStyle = "#ecd08e";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + 0.5);
+  ctx.restore();
+}
+
+// --- AU Great Barrier Reef ribbon (STYLE_AU §5.3) ------------------------------------------------------------------
+/**
+ * Turquoise reef patches (#4fc0c0 over the coast water) with pale sand cays in the Queensland shelf's water hexes,
+ * denser further out (the outer reef). cells = [{cell, ring}] (ring = hexes from the coast). World transform. At the
+ * far tier each hex is one dot, so the reef reads as a dotted turquoise ribbon offshore.
+ */
+export function drawReefRibbon(ctx, cells, grid, vp, o) {
+  if (!cells?.length) return;
+  const R = grid.R, pad = 2 * R;
+  const far = o.Rpx < 10;
+  ctx.save();
+  for (const { cell, ring } of cells) {
+    const cx = grid.cx(cell), cy = grid.cy(cell);
+    if (cx < vp.x0 - pad || cx > vp.x1 + pad || cy < vp.y0 - pad || cy > vp.y1 + pad) continue;
+    let h = (cell * 2654435761) >>> 0;
+    const rnd = () => ((h = (Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9) >>> 0) / 4294967296);
+    if (far) {
+      if (ring > 4) continue;
+      ctx.beginPath();
+      ctx.arc(cx + (rnd() - 0.5) * 0.4 * R, cy + (rnd() - 0.5) * 0.4 * R, 0.2 * R, 0, TAU);
+      ctx.fillStyle = "rgba(79,192,192,.8)";
+      ctx.fill();
+      continue;
+    }
+    const n = ring <= 1 ? 1 : ring <= 4 ? 3 : 1;
+    for (let k = 0; k < n; k++) {
+      const px = cx + (rnd() - 0.5) * 1.3 * R, py = cy + (rnd() - 0.5) * 1.1 * R;
+      const rx = (0.16 + 0.16 * rnd()) * R, ry = rx * (0.45 + 0.3 * rnd()), rot = rnd() * Math.PI;
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx * 1.25, ry * 1.4, rot, 0, TAU);
+      ctx.fillStyle = "rgba(120,214,206,.35)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, rot, 0, TAU);
+      ctx.fillStyle = "rgba(79,192,192,.85)";
+      ctx.fill();
+      if (rnd() < 0.35) {
+        // a sand cay
+        ctx.beginPath();
+        ctx.ellipse(px + rx * 0.2, py, rx * 0.32, ry * 0.4, rot, 0, TAU);
+        ctx.fillStyle = "#efe6c8";
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** A small parchment chip with "≈" (screen units, css px): the site stands at an approximate (gazetteer) point. */
+export function drawApproxChip(ctx, x, y, size) {
+  stamp(ctx, "site:approx", x, y, size, { x0: -1.15, y0: -1.15, x1: 1.15, y1: 1.15 }, (g, upx) => {
+    g.beginPath();
+    g.arc(0, 0, 0.92, 0, TAU);
+    g.fillStyle = "#f3e6c4";
+    g.fill();
+    ink(g, upx, 1.1, "rgba(40,28,12,.85)");
+    g.strokeStyle = "#3a2a14";
+    g.lineWidth = Math.max(1.3 / upx, 0.13);
+    g.lineCap = "round";
+    g.beginPath();
+    for (const dy of [-0.2, 0.2]) {
+      g.moveTo(-0.5, dy + 0.04);
+      g.bezierCurveTo(-0.25, dy - 0.22, 0.0, dy + 0.22, 0.25, dy - 0.02);
+      g.quadraticCurveTo(0.38, dy - 0.12, 0.5, dy - 0.06);
+    }
+    g.stroke();
+    g.lineCap = "butt";
+  });
 }
 
 /** True when a military.json installation name is an air station or airfield (NAS, MCAS, outlying field …). */
@@ -128,7 +432,7 @@ function paintFort(g, upx, kind, tier, joint, muted, sea, air = false) {
   g.save();
   g.scale(k, k);
   if (air) paintAirBase(g, upx / k, pal, tier, "anchor");
-  else if (kind === "army" || kind === "other") paintStarFort(g, upx / k, pal, tier);
+  else if (kind === "army" || kind === "other" || kind === "joint") paintStarFort(g, upx / k, pal, tier);
   else if (kind === "navy") paintNavalFort(g, upx / k, pal, tier, sea);
   else if (kind === "air" || kind === "air_guard") paintAirBase(g, upx / k, pal, tier);
   else if (kind === "marines") paintPalisade(g, upx / k, pal, tier, true);
@@ -470,6 +774,9 @@ export const WONDER_KINDS = {
   natural: { name: "Natural wonder", ring: "#8fd07a", base: "#3f6a34", icon: "w-park" },
   university: { name: "Great university", ring: "#8fb8ec", base: "#2c4a78", icon: "w-university" },
   landmark: { name: "Landmark", ring: "#ecc46a", base: "#6a4a1c", icon: "w-landmark" },
+  // AU M3 (wonders.json `kind` = the UNESCO World Heritage category: natural | cultural | mixed)
+  cultural: { name: "Cultural wonder", ring: "#e39a6a", base: "#6e3a26", icon: "w-landmark" },
+  mixed: { name: "Natural and cultural wonder", ring: "#7ccfc0", base: "#2f5f58", icon: "w-park" },
 };
 
 /**
@@ -480,15 +787,30 @@ export const WONDER_MOTIFS = {
   natural: ["peak", "canyon", "forest", "desert", "geyser", "coast", "bridge", "dam", "arch", "obelisk"],
   university: ["hall", "redhall", "spire"],
   landmark: ["statue", "mission", "gantry", "mound", "adobe", "ballpark", "brickhall", "rotunda", "carved", "quarter", "flight", "spike", "dam", "obelisk", "arch", "memorial"],
+  // AU M3: the World Heritage motif keys (DATA_CONTRACTS "AU M3" wonders.json `motif`), by the kind that uses them.
+  cultural: ["concert_hall", "gaol", "hall", "country"],
+  mixed: ["country"],
 };
+/**
+ * The AU motif keys (wonders.json `motif`). Generic landscapes and buildings, never a portrait of a named place.
+ * `country` is the plain, non-depictive emblem every First Nations property gets (DATA_CONTRACTS "AU M3", respect
+ * rule): a plain tablet with a neutral horizon band. It shows no place, landform, rock art or art style.
+ */
+export const AU_MOTIFS = ["reef", "bay", "rainforest", "ranges", "sand_island", "fossil", "island", "hall", "concert_hall", "gaol", "country"];
 export const MOTIF_LABELS = {
   peak: "Snow peak", canyon: "Canyon", forest: "Forest", desert: "Desert", geyser: "Hot springs & geysers", coast: "Coast & lighthouse",
   bridge: "Bridge", dam: "Dam", arch: "Steel arch", obelisk: "Obelisk", hall: "Domed hall", redhall: "Domed hall (red)",
   spire: "Bell tower", statue: "Statue", mission: "Mission", gantry: "Launch tower", mound: "Earth mound", adobe: "Pueblo",
   ballpark: "Ballpark", brickhall: "Brick hall", rotunda: "Rotunda", carved: "Carved mountain", quarter: "Old quarter",
   flight: "First flight", spike: "Golden spike", memorial: "Memorial arch",
+  reef: "Reef", bay: "Bay", rainforest: "Rainforest", ranges: "Ranges", sand_island: "Sand island", fossil: "Fossil beds",
+  island: "Island", concert_hall: "Concert hall", gaol: "Stone gaol", country: "Plain emblem (not depicted)",
 };
-const FALLBACK = { natural: ["peak", "forest", "canyon"], university: ["hall", "redhall", "spire"], landmark: ["obelisk", "memorial", "rotunda"] };
+const FALLBACK = {
+  natural: ["peak", "forest", "canyon"], university: ["hall", "redhall", "spire"], landmark: ["obelisk", "memorial", "rotunda"],
+  // A cultural or mixed property without a known motif gets the plain emblem: nothing is depicted by guesswork.
+  cultural: ["country", "country", "country"], mixed: ["country", "country", "country"],
+};
 
 /**
  * A wonder tile: a raised round plinth with a gold rim (the wonder "seal"), and the wonder itself on top, drawn from
@@ -499,6 +821,21 @@ export function drawWonder(ctx, kind, x, y, size, { variant = 0, rank = null, mo
   const mo = motif && MOTIF_LABELS[motif] ? motif : fb[((variant % 3) + 3) % 3];
   const top = rank != null && rank <= 3 ? 1 : 0;
   stamp(ctx, `site:wonder:${kind}:${mo}:${top}`, x, y, size, { x0: -1.2, y0: -1.45, x1: 1.2, y1: 1.1 }, (g, upx) => paintWonder(g, upx, kind, mo, top));
+}
+
+function slab(g, upx, pal) {
+  // a soft ground shadow, then a low flat slab: a dark front face, a lighter top strip, a straight kind-coloured edge
+  g.fillStyle = "rgba(18,12,4,.28)";
+  g.fillRect(-0.98, 0.5, 1.96, 0.1);
+  g.beginPath(); g.rect(-0.92, 0.36, 1.84, 0.16);
+  g.fillStyle = "#5a4a32"; g.fill();
+  ink(g, upx, 1);
+  g.beginPath(); g.rect(-0.92, 0.26, 1.84, 0.1);
+  g.fillStyle = pal.base; g.fill();
+  ink(g, upx, 0.8);
+  g.strokeStyle = pal.ring;
+  g.lineWidth = Math.max(1.2 / upx, 0.04);
+  g.beginPath(); g.moveTo(-0.9, 0.36); g.lineTo(0.9, 0.36); g.stroke();
 }
 
 function plinth(g, upx, pal, top) {
@@ -524,7 +861,10 @@ function plinth(g, upx, pal, top) {
 
 function paintWonder(g, upx, kind, motif, top) {
   const pal = WONDER_KINDS[kind] || WONDER_KINDS.landmark;
-  plinth(g, upx, pal, top);
+  // The plain `country` emblem stands on a flat rectangular slab, not the round plinth: the plinth's oval, gold rim
+  // and shadow ring read as concentric ovals, which the respect rule (STYLE_AU 5.3) keeps away from these properties.
+  if (motif === "country") slab(g, upx, pal);
+  else plinth(g, upx, pal, top);
   (MOTIF_PAINT[motif] || MOTIF_PAINT.obelisk)(g, upx);
   if (top) {
     // a small gold star for the top three of a rule
@@ -1251,7 +1591,350 @@ function paintSpike(g, upx) {
   g.fillRect(0.32, -0.96, 0.03, 0.9);
 }
 
+// --- AU World Heritage motifs (M3) ------------------------------------------------------------------------------------
+// Generic, original pictures of a kind of landscape or building, drawn on the plinth like the US motifs. None of them
+// is a likeness of a named place: no particular reef, bay, range or building, and nothing from Aboriginal or Torres
+// Strait Islander art, sacred sites or rock art (see `country`).
+
+/** Sea on the plinth top: water() with a turquoise shallows tint. */
+function shallows(g, upx, y0) {
+  water(g, upx, y0);
+  g.save();
+  g.beginPath();
+  g.ellipse(0, 0.36, 0.96, 0.33, 0, 0, TAU);
+  g.clip();
+  g.fillStyle = "rgba(79,192,192,.45)";
+  g.beginPath(); g.ellipse(-0.1, 0.34, 0.7, 0.16, 0, 0, TAU); g.fill();
+  g.restore();
+}
+
+function paintReef(g, upx) {
+  // clear shallows with coral heads breaking the surface: a branching coral, a round coral and a fan; one fish
+  shallows(g, upx, -0.02);
+  g.fillStyle = "rgba(242,232,190,.85)"; // a pale sand cay
+  g.beginPath(); g.ellipse(0.58, 0.46, 0.22, 0.06, 0, 0, TAU); g.fill();
+  // branching coral
+  g.lineCap = "round";
+  g.strokeStyle = "#e0785e";
+  g.lineWidth = Math.max(1.6 / upx, 0.09);
+  g.beginPath();
+  g.moveTo(-0.42, 0.3); g.lineTo(-0.42, -0.46);
+  g.moveTo(-0.42, -0.04); g.quadraticCurveTo(-0.7, -0.12, -0.7, -0.5);
+  g.moveTo(-0.42, -0.2); g.quadraticCurveTo(-0.16, -0.26, -0.16, -0.66);
+  g.moveTo(-0.7, -0.3); g.lineTo(-0.84, -0.48);
+  g.moveTo(-0.16, -0.44); g.lineTo(-0.02, -0.58);
+  g.stroke();
+  g.strokeStyle = "#f2a88a";
+  g.lineWidth = Math.max(0.8 / upx, 0.035);
+  g.stroke();
+  // round coral head
+  g.beginPath(); g.arc(0.22, 0.2, 0.3, Math.PI, 0); g.closePath();
+  fillInk(g, upx, "#c9a24a", 0.9);
+  g.strokeStyle = "rgba(90,60,20,.55)";
+  g.lineWidth = 0.8 / upx;
+  g.beginPath();
+  g.moveTo(0.0, 0.12); g.quadraticCurveTo(0.12, 0.02, 0.22, 0.12); g.quadraticCurveTo(0.32, 0.02, 0.44, 0.12);
+  g.stroke();
+  // fan coral
+  g.beginPath(); g.moveTo(0.62, 0.24); g.bezierCurveTo(0.3, -0.3, 0.6, -0.72, 0.86, -0.5); g.bezierCurveTo(0.98, -0.2, 0.84, 0.04, 0.62, 0.24); g.closePath();
+  fillInk(g, upx, "#9a5ab8", 0.9);
+  g.strokeStyle = "rgba(240,220,255,.6)";
+  g.lineWidth = 0.7 / upx;
+  g.beginPath();
+  for (const [x, y] of [[0.5, -0.4], [0.68, -0.52], [0.84, -0.36]]) { g.moveTo(0.62, 0.2); g.lineTo(x, y); }
+  g.stroke();
+  // fish
+  g.beginPath(); g.ellipse(0.02, -0.5, 0.13, 0.07, 0, 0, TAU);
+  g.moveTo(0.14, -0.5); g.lineTo(0.26, -0.58); g.lineTo(0.26, -0.42); g.closePath();
+  fillInk(g, upx, "#f2c23a", 0.7);
+}
+
+function paintBay(g, upx) {
+  // a wide bay: two low sandy arms around clear shallows, seagrass in the water and a far line of red-earth shore
+  shallows(g, upx, 0.06);
+  g.beginPath();
+  g.moveTo(-0.96, -0.02); g.quadraticCurveTo(-0.2, -0.2, 0.96, -0.06); g.lineTo(0.96, 0.08); g.quadraticCurveTo(-0.2, -0.06, -0.96, 0.12); g.closePath();
+  fillInk(g, upx, "#b8643a", 0.9); // far shore
+  // the two arms
+  g.beginPath();
+  g.moveTo(-0.94, 0.14); g.bezierCurveTo(-0.7, 0.1, -0.5, 0.3, -0.52, 0.56); g.lineTo(-0.66, 0.6); g.bezierCurveTo(-0.7, 0.4, -0.8, 0.3, -0.96, 0.3); g.closePath();
+  fillInk(g, upx, "#ead7a0", 0.9);
+  g.beginPath();
+  g.moveTo(0.94, 0.1); g.bezierCurveTo(0.6, 0.12, 0.4, 0.3, 0.46, 0.58); g.lineTo(0.62, 0.62); g.bezierCurveTo(0.62, 0.4, 0.78, 0.28, 0.96, 0.26); g.closePath();
+  fillInk(g, upx, "#ead7a0", 0.9);
+  // seagrass
+  g.strokeStyle = "#3f7a4a";
+  g.lineWidth = Math.max(0.9 / upx, 0.035);
+  g.beginPath();
+  for (const x of [-0.24, -0.16, 0.04, 0.12, 0.24]) { g.moveTo(x, 0.42); g.quadraticCurveTo(x + 0.04, 0.32, x - 0.02, 0.24); }
+  g.stroke();
+  // low headland with a bushy shrub on each arm
+  roundTree(g, upx, -0.8, 0.22, 0.2, "#6f8a3a");
+  roundTree(g, upx, 0.8, 0.2, 0.18, "#6f8a3a");
+  // a dorsal fin
+  poly(g, [-0.06, 0.2, 0.06, 0.02, 0.12, 0.2]);
+  fillInk(g, upx, "#5a6670", 0.7);
+}
+
+function fern(g, upx, x, y, h, col = "#3f7a3a") {
+  g.strokeStyle = "#5a3e24";
+  g.lineWidth = Math.max(1.2 / upx, h * 0.06);
+  g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke();
+  g.fillStyle = col;
+  for (const a of [-2.6, -2.0, -1.1, -0.5]) {
+    g.beginPath();
+    g.ellipse(x + Math.cos(a) * h * 0.32, y - h + Math.sin(a) * h * 0.16, h * 0.36, h * 0.08, a + Math.PI / 2 + Math.PI / 2, 0, TAU);
+    g.fill();
+  }
+  g.beginPath(); g.arc(x, y - h, h * 0.06, 0, TAU); g.fill();
+}
+
+function paintRainforest(g, upx) {
+  // layered canopy: tall emergent crowns over a dense dark-green understorey, tree ferns and a thin falls
+  g.beginPath();
+  g.moveTo(-0.95, 0.36); g.bezierCurveTo(-0.9, -0.3, -0.5, -0.5, -0.2, -0.36); g.bezierCurveTo(0.1, -0.62, 0.6, -0.5, 0.95, -0.1);
+  g.lineTo(0.95, 0.36); g.closePath();
+  fillInk(g, upx, "#2f5a34", 1);
+  // falls
+  g.fillStyle = "#d8ecf6";
+  poly(g, [0.18, -0.32, 0.26, -0.32, 0.3, 0.3, 0.14, 0.3]);
+  g.fill();
+  g.fillStyle = "#5fa8d8";
+  g.beginPath(); g.ellipse(0.22, 0.36, 0.22, 0.06, 0, 0, TAU); g.fill();
+  // emergents: straight pale trunks with round crowns
+  for (const [x, h, r, col] of [[-0.56, 1.36, 0.3, "#3f7a3a"], [0.62, 1.22, 0.28, "#4a8a3e"], [-0.08, 1.0, 0.24, "#356a34"]]) {
+    g.fillStyle = "#cfc4a8";
+    g.fillRect(x - 0.035, 0.36 - h, 0.07, h);
+    g.beginPath();
+    g.arc(x - r * 0.45, 0.36 - h + r * 0.15, r * 0.6, 0, TAU);
+    g.arc(x + r * 0.45, 0.36 - h + r * 0.15, r * 0.6, 0, TAU);
+    g.arc(x, 0.36 - h - r * 0.2, r * 0.7, 0, TAU);
+    fillInk(g, upx, col, 0.9);
+  }
+  // vines
+  g.strokeStyle = "rgba(120,170,80,.9)";
+  g.lineWidth = Math.max(0.8 / upx, 0.03);
+  g.beginPath();
+  g.moveTo(-0.56, -0.9); g.quadraticCurveTo(-0.3, -0.6, -0.1, -0.62);
+  g.moveTo(0.62, -0.78); g.quadraticCurveTo(0.42, -0.5, 0.36, -0.2);
+  g.stroke();
+  fern(g, upx, -0.8, 0.44, 0.5, "#4f8a3a");
+  fern(g, upx, -0.3, 0.48, 0.4, "#5a9a40");
+  fern(g, upx, 0.78, 0.44, 0.44, "#4f8a3a");
+}
+
+function eucalypt(g, upx, x, y, h, col = "#7a9a6a") {
+  g.strokeStyle = "#e8e0d0";
+  g.lineCap = "round";
+  g.lineWidth = Math.max(1.2 / upx, h * 0.07);
+  g.beginPath();
+  g.moveTo(x, y); g.lineTo(x, y - h * 0.55);
+  g.quadraticCurveTo(x - h * 0.05, y - h * 0.72, x - h * 0.2, y - h * 0.8);
+  g.moveTo(x, y - h * 0.55); g.quadraticCurveTo(x + h * 0.08, y - h * 0.7, x + h * 0.22, y - h * 0.84);
+  g.stroke();
+  g.beginPath();
+  g.ellipse(x - h * 0.2, y - h * 0.86, h * 0.2, h * 0.11, 0, 0, TAU);
+  g.ellipse(x + h * 0.22, y - h * 0.9, h * 0.22, h * 0.12, 0, 0, TAU);
+  fillInk(g, upx, col, 0.7);
+}
+
+function paintRanges(g, upx) {
+  // three generic ridgelines fading into blue haze, the nearest with a sandstone cliff band; pale-trunked gums
+  g.beginPath();
+  g.moveTo(-0.95, 0.0); g.lineTo(-0.6, -0.86); g.lineTo(-0.36, -0.64); g.lineTo(-0.05, -1.08); g.lineTo(0.3, -0.7); g.lineTo(0.56, -0.92); g.lineTo(0.95, -0.2);
+  g.lineTo(0.95, 0.36); g.lineTo(-0.95, 0.36); g.closePath();
+  fillInk(g, upx, "#7c8cb0", 0.9);
+  g.beginPath();
+  g.moveTo(-0.95, 0.12); g.lineTo(-0.7, -0.5); g.lineTo(-0.3, -0.36); g.lineTo(0.1, -0.66); g.lineTo(0.5, -0.4); g.lineTo(0.95, -0.02);
+  g.lineTo(0.95, 0.36); g.lineTo(-0.95, 0.36); g.closePath();
+  fillInk(g, upx, "#5f7096", 0.9);
+  // near range: a flat-topped scarp with a cliff band
+  g.beginPath();
+  g.moveTo(-0.95, 0.36); g.lineTo(-0.95, -0.1); g.lineTo(-0.2, -0.16); g.lineTo(-0.08, 0.06); g.lineTo(0.95, 0.06); g.lineTo(0.95, 0.36); g.closePath();
+  fillInk(g, upx, "#c0804a", 1);
+  g.fillStyle = "rgba(255,220,170,.35)";
+  g.fillRect(-0.94, -0.1, 0.74, 0.05);
+  g.fillStyle = "rgba(60,30,10,.25)";
+  for (const x of [-0.8, -0.6, -0.4]) g.fillRect(x, -0.04, 0.03, 0.2);
+  g.fillStyle = "rgba(240,244,250,.4)"; // haze
+  g.beginPath(); g.ellipse(0.2, -0.32, 0.8, 0.08, 0, 0, TAU); g.fill();
+  eucalypt(g, upx, 0.3, 0.42, 0.62);
+  eucalypt(g, upx, 0.7, 0.4, 0.5, "#6f8f5a");
+  eucalypt(g, upx, -0.5, 0.46, 0.4, "#6f8f5a");
+}
+
+function paintSandIsland(g, upx) {
+  // a long sand island in the sea: white dunes, a blue perched lake in a green hollow, a strip of forest
+  shallows(g, upx, -0.1);
+  g.beginPath();
+  g.moveTo(-0.84, 0.3); g.bezierCurveTo(-0.7, -0.24, 0.1, -0.46, 0.82, 0.02); g.bezierCurveTo(0.7, 0.3, 0.1, 0.42, -0.84, 0.3); g.closePath();
+  fillInk(g, upx, "#f0e2b8", 1);
+  // forest strip
+  g.beginPath();
+  g.moveTo(-0.5, 0.08); g.bezierCurveTo(-0.3, -0.32, 0.3, -0.36, 0.56, -0.06); g.bezierCurveTo(0.3, 0.02, -0.1, 0.1, -0.5, 0.08); g.closePath();
+  fillInk(g, upx, "#4f7a3a", 0.8);
+  // perched lake
+  g.beginPath(); g.ellipse(0.04, -0.06, 0.16, 0.06, -0.1, 0, TAU);
+  fillInk(g, upx, "#3f8cc0", 0.7);
+  // dunes on the ocean side
+  g.beginPath();
+  g.moveTo(-0.7, 0.3); g.quadraticCurveTo(-0.5, 0.06, -0.3, 0.3); g.quadraticCurveTo(-0.1, 0.12, 0.1, 0.34);
+  g.quadraticCurveTo(0.32, 0.12, 0.5, 0.3); g.closePath();
+  fillInk(g, upx, "#f8eed0", 0.8);
+  pine(g, upx, -0.2, -0.12, 0.34, "#3a6a3a");
+  pine(g, upx, 0.32, -0.12, 0.38, "#2f5a32");
+}
+
+function paintFossil(g, upx) {
+  // a layered rock outcrop with a cave mouth and a fossil bone weathering out of a bed
+  poly(g, [-0.92, 0.36, -0.86, -0.4, -0.5, -0.62, 0.2, -0.66, 0.7, -0.48, 0.92, -0.1, 0.92, 0.36]);
+  g.fillStyle = "#c8a878";
+  g.fill();
+  g.save();
+  g.clip();
+  for (const [y, col] of [[-0.42, "#b8915e"], [-0.18, "#d4b88a"], [0.06, "#a88250"], [0.24, "#c0a070"]]) {
+    g.fillStyle = col;
+    g.fillRect(-1, y, 2, 0.12);
+  }
+  g.restore();
+  poly(g, [-0.92, 0.36, -0.86, -0.4, -0.5, -0.62, 0.2, -0.66, 0.7, -0.48, 0.92, -0.1, 0.92, 0.36]);
+  ink(g, upx, 1.1);
+  // cave mouth
+  g.beginPath(); g.moveTo(0.3, 0.36); g.lineTo(0.3, 0.08); g.quadraticCurveTo(0.54, -0.18, 0.78, 0.08); g.lineTo(0.78, 0.36); g.closePath();
+  fillInk(g, upx, "#3a2a1a", 0.9);
+  // bone
+  g.save();
+  g.translate(-0.3, -0.24);
+  g.rotate(-0.2);
+  g.beginPath();
+  g.rect(-0.3, -0.045, 0.6, 0.09);
+  for (const ex of [-0.3, 0.3]) { g.moveTo(ex + 0.08, -0.07); g.arc(ex, -0.07, 0.08, 0, TAU); g.moveTo(ex + 0.08, 0.07); g.arc(ex, 0.07, 0.08, 0, TAU); }
+  g.fillStyle = "#f4ead2";
+  g.fill();
+  g.restore();
+  // a hand lens over the bed (a dig, not a creature)
+  g.beginPath(); g.arc(-0.5, 0.16, 0.12, 0, TAU);
+  g.lineWidth = Math.max(1.4 / upx, 0.05); g.strokeStyle = "#3a3430"; g.stroke();
+  g.beginPath(); g.moveTo(-0.41, 0.25); g.lineTo(-0.28, 0.36); g.stroke();
+}
+
+function paintIsland(g, upx) {
+  // a small green island with a peak and a beach, far out at sea
+  water(g, upx, -0.06);
+  g.beginPath();
+  g.moveTo(-0.66, 0.3); g.lineTo(-0.3, -0.36); g.lineTo(-0.1, -0.2); g.lineTo(0.12, -0.86); g.lineTo(0.42, -0.24); g.lineTo(0.7, 0.3); g.closePath();
+  fillInk(g, upx, "#5a7a4a", 1);
+  g.fillStyle = "rgba(0,0,0,.18)";
+  poly(g, [0.12, -0.86, 0.42, -0.24, 0.7, 0.3, 0.26, 0.3]);
+  g.fill();
+  g.beginPath(); g.ellipse(0.02, 0.32, 0.72, 0.08, 0, 0, TAU);
+  fillInk(g, upx, "#ead7a0", 0.8);
+  roundTree(g, upx, -0.42, 0.26, 0.2, "#4f7a3a");
+  roundTree(g, upx, 0.46, 0.26, 0.18, "#4f7a3a");
+  // a seabird
+  g.strokeStyle = "#f4f6f8";
+  g.lineWidth = Math.max(1.1 / upx, 0.04);
+  g.beginPath(); g.moveTo(0.5, -0.8); g.quadraticCurveTo(0.6, -0.9, 0.68, -0.8); g.quadraticCurveTo(0.76, -0.9, 0.86, -0.8); g.stroke();
+}
+
+function paintConcertHall(g, upx) {
+  // a generic concert hall: broad podium steps at the water's edge, a glazed foyer and one smooth vaulted roof.
+  // Deliberately not any real building's silhouette (no sail-like shells).
+  water(g, upx, 0.2);
+  g.beginPath(); g.rect(-0.9, 0.04, 1.8, 0.22);
+  fillInk(g, upx, "#c8b89a", 1);
+  g.strokeStyle = "rgba(90,70,40,.5)";
+  g.lineWidth = 0.8 / upx;
+  g.beginPath();
+  for (const y of [0.11, 0.18]) { g.moveTo(-0.88, y); g.lineTo(0.88, y); }
+  g.stroke();
+  // hall body
+  g.beginPath(); g.rect(-0.72, -0.44, 1.44, 0.48);
+  fillInk(g, upx, "#e6dfd0", 1);
+  // glazed foyer
+  g.beginPath(); g.rect(-0.62, -0.3, 0.7, 0.34);
+  fillInk(g, upx, "#8fb8d0", 0.8);
+  g.strokeStyle = "rgba(240,248,255,.8)";
+  g.lineWidth = 0.8 / upx;
+  g.beginPath();
+  for (const x of [-0.48, -0.34, -0.2, -0.06]) { g.moveTo(x, -0.3); g.lineTo(x, 0.04); }
+  g.stroke();
+  // one vaulted roof
+  g.beginPath();
+  g.moveTo(-0.84, -0.42); g.bezierCurveTo(-0.6, -1.12, 0.6, -1.12, 0.84, -0.42); g.closePath();
+  const gr = g.createLinearGradient(-0.6, -1, 0.6, -0.4);
+  gr.addColorStop(0, "#fbf8f0"); gr.addColorStop(1, "#c8c4bc");
+  fillInk(g, upx, gr, 1.1);
+  g.strokeStyle = "rgba(120,110,95,.5)";
+  g.lineWidth = 0.8 / upx;
+  g.beginPath();
+  for (const k of [-0.4, 0, 0.4]) { g.moveTo(k * 1.6, -0.43); g.quadraticCurveTo(k * 1.2, -0.84, k * 0.6, -0.92); }
+  g.stroke();
+}
+
+function paintGaol(g, upx) {
+  // a walled sandstone compound: a gatehouse with an arch, a cell block with small windows and a corner tower
+  const stone = "#d2b483", shade = "#b8966a";
+  g.beginPath(); g.rect(-0.9, -0.1, 1.8, 0.46);
+  fillInk(g, upx, stone, 1);
+  g.strokeStyle = "rgba(100,70,40,.4)";
+  g.lineWidth = 0.7 / upx;
+  g.beginPath();
+  for (const y of [0.02, 0.14, 0.26]) { g.moveTo(-0.9, y); g.lineTo(0.9, y); }
+  g.stroke();
+  // cell block behind the wall
+  g.beginPath(); g.rect(-0.66, -0.62, 0.9, 0.52);
+  fillInk(g, upx, shade, 1);
+  g.fillStyle = "#3a2a1a";
+  for (const x of [-0.56, -0.38, -0.2, -0.02, 0.14]) { g.fillRect(x, -0.5, 0.06, 0.1); g.fillRect(x, -0.32, 0.06, 0.1); }
+  poly(g, [-0.72, -0.6, -0.21, -0.82, 0.3, -0.6]);
+  fillInk(g, upx, "#7a6a5a", 0.9);
+  // gatehouse arch
+  g.beginPath(); g.rect(-0.22, -0.3, 0.44, 0.66);
+  fillInk(g, upx, stone, 1);
+  g.beginPath(); g.moveTo(-0.1, 0.36); g.lineTo(-0.1, 0.06); g.arc(0, 0.06, 0.1, Math.PI, 0); g.lineTo(0.1, 0.36); g.closePath();
+  g.fillStyle = "#2a1e12"; g.fill();
+  // corner tower
+  g.beginPath(); g.rect(0.52, -0.66, 0.3, 1.02);
+  fillInk(g, upx, stone, 1);
+  g.fillStyle = shade;
+  for (const x of [0.52, 0.62, 0.72]) g.fillRect(x, -0.76, 0.06, 0.1);
+  g.beginPath(); g.rect(0.52, -0.7, 0.3, 0.04); fillInk(g, upx, shade, 0.7);
+  g.fillStyle = "#3a2a1a";
+  g.fillRect(0.64, -0.46, 0.06, 0.12);
+}
+
+function paintCountry(g, upx) {
+  // The plain, non-depictive emblem for First Nations properties (DATA_CONTRACTS "AU M3" respect rule): a low, wide
+  // panel standing on the plinth, pale above and a flat neutral band below, split by one straight horizon line. It
+  // deliberately shows no place, landform, rock art, figures or patterning (no dots, rings or cross-hatching), and is
+  // landscape-shaped so it does not read as a headstone or a standing stone.
+  const panel = () => {
+    const x0 = -0.8, x1 = 0.8, y0 = -0.66, y1 = 0.28, r = 0.18;
+    g.beginPath();
+    g.moveTo(x0 + r, y0); g.lineTo(x1 - r, y0); g.quadraticCurveTo(x1, y0, x1, y0 + r);
+    g.lineTo(x1, y1 - r); g.quadraticCurveTo(x1, y1, x1 - r, y1); g.lineTo(x0 + r, y1); g.quadraticCurveTo(x0, y1, x0, y1 - r);
+    g.lineTo(x0, y0 + r); g.quadraticCurveTo(x0, y0, x0 + r, y0); g.closePath();
+  };
+  panel();
+  const gr = g.createLinearGradient(0, -0.66, 0, 0);
+  gr.addColorStop(0, "#ece6d8"); gr.addColorStop(1, "#d8cfbc");
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  g.clip();
+  g.fillStyle = "#9a8a70"; // the horizon band: plain, flat, neutral
+  g.fillRect(-0.9, -0.08, 1.8, 0.4);
+  g.fillStyle = "rgba(255,250,235,.4)";
+  g.fillRect(-0.9, -0.08, 1.8, 0.03);
+  g.restore();
+  panel();
+  ink(g, upx, 1.1);
+}
+
 const MOTIF_PAINT = {
+  reef: paintReef, bay: paintBay, rainforest: paintRainforest, ranges: paintRanges, sand_island: paintSandIsland,
+  fossil: paintFossil, island: paintIsland, concert_hall: paintConcertHall, gaol: paintGaol, country: paintCountry,
   peak: paintPeak,
   canyon: paintCanyon, forest: paintForest, desert: paintDesert, geyser: paintGeyser, coast: paintCoast, bridge: paintBridge,
   dam: paintDam, arch: paintSteelArch,

@@ -1,0 +1,1262 @@
+{
+ "_fixture": "FIXTURE: hand-made fake values for front-end development (tests/make_m3_fixture.py). Not real data.",
+ "version": 1,
+ "vintage": "FIXTURE (fake values): Census 2021, place of work · Jobs in Australia 2023-24",
+ "year": 2021,
+ "sources": [
+  "abs_census_wpp_2021",
+  "abs_jobs_in_australia"
+ ],
+ "code_system": "ANZSIC 2006",
+ "levels": [
+  "division",
+  "subdivision"
+ ],
+ "rule": {
+  "min_lq": 1.25,
+  "min_jobs": 1000,
+  "min_share": 0.01,
+  "specialty_lq": 3.0,
+  "specialty_jobs": 2000,
+  "specialty_share": 0.01,
+  "specialty_floor": 500,
+  "max_per_city": 5,
+  "top_min_jobs": 500,
+  "lq_min_jobs": 20,
+  "port_needs_water": true,
+  "badge_lq": 6.0,
+  "badge_share": 0.03,
+  "text": "FIXTURE (fake values). A district appears when the jobs in its industries have a location quotient of at least 1.25 …"
+ },
+ "pay": {
+  "stat": "median",
+  "what": "median employee income per job",
+  "basis": "where workers live",
+  "year": 2024,
+  "estimate": true,
+  "source": "abs_jobs_in_australia",
+  "text": "median income per job, where workers live, 2023–24"
+ },
+ "change": {
+  "years": [
+   2023,
+   2024
+  ],
+  "what": "employee jobs, where workers live",
+  "estimate": true,
+  "source": "abs_jobs_in_australia",
+  "text": "change in employee jobs, 2022–23 to 2023–24, where workers live"
+ },
+ "catalog": [
+  {
+   "id": "knowledge",
+   "name": "Knowledge precinct",
+   "icon": "d-knowledge",
+   "color": "#4a7bd0",
+   "naics": [
+    "54",
+    "59",
+    "70",
+    "81"
+   ],
+   "sub": {
+    "81": "Universities & TAFE",
+    "70": "Computer services",
+    "59": "Data & web services",
+    "54": "Publishing (incl. software)"
+   },
+   "badge": {
+    "id": "knowledge",
+    "label": "Knowledge city",
+    "labels": {
+     "81": "University town",
+     "70": "Tech city"
+    }
+   },
+   "description": "FIXTURE (fake values). Knowledge precinct: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "business",
+   "name": "Business district",
+   "icon": "d-business",
+   "color": "#d9a62e",
+   "naics": [
+    "62",
+    "63",
+    "64"
+   ],
+   "sub": {
+    "62": "Banking & finance",
+    "63": "Insurance & super",
+    "64": "Finance services"
+   },
+   "badge": {
+    "id": "business",
+    "label": "Business city",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Business district: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "industrial",
+   "name": "Industrial estate",
+   "icon": "d-industrial",
+   "color": "#a0603a",
+   "naics": [
+    "11",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "17",
+    "18",
+    "19",
+    "20",
+    "21",
+    "22",
+    "23",
+    "24",
+    "25"
+   ],
+   "sub": {
+    "11": "Food processing",
+    "17": "Fuel refining",
+    "18": "Chemicals",
+    "21": "Metals",
+    "23": "Transport equipment",
+    "24": "Machinery"
+   },
+   "badge": {
+    "id": "industrial",
+    "label": "Factory town",
+    "labels": {
+     "21": "Smelter town",
+     "11": "Food-processing town"
+    }
+   },
+   "description": "FIXTURE (fake values). Industrial estate: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "mine",
+   "name": "Mine works",
+   "icon": "d-mine",
+   "color": "#7a5c3a",
+   "naics": [
+    "06",
+    "07",
+    "08",
+    "09",
+    "10"
+   ],
+   "sub": {
+    "06": "Coal mining",
+    "07": "Oil & gas",
+    "08": "Metal ore mining",
+    "10": "Mining services"
+   },
+   "badge": {
+    "id": "mine",
+    "label": "Mining town",
+    "labels": {
+     "06": "Coal town",
+     "07": "Gas town"
+    }
+   },
+   "description": "FIXTURE (fake values). Mine works: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "farm",
+   "name": "Farmlands",
+   "icon": "d-farm",
+   "color": "#7fbf3f",
+   "naics": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05"
+   ],
+   "sub": {
+    "01": "Farming",
+    "02": "Aquaculture",
+    "03": "Forestry",
+    "04": "Fishing"
+   },
+   "badge": {
+    "id": "farm",
+    "label": "Farm town",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Farmlands: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "port",
+   "name": "Port",
+   "icon": "d-port",
+   "color": "#2f7fb8",
+   "naics": [
+    "48"
+   ],
+   "sub": {
+    "48": "Shipping"
+   },
+   "badge": {
+    "id": "port",
+    "label": "Port city",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Port: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "arts",
+   "name": "Arts precinct",
+   "icon": "d-arts",
+   "color": "#b05fc7",
+   "naics": [
+    "55",
+    "56",
+    "89",
+    "90"
+   ],
+   "sub": {
+    "55": "Film & sound",
+    "56": "Broadcasting",
+    "89": "Museums & heritage",
+    "90": "Creative & performing arts"
+   },
+   "badge": {
+    "id": "arts",
+    "label": "Arts city",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Arts precinct: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "leisure",
+   "name": "Leisure precinct",
+   "icon": "d-leisure",
+   "color": "#e07a5f",
+   "naics": [
+    "44",
+    "91",
+    "92"
+   ],
+   "sub": {
+    "44": "Hotels & resorts",
+    "91": "Sport & recreation",
+    "92": "Gambling"
+   },
+   "badge": {
+    "id": "leisure",
+    "label": "Leisure city",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Leisure precinct: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "airport",
+   "name": "Airport",
+   "icon": "d-airport",
+   "color": "#8fb8ec",
+   "naics": [
+    "49"
+   ],
+   "sub": {
+    "49": "Airlines"
+   },
+   "badge": {
+    "id": "airport",
+    "label": "Airport city",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Airport: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "government",
+   "name": "Government precinct",
+   "icon": "d-government",
+   "color": "#c9a45c",
+   "naics": [
+    "75",
+    "77"
+   ],
+   "sub": {
+    "75": "Public administration",
+    "77": "Public order & safety"
+   },
+   "badge": {
+    "id": "government",
+    "label": "Government town",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Government precinct: industries summed for this district.",
+   "caveat": null
+  },
+  {
+   "id": "utilities",
+   "name": "Utilities works",
+   "icon": "d-utilities",
+   "color": "#3fa7d6",
+   "naics": [
+    "26",
+    "27",
+    "28",
+    "29"
+   ],
+   "sub": {
+    "26": "Electricity",
+    "27": "Gas supply",
+    "28": "Water",
+    "29": "Waste"
+   },
+   "badge": {
+    "id": "utilities",
+    "label": "Utility town",
+    "labels": {}
+   },
+   "description": "FIXTURE (fake values). Utilities works: industries summed for this district.",
+   "caveat": null
+  }
+ ],
+ "industries": {
+  "A": {
+   "title": "Agriculture, Forestry and Fishing",
+   "level": "division",
+   "division": "agriculture",
+   "us_emp": 250000
+  },
+  "B": {
+   "title": "Mining",
+   "level": "division",
+   "division": "mining",
+   "us_emp": 260000
+  },
+  "C": {
+   "title": "Manufacturing",
+   "level": "division",
+   "division": "manufacturing",
+   "us_emp": 800000
+  },
+  "D": {
+   "title": "Electricity, Gas, Water and Waste Services",
+   "level": "division",
+   "division": "utilities",
+   "us_emp": 150000
+  },
+  "E": {
+   "title": "Construction",
+   "level": "division",
+   "division": "construction",
+   "us_emp": 1100000
+  },
+  "F": {
+   "title": "Wholesale Trade",
+   "level": "division",
+   "division": "wholesale",
+   "us_emp": 350000
+  },
+  "G": {
+   "title": "Retail Trade",
+   "level": "division",
+   "division": "retail",
+   "us_emp": 1150000
+  },
+  "H": {
+   "title": "Accommodation and Food Services",
+   "level": "division",
+   "division": "accommodation",
+   "us_emp": 800000
+  },
+  "I": {
+   "title": "Transport, Postal and Warehousing",
+   "level": "division",
+   "division": "transportation",
+   "us_emp": 600000
+  },
+  "J": {
+   "title": "Information Media and Telecommunications",
+   "level": "division",
+   "division": "information",
+   "us_emp": 180000
+  },
+  "K": {
+   "title": "Financial and Insurance Services",
+   "level": "division",
+   "division": "finance",
+   "us_emp": 480000
+  },
+  "L": {
+   "title": "Rental, Hiring and Real Estate Services",
+   "level": "division",
+   "division": "real_estate",
+   "us_emp": 200000
+  },
+  "M": {
+   "title": "Professional, Scientific and Technical Services",
+   "level": "division",
+   "division": "professional",
+   "us_emp": 1100000
+  },
+  "N": {
+   "title": "Administrative and Support Services",
+   "level": "division",
+   "division": "admin",
+   "us_emp": 400000
+  },
+  "O": {
+   "title": "Public Administration and Safety",
+   "level": "division",
+   "division": "public_admin",
+   "us_emp": 800000
+  },
+  "P": {
+   "title": "Education and Training",
+   "level": "division",
+   "division": "education",
+   "us_emp": 1050000
+  },
+  "Q": {
+   "title": "Health Care and Social Assistance",
+   "level": "division",
+   "division": "health",
+   "us_emp": 1700000
+  },
+  "R": {
+   "title": "Arts and Recreation Services",
+   "level": "division",
+   "division": "arts",
+   "us_emp": 180000
+  },
+  "S": {
+   "title": "Other Services",
+   "level": "division",
+   "division": "other",
+   "us_emp": 450000
+  },
+  "06": {
+   "title": "Coal Mining",
+   "level": "subdivision",
+   "division": "mining",
+   "us_emp": 50000
+  },
+  "08": {
+   "title": "Metal Ore Mining",
+   "level": "subdivision",
+   "division": "mining",
+   "us_emp": 120000
+  },
+  "21": {
+   "title": "Primary Metal and Metal Product Manufacturing",
+   "level": "subdivision",
+   "division": "manufacturing",
+   "us_emp": 70000
+  },
+  "48": {
+   "title": "Water Transport",
+   "level": "subdivision",
+   "division": "transportation",
+   "us_emp": 12000
+  },
+  "62": {
+   "title": "Finance",
+   "level": "subdivision",
+   "division": "finance",
+   "us_emp": 250000
+  },
+  "63": {
+   "title": "Insurance and Superannuation Funds",
+   "level": "subdivision",
+   "division": "finance",
+   "us_emp": 80000
+  },
+  "70": {
+   "title": "Computer System Design and Related Services",
+   "level": "subdivision",
+   "division": "professional",
+   "us_emp": 200000
+  },
+  "75": {
+   "title": "Public Administration",
+   "level": "subdivision",
+   "division": "public_admin",
+   "us_emp": 400000
+  },
+  "81": {
+   "title": "Tertiary Education",
+   "level": "subdivision",
+   "division": "education",
+   "us_emp": 250000
+  },
+  "90": {
+   "title": "Creative and Performing Arts Activities",
+   "level": "subdivision",
+   "division": "arts",
+   "us_emp": 30000
+  }
+ },
+ "national": {
+  "emp": 12000000,
+  "avg_pay": null,
+  "median_pay": 66000
+ },
+ "cities": {
+  "1GSYD": {
+   "emp": 2748200,
+   "avg_pay": null,
+   "median_pay": 68000,
+   "counties": [
+    373,
+    373
+   ],
+   "divisions": {
+    "agriculture": [
+     52500,
+     0.92
+    ],
+    "mining": [
+     54600,
+     0.92
+    ],
+    "manufacturing": [
+     168000,
+     0.92
+    ],
+    "utilities": [
+     31500,
+     0.92
+    ],
+    "construction": [
+     231000,
+     0.92
+    ],
+    "wholesale": [
+     73500,
+     0.92
+    ],
+    "retail": [
+     241500,
+     0.92
+    ],
+    "accommodation": [
+     168000,
+     0.92
+    ],
+    "transportation": [
+     126000,
+     0.92
+    ],
+    "information": [
+     37800,
+     0.92
+    ],
+    "finance": [
+     230000,
+     2.09
+    ],
+    "real_estate": [
+     42000,
+     0.92
+    ],
+    "professional": [
+     330000,
+     1.31
+    ],
+    "admin": [
+     84000,
+     0.92
+    ],
+    "public_admin": [
+     168000,
+     0.92
+    ],
+    "education": [
+     220500,
+     0.92
+    ],
+    "health": [
+     357000,
+     0.92
+    ],
+    "arts": [
+     37800,
+     0.92
+    ],
+    "other": [
+     94500,
+     0.92
+    ]
+   },
+   "subdivisions": {
+    "06": [
+     10500,
+     0.92
+    ],
+    "08": [
+     25200,
+     0.92
+    ],
+    "21": [
+     14700,
+     0.92
+    ],
+    "48": [
+     2520,
+     0.92
+    ],
+    "62": [
+     150000,
+     2.62
+    ],
+    "63": [
+     50000,
+     2.73
+    ],
+    "70": [
+     90000,
+     1.96
+    ],
+    "75": [
+     84000,
+     0.92
+    ],
+    "81": [
+     52500,
+     0.92
+    ],
+    "90": [
+     6300,
+     0.92
+    ]
+   },
+   "top": [
+    {
+     "naics": "63",
+     "emp": 50000,
+     "lq": 2.73,
+     "avg_pay": null,
+     "median_pay": 123000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "62",
+     "emp": 150000,
+     "lq": 2.62,
+     "avg_pay": null,
+     "median_pay": 122000,
+     "oty_pct": 0.008,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "70",
+     "emp": 90000,
+     "lq": 1.96,
+     "avg_pay": null,
+     "median_pay": 130000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "06",
+     "emp": 10500,
+     "lq": 0.92,
+     "avg_pay": null,
+     "median_pay": 66000,
+     "oty_pct": 0.008,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "08",
+     "emp": 25200,
+     "lq": 0.92,
+     "avg_pay": null,
+     "median_pay": 68000,
+     "oty_pct": -0.002,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "21",
+     "emp": 14700,
+     "lq": 0.92,
+     "avg_pay": null,
+     "median_pay": 81000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "48",
+     "emp": 2520,
+     "lq": 0.92,
+     "avg_pay": null,
+     "median_pay": 108000,
+     "oty_pct": 0.008,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "75",
+     "emp": 84000,
+     "lq": 0.92,
+     "avg_pay": null,
+     "median_pay": 135000,
+     "oty_pct": 0.006,
+     "suppressed": 0,
+     "lower_bound": false
+    }
+   ],
+   "districts": [
+    {
+     "id": "business",
+     "lq": 2.65,
+     "emp": 200000,
+     "share": 0.073,
+     "avg_pay": null,
+     "median_pay": 70000,
+     "oty_pct": 0.01,
+     "sub": "62",
+     "sub_lq": 2.62,
+     "sub_emp": 150000,
+     "sub_lower_bound": false,
+     "via": "broad",
+     "strength": 124528,
+     "suppressed": 0,
+     "lower_bound": false,
+     "cell": 9816
+    },
+    {
+     "id": "knowledge",
+     "lq": 1.38,
+     "emp": 142500,
+     "share": 0.052,
+     "avg_pay": null,
+     "median_pay": 75000,
+     "oty_pct": 0.02,
+     "sub": "70",
+     "sub_lq": 1.96,
+     "sub_emp": 90000,
+     "sub_lower_bound": false,
+     "via": "broad",
+     "strength": 39239,
+     "suppressed": 0,
+     "lower_bound": false,
+     "cell": 9817
+    }
+   ],
+   "badge": {
+    "id": "business",
+    "label": "Business city",
+    "district": "business",
+    "basis": "census",
+    "text": "FIXTURE (fake values). Finance: 2.6× the national share of jobs"
+   }
+  },
+  "8ACTE": {
+   "emp": 313900,
+   "avg_pay": null,
+   "median_pay": 68000,
+   "counties": [
+    134,
+    134
+   ],
+   "divisions": {
+    "agriculture": [
+     5000,
+     0.76
+    ],
+    "mining": [
+     100,
+     0.01
+    ],
+    "manufacturing": [
+     16000,
+     0.76
+    ],
+    "utilities": [
+     3000,
+     0.76
+    ],
+    "construction": [
+     22000,
+     0.76
+    ],
+    "wholesale": [
+     7000,
+     0.76
+    ],
+    "retail": [
+     23000,
+     0.76
+    ],
+    "accommodation": [
+     16000,
+     0.76
+    ],
+    "transportation": [
+     12000,
+     0.76
+    ],
+    "information": [
+     3600,
+     0.76
+    ],
+    "finance": [
+     9600,
+     0.76
+    ],
+    "real_estate": [
+     4000,
+     0.76
+    ],
+    "professional": [
+     22000,
+     0.76
+    ],
+    "admin": [
+     8000,
+     0.76
+    ],
+    "public_admin": [
+     95000,
+     4.54
+    ],
+    "education": [
+     21000,
+     0.76
+    ],
+    "health": [
+     34000,
+     0.76
+    ],
+    "arts": [
+     3600,
+     0.76
+    ],
+    "other": [
+     9000,
+     0.76
+    ]
+   },
+   "subdivisions": {
+    "06": [
+     10,
+     null
+    ],
+    "08": [
+     60,
+     0.02
+    ],
+    "21": [
+     1400,
+     0.76
+    ],
+    "48": [
+     240,
+     0.76
+    ],
+    "62": [
+     5000,
+     0.76
+    ],
+    "63": [
+     1600,
+     0.76
+    ],
+    "70": [
+     4000,
+     0.76
+    ],
+    "75": [
+     85000,
+     8.12
+    ],
+    "81": [
+     9000,
+     1.38
+    ],
+    "90": [
+     600,
+     0.76
+    ]
+   },
+   "top": [
+    {
+     "naics": "75",
+     "emp": 85000,
+     "lq": 8.12,
+     "avg_pay": null,
+     "median_pay": 135000,
+     "oty_pct": 0.006,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "81",
+     "emp": 9000,
+     "lq": 1.38,
+     "avg_pay": null,
+     "median_pay": 141000,
+     "oty_pct": 0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "21",
+     "emp": 1400,
+     "lq": 0.76,
+     "avg_pay": null,
+     "median_pay": 81000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "62",
+     "emp": 5000,
+     "lq": 0.76,
+     "avg_pay": null,
+     "median_pay": 122000,
+     "oty_pct": 0.008,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "63",
+     "emp": 1600,
+     "lq": 0.76,
+     "avg_pay": null,
+     "median_pay": 123000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "70",
+     "emp": 4000,
+     "lq": 0.76,
+     "avg_pay": null,
+     "median_pay": 130000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "90",
+     "emp": 600,
+     "lq": 0.76,
+     "avg_pay": null,
+     "median_pay": 150000,
+     "oty_pct": 0.008,
+     "suppressed": 0,
+     "lower_bound": false
+    }
+   ],
+   "districts": [
+    {
+     "id": "government",
+     "lq": 8.12,
+     "emp": 85000,
+     "share": 0.271,
+     "avg_pay": null,
+     "median_pay": 70000,
+     "oty_pct": 0.01,
+     "sub": "75",
+     "sub_lq": 8.12,
+     "sub_emp": 85000,
+     "sub_lower_bound": false,
+     "via": "broad",
+     "strength": 74532,
+     "suppressed": 0,
+     "lower_bound": false,
+     "cell": 10412
+    },
+    {
+     "id": "knowledge",
+     "lq": 1.1,
+     "emp": 13000,
+     "share": 0.041,
+     "avg_pay": null,
+     "median_pay": 75000,
+     "oty_pct": 0.02,
+     "sub": "81",
+     "sub_lq": 1.38,
+     "sub_emp": 9000,
+     "sub_lower_bound": false,
+     "via": "broad",
+     "strength": 1182,
+     "suppressed": 0,
+     "lower_bound": false,
+     "cell": null
+    }
+   ],
+   "badge": {
+    "id": "government",
+    "label": "Capital city",
+    "district": "government",
+    "basis": "census",
+    "text": "FIXTURE (fake values). Public Administration: 8.1× the national share of jobs"
+   }
+  },
+  "3017": {
+   "emp": 116460,
+   "avg_pay": null,
+   "median_pay": 68000,
+   "counties": [
+    23,
+    23
+   ],
+   "divisions": {
+    "agriculture": [
+     2250,
+     0.93
+    ],
+    "mining": [
+     4000,
+     1.59
+    ],
+    "manufacturing": [
+     7200,
+     0.93
+    ],
+    "utilities": [
+     1350,
+     0.93
+    ],
+    "construction": [
+     9900,
+     0.93
+    ],
+    "wholesale": [
+     3150,
+     0.93
+    ],
+    "retail": [
+     10350,
+     0.93
+    ],
+    "accommodation": [
+     7200,
+     0.93
+    ],
+    "transportation": [
+     5400,
+     0.93
+    ],
+    "information": [
+     1620,
+     0.93
+    ],
+    "finance": [
+     4320,
+     0.93
+    ],
+    "real_estate": [
+     1800,
+     0.93
+    ],
+    "professional": [
+     9900,
+     0.93
+    ],
+    "admin": [
+     3600,
+     0.93
+    ],
+    "public_admin": [
+     14000,
+     1.8
+    ],
+    "education": [
+     9450,
+     0.93
+    ],
+    "health": [
+     15300,
+     0.93
+    ],
+    "arts": [
+     1620,
+     0.93
+    ],
+    "other": [
+     4050,
+     0.93
+    ]
+   },
+   "subdivisions": {
+    "06": [
+     450,
+     0.93
+    ],
+    "08": [
+     2500,
+     2.15
+    ],
+    "21": [
+     2400,
+     3.53
+    ],
+    "48": [
+     300,
+     2.58
+    ],
+    "62": [
+     2250,
+     0.93
+    ],
+    "63": [
+     720,
+     0.93
+    ],
+    "70": [
+     1800,
+     0.93
+    ],
+    "75": [
+     3600,
+     0.93
+    ],
+    "81": [
+     2250,
+     0.93
+    ],
+    "90": [
+     270,
+     0.93
+    ]
+   },
+   "top": [
+    {
+     "naics": "21",
+     "emp": 2400,
+     "lq": 3.53,
+     "avg_pay": null,
+     "median_pay": 81000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "08",
+     "emp": 2500,
+     "lq": 2.15,
+     "avg_pay": null,
+     "median_pay": 68000,
+     "oty_pct": -0.002,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "62",
+     "emp": 2250,
+     "lq": 0.93,
+     "avg_pay": null,
+     "median_pay": 122000,
+     "oty_pct": 0.008,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "63",
+     "emp": 720,
+     "lq": 0.93,
+     "avg_pay": null,
+     "median_pay": 123000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "70",
+     "emp": 1800,
+     "lq": 0.93,
+     "avg_pay": null,
+     "median_pay": 130000,
+     "oty_pct": -0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "75",
+     "emp": 3600,
+     "lq": 0.93,
+     "avg_pay": null,
+     "median_pay": 135000,
+     "oty_pct": 0.006,
+     "suppressed": 0,
+     "lower_bound": false
+    },
+    {
+     "naics": "81",
+     "emp": 2250,
+     "lq": 0.93,
+     "avg_pay": null,
+     "median_pay": 141000,
+     "oty_pct": 0.004,
+     "suppressed": 0,
+     "lower_bound": false
+    }
+   ],
+   "districts": [
+    {
+     "id": "industrial",
+     "lq": 3.53,
+     "emp": 2400,
+     "share": 0.021,
+     "avg_pay": null,
+     "median_pay": 75000,
+     "oty_pct": 0.02,
+     "sub": "21",
+     "sub_lq": 3.53,
+     "sub_emp": 2400,
+     "sub_lower_bound": false,
+     "via": "broad",
+     "strength": 1720,
+     "suppressed": 0,
+     "lower_bound": false,
+     "cell": null
+    },
+    {
+     "id": "mine",
+     "lq": 1.79,
+     "emp": 2950,
+     "share": 0.025,
+     "avg_pay": null,
+     "median_pay": 70000,
+     "oty_pct": 0.01,
+     "sub": "08",
+     "sub_lq": 2.15,
+     "sub_emp": 2500,
+     "sub_lower_bound": false,
+     "via": "broad",
+     "strength": 1302,
+     "suppressed": 0,
+     "lower_bound": false,
+     "cell": null
+    }
+   ],
+   "badge": {
+    "id": "industrial",
+    "label": "Smelter town",
+    "district": "industrial",
+    "basis": "census",
+    "text": "FIXTURE (fake values). Primary Metal and Metal Product Manufacturing: 3.5× the national share of jobs"
+   }
+  }
+ }
+}

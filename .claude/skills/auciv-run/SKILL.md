@@ -27,6 +27,8 @@ uv run python -m pipeline serve --port 8765        # http://127.0.0.1:8765
 - The reference app for comparison is https://karpathy.ai/usaciv/ (same controls).
 
 ## Notes
+- This machine's `uv` rewrites `auciv/uv.lock` on every `uv run` (only the lock format revision changes). Don't commit
+  that change: run `git checkout -- auciv/uv.lock` before committing.
 - The first full fetch downloads a lot of data (the US original was about 500 MB). Fetch only the sources you need.
 - `data/raw/` and `data/interim/` are caches; never commit them.
 - The original, untouched US code is in `reference/usaciv-source/usaciv/` for comparison. Don't edit it.

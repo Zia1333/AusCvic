@@ -1,6 +1,8 @@
 // City View data model: everything the city screen and its map layer show, derived from cities.json,
 // nation.json, lenses.json, world.json and resources.json. Pure functions over app.data / app.w (no DOM).
 
+import { L } from "../../app/locale.js";
+
 // Industry → short label, district colour (the medallion behind its icon) and icon id (icons.js i-<key>).
 export const INDUSTRY = {
   agriculture: { short: "Agriculture", color: "#4f7a2a" },
@@ -24,16 +26,30 @@ export const INDUSTRY = {
   other: { short: "Other services", color: "#4b4b4b" },
   public_admin: { short: "Government", color: "#3a5a4a" },
   government: { short: "Government", color: "#3a5a4a" },
+  // AU (DATA_CONTRACTS.md "AU M3"): ownership of dwellings, an ABS GVA industry with no jobs (gdp_by_industry only).
+  dwellings: { short: "Dwellings", color: "#5e4a3a" },
 };
-export const industryIcon = (k) => `i-${k === "government" ? "public_admin" : k}`;
+export const industryIcon = (k) => (k === "dwellings" ? "l-home" : `i-${k === "government" ? "public_admin" : k}`);
 
-// Land-use groups shown as a hex's "tile yield" (world.json pct keys → group). Cover ids give the map colour.
+// Land-use groups shown as a hex's "tile yield" (world.json pct keys → group; a key the build lacks, such as AU's
+// absent `pasture`, simply adds nothing). `cover` lists land-cover keys (world.json tables.cover[].key) whose map
+// colour the group borrows, first match in the build's table wins (US forest_mixed, AU forest_open, ...).
 export const LAND = [
-  { key: "built", label: "Built-up", icon: "l-developed", cover: 9, keys: ["developed"] },
-  { key: "farm", label: "Farmland", icon: "l-farmland", cover: 7, keys: ["crop", "pasture"] },
-  { key: "forest", label: "Forest", icon: "l-forest", cover: 3, keys: ["forest"] },
-  { key: "open", label: "Open land", icon: null, cover: 4, keys: ["grass", "shrub", "wetland"] },
+  { key: "built", label: "Built-up", icon: "l-developed", cover: ["urban"], keys: ["developed"] },
+  { key: "farm", label: "Farmland", icon: "l-farmland", cover: ["cropland"], keys: ["crop", "pasture"] },
+  { key: "forest", label: "Forest", icon: "l-forest", cover: ["forest_mixed", "forest_open"], keys: ["forest"] },
+  { key: "open", label: "Open land", icon: null, cover: ["scrub"], keys: ["grass", "shrub", "wetland"] },
 ];
+
+/** The map colour ([r, g, b] or null) of a LAND group in this build: from world.json tables.cover by key. */
+export function landGroupRGB(w, g) {
+  const table = w?.tables?.cover || [];
+  for (const key of g.cover) {
+    const t = table.find((x) => x.key === key);
+    if (t && w.coverRGB?.[t.id]) return w.coverRGB[t.id];
+  }
+  return null;
+}
 
 const sum = (o) => Object.values(o || {}).reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0);
 const HEX_AREA = (R) => (3 * Math.sqrt(3) / 2) * R * R; // km² of one hex
@@ -85,7 +101,7 @@ export function gdpIndustries(city, nation) {
     const missing = Object.entries(g).filter(([, v]) => v == null).map(([k]) => k);
     rows.push({
       key: "undisclosed", value: und, share: und / total, natShare: 0, lq: null, undisclosed: true, missing,
-      label: "Undisclosed by BEA", short: "Undisclosed", color: "#4a5260", icon: "lock",
+      label: `Undisclosed by ${L().gdpPublisher}`, short: "Undisclosed", color: "#4a5260", icon: "lock",
     });
   }
   return rows;
@@ -167,6 +183,29 @@ export function buildModel(app, city) {
   const free = footprint
     .filter((c) => c !== city.cell && !siteCells.has(c) && !w.cityByCell.has(c))
     .sort((a, b) => cost(a) - cost(b) || a - b);
+  // Footprint land hexes on the coast (a Port district prefers one; see placeDistricts).
+  const nearWater = (c) => {
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbour(c, d);
+      if (j >= 0 && w.water?.[j]) return true;
+    }
+    return false;
+  };
+  const coastal = new Set(footprint.filter((c) => !w.water?.[c] && nearWater(c)));
+  // Spill hexes for a metro with few footprint hexes (a one-hex city): land hexes one ring out that belong to no
+  // other city (its tile or footprint) and hold no resource site, best first (south before the banner side).
+  const spill = [];
+  if (city.cell != null) {
+    for (let d = 0; d < 6; d++) {
+      const j = grid.neighbour(city.cell, d);
+      if (j < 0 || mask.has(j) || w.water?.[j] || owner[j] < 0) continue;
+      const other = w.cityByFootprint?.get(j) || w.cityByCell.get(j);
+      if (other && other !== city) continue;
+      if (siteCells.has(j) || w.resources?.byCell?.get(j)?.length) continue;
+      spill.push(j);
+    }
+    spill.sort((a, b) => cost(a) - cost(b) || a - b);
+  }
 
   // Bounding box of the footprint (km).
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -185,26 +224,59 @@ export function buildModel(app, city) {
 
   return {
     city, N, nation, stateIdx, hexArea: area, stateRGB, states, footprint, mask, tiles, residentsSum,
-    sites, siteCells, inds, gdpInds, free, districts: [], placed: [], inCity: [],
+    sites, siteCells, inds, gdpInds, free, coastal, spill, grid, districts: [], placed: [], inCity: [],
     bbox: Number.isFinite(x0) ? { x0, y0, x1, y1 } : null,
-    peers,
+    peers, sources: app.data.sources || [],
   };
 }
 
 /**
- * Put the metro's districts on the map (schematic positions): the first ones on the free footprint hexes nearest
- * the city, the rest in a row inside the city's own hex. list = [{id, short, mapLq, color, icon, …}] (districts.js
- * cityDistricts). Sets m.districts, m.placed and m.inCity; the map layer reads them on its next frame.
+ * Put the metro's districts on the map. A district with a `cell` (AU districts.json: the footprint hex holding most of
+ * its jobs) stands on that hex. The others go schematically on the free footprint hexes nearest the city, then (a
+ * metro with few hexes, e.g. a one-hex city) on free land hexes one ring out that belong to no other city, and what
+ * is left in a row inside the city's own hex. A Port prefers a coastal footprint hex: off the coast, it trades hexes
+ * with the district on the nearest coastal one (or takes a free one). Each district keeps `rank` (its order in
+ * `list`, strongest first). list = [{id, short, mapLq, color, icon, cell?, …}] (districts.js cityDistricts). Sets
+ * m.districts, m.placed and m.inCity; the map layer reads them on its next frame.
  */
 export function placeDistricts(m, list) {
-  const ds = (list || []).map((d) => ({ ...d, lq: d.mapLq ?? null }));
+  const ds = (list || []).map((d, rank) => ({ ...d, lq: d.mapLq ?? null, rank }));
   m.districts = ds;
   m.placed = [];
   m.inCity = [];
-  ds.forEach((d, k) => {
-    if (k < m.free.length) m.placed.push({ ...d, cell: m.free[k] });
-    else m.inCity.push(d);
+  const taken = new Set();
+  const own = (d) => Number.isInteger(d.cell) && m.mask?.has(d.cell) && d.cell !== m.city.cell && !taken.has(d.cell);
+  const rest = [];
+  for (const d of ds) {
+    if (own(d)) {
+      taken.add(d.cell);
+      m.placed.push({ ...d, dataCell: true });
+    } else rest.push(d);
+  }
+  const free = [...m.free.filter((c) => !taken.has(c)), ...(m.spill || []).filter((c) => !taken.has(c))];
+  rest.forEach((d) => {
+    const c = free.shift();
+    if (c != null) {
+      taken.add(c);
+      m.placed.push({ ...d, cell: c });
+    } else m.inCity.push(d);
   });
+  // A Port off the coast moves to the nearest coastal footprint hex (free, or swapping with the district there).
+  const coastal = m.coastal || new Set();
+  for (const p of m.placed) {
+    if (p.id !== "port" || coastal.has(p.cell) || !coastal.size) continue;
+    const g = m.grid;
+    const dist = (c) => (g ? Math.hypot(g.cx(c) - g.cx(p.cell), g.cy(c) - g.cy(p.cell)) : 0);
+    const cands = [...coastal].filter((c) => c !== m.city.cell).sort((a, b) => dist(a) - dist(b) || a - b);
+    const target = cands.find((c) => !taken.has(c)) ?? cands.find((c) => m.placed.some((q) => q.cell === c && q.id !== "port"));
+    if (target == null) continue;
+    const other = m.placed.find((q) => q.cell === target);
+    if (other) { other.cell = p.cell; other.swapped = true; }
+    else { taken.delete(p.cell); taken.add(target); }
+    p.cell = target;
+    p.coastMoved = true;
+  }
+  m.placed.sort((a, b) => a.rank - b.rank);
 }
 
 /** Population series [{year, value}] from pop_series (null years dropped). */
@@ -226,6 +298,8 @@ export function rankCount(cities, key) {
 
 /** A resource value with its unit, short ("3.9 GW", "878 jobs"). */
 export function resourceValue(item, type, compact) {
+  // A value the source publishes as text (AU M3 minerals: a Geoscience Australia resource size class) is shown as it is.
+  if (typeof item.value_text === "string" && item.value_text && item.value_text !== "–") return item.value_text;
   const v = item.value;
   if (!Number.isFinite(v)) return "";
   const u = type?.unit || "";
@@ -233,5 +307,7 @@ export function resourceValue(item, type, compact) {
   if (u === "employees") return `${compact(v)} workers`;
   if (/tons/.test(u)) return `${compact(v)} t/yr`;
   if (/km²/.test(u)) return `${compact(v)} km² play`;
-  return `${compact(v)} ${u}`.trim();
+  // Small values in a coarse unit keep a decimal ("2.5 Mt/yr", not "3 Mt/yr").
+  const num = Math.abs(v) < 100 && !Number.isInteger(v) ? String(+v.toFixed(1)) : compact(v);
+  return `${num} ${u}`.trim();
 }

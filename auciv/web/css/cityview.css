@@ -29,6 +29,7 @@
 }
 .cv-dock .cv-grip { display: none; }
 .cv-dock :focus:not(:focus-visible) { outline: none; }
+.cv-dock [data-sec]:focus { outline: none; } /* a section focused by its link (screen readers); not interactive itself */
 
 .cv-head { position: relative; padding: 14px 18px 12px 22px; background: linear-gradient(180deg, rgba(255,235,190,.06), transparent); }
 .cv-ribbon {
@@ -95,6 +96,10 @@
 }
 .cv-tabs button:hover { color: var(--gold-bright); border-color: rgba(201,164,92,.3); }
 .cv-tabs button.on { color: var(--gold-bright); background: linear-gradient(180deg, rgba(201,164,92,.22), rgba(201,164,92,.06)); border-color: rgba(201,164,92,.55); }
+/* a tab whose data comes in a later milestone: shown, dimmed, not a link */
+.cv-tabs button.later { opacity: .4; cursor: help; }
+.cv-tabs button.later:hover { color: var(--ink-dim); border-color: transparent; }
+.cv-later-note { margin: 8px 18px 0; padding: 6px 9px; font-size: 12px; color: var(--ink-dim); border: 1px dashed rgba(201,164,92,.4); border-radius: 4px; }
 
 /* sections */
 .cv-sec { padding: 12px 18px 6px; }
@@ -143,6 +148,13 @@
 .cv-cr { display: grid; grid-template-columns: 1fr 52px 48px 56px; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px dashed rgba(201,164,92,.14); font-variant-numeric: tabular-nums; }
 .cv-cr > span:not(:first-child) { text-align: right; }
 .cv-cr-h { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); border-bottom: 1px solid rgba(201,164,92,.3); }
+.cv-ctable-au .cv-cr { grid-template-columns: 1fr 48px 52px 62px; }
+.cv-ctable-au .cv-cr[hidden] { display: none; }
+.cv-ctable-au .cv-st { margin-left: 4px; padding: 0 4px; border: 1px solid rgba(201,164,92,.4); border-radius: 3px; font-size: 9.5px;
+  letter-spacing: .04em; color: var(--ink-dim); vertical-align: 1px; }
+.cv-more { margin: 6px 0 2px; padding: 3px 10px; font-size: 11px; color: var(--gold-bright); background: rgba(0,0,0,.25);
+  border: 1px solid rgba(201,164,92,.35); border-radius: 3px; cursor: pointer; }
+.cv-more:hover, .cv-more:focus-visible { border-color: var(--gold); }
 .cv-cn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-cn small { color: var(--ink-dim); }
 .cv-cn .cv-bar { margin-top: 3px; height: 3px; }
@@ -195,6 +207,7 @@
 .cv-bld-n { font: 13px var(--serif); color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cv-bld-v { font-size: 11px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .cv-bld-v small { color: var(--ink-dim); }
+.cv-bld-pow { font-size: 10.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .cv-bld .cv-lq { margin: 0; }
 .cv-med {
   display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #f8f0d8; flex: none;
@@ -269,7 +282,7 @@
 .cv-cz-k em { font-style: normal; font-size: 8px; }
 .cv-cz-k em.up { color: #9be88f; }
 .cv-cz-k em.down { color: #ff9a8a; }
-.cv-cz-k.zero { opacity: .55; }
+.cv-cz-k.zero { opacity: .8; font-style: italic; } /* dimmed, still WCAG AA */
 .cv-cz-k.lit { color: var(--gold-bright); }
 
 /* ---------- districts ---------- */
@@ -295,6 +308,8 @@
 .cv-dc-f span { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); }
 .cv-dc-f b { font-size: 13px; font-variant-numeric: tabular-nums; }
 .cv-dc-f small { font-size: 10px; color: var(--ink-dim); }
+.cv-dc-f small.cv-pay-basis { line-height: 1.25; font-style: italic; }
+small.cv-pay-basis { font-size: .86em; color: var(--ink-dim); }
 .cv-dc-sub, .cv-dc-mil p, .cv-dc-cav { margin: 5px 0 0 42px; font-size: 11.5px; color: var(--ink-dim); line-height: 1.4; }
 .cv-dc-sub b, .cv-dc-mil b { color: var(--ink); font-weight: 600; }
 .cv-dc-sub .cv-lq { margin-left: 2px; }
@@ -304,6 +319,10 @@
 .cv-top { font-size: 11.5px; }
 .cv-top-r { display: grid; grid-template-columns: minmax(0, 1fr) 46px 40px 46px 46px; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px dashed rgba(201,164,92,.14); font-variant-numeric: tabular-nums; }
 .cv-top-r > span:not(:first-child) { text-align: right; }
+/* columns with no value in any row are left out (AU: no pay or 1-year series yet) */
+.cv-top-c3 .cv-top-r { grid-template-columns: minmax(0, 1fr) 52px 44px; }
+.cv-top-c4 .cv-top-r { grid-template-columns: minmax(0, 1fr) 46px 40px 58px; }
+.cv-top-c5 .cv-top-r { grid-template-columns: minmax(0, 1fr) 42px 36px 62px 56px; }
 .cv-top-hd { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); border-bottom: 1px solid rgba(201,164,92,.3); }
 .cv-top-n { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 3px; }
 .cv-top-n i { position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 1px; background: linear-gradient(90deg, #8a6d34, #9fd76a); }
@@ -328,6 +347,8 @@
 .cv-site-d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; opacity: .85; }
 .cv-site-v { font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
 .cv-site-v i { font-style: normal; color: var(--gold); font-size: 16px; }
+.cv-site-note { font-style: italic; -webkit-line-clamp: 3; }
+.cv-site-v small { font-size: 10px; font-weight: 400; color: var(--ink-dim); }
 
 /* compare */
 .cv-seg { display: inline-flex; margin-bottom: 8px; border: 1px solid rgba(201,164,92,.45); border-radius: 4px; overflow: hidden; }
@@ -414,6 +435,7 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
   .cv-blds { grid-template-columns: 1fr; }
   .cv-dc-f, .cv-dc-sub, .cv-dc-mil p, .cv-dc-cav { margin-left: 0; }
   .cv-top-r { grid-template-columns: minmax(0, 1fr) 42px 36px 42px 42px; gap: 4px; font-size: 11px; }
+  .cv-top-c5 .cv-top-r { grid-template-columns: minmax(0, 1fr) 38px 32px 58px 52px; }
   .cv-cz-chip b { font-size: 15px; }
   .cv-cmp-r { grid-template-columns: minmax(0, 1.1fr) repeat(4, minmax(0, 1fr)); gap: 5px; font-size: 11px; }
   .cv-maplegend { top: calc(var(--topbar-h) + 6px); left: 6px; max-width: calc(100vw - 12px); padding: 4px 5px 4px 8px; }

@@ -13,12 +13,29 @@ import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
 import { drawIcon, hasIcon } from "../icons.js";
-import { drawTerrainGlyphs, GLYPHS_MIN_RPX } from "./art/terrain.js";
+import { drawTerrainGlyphs, drawGroundShapes, GLYPHS_MIN_RPX } from "./art/terrain.js";
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
+import { clearSprites } from "./art/sprites.js";
+import { clearTerrainPlans } from "./art/terrain.js";
+import { clearCitySprites } from "./art/city.js";
+import { clearWaterPatterns } from "./art/water.js";
+import { clearIconCache } from "../icons.js";
+import { clearBannerSprites, bannerKeepouts, NATIONAL_ZOOM } from "./banners.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
+
+/** Drop every cached sprite, pattern and stamp plan the renderer keeps in offscreen canvases (they are blank after
+ *  a canvas context loss). The next render repaints what it needs. See render/canvasLoss.js. */
+export function resetRenderCaches() {
+  clearSprites();
+  clearTerrainPlans();
+  clearCitySprites();
+  clearWaterPatterns();
+  clearIconCache();
+  clearBannerSprites();
+}
 export { cityIsDot } from "./art/city.js";
 
 /**
@@ -115,6 +132,7 @@ export function drawStatic(ctx, vp, w, opts) {
   ctx.fillStyle = OCEAN_BG;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   worldT();
+  if (opts.edgeFog !== false) fillBeyondEdges(ctx, w, W, H);
 
   // Visible cells, row by row.
   const cells = [];
@@ -187,6 +205,7 @@ export function drawStatic(ctx, vp, w, opts) {
   lap("grid");
   upTo(Z.GLYPHS);
   if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
+  else if (!opts.lens) drawGroundShapes(ctx, w, { s }); // shapes that read at every zoom (AU salt lakes)
   lap("glyphs");
 
   // 5. Rivers and borders, clipped to the world rectangle.
@@ -207,7 +226,7 @@ export function drawStatic(ctx, vp, w, opts) {
 
   // 7. Sea mist around the edges of the known world.
   upTo(Z.FOG);
-  if (opts.edgeFog !== false) drawEdgeFog(ctx, vp, W, H);
+  if (opts.edgeFog !== false) drawEdgeFog(ctx, vp, W, H, w.raw.margin);
   lap("fog");
 
   // 8. Screen-space bits: resources, then the big state names.
@@ -218,7 +237,20 @@ export function drawStatic(ctx, vp, w, opts) {
   lap("resources");
   upTo(Z.LABELS);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (opts.labels !== false) drawStateLabels(ctx, vp, w, Rpx);
+  if (opts.labels !== false) {
+    // STYLE_AU §5.1 (amended): at the national view (up to NATIONAL_ZOOM × the home fit) the state names are
+    // placed before the banners, which collide against them (banners.js reads w.labelShapes); a name moves (never
+    // hides) only off the spot of a capital, whose plate is never dropped. Closer in, a name moves off every spot
+    // where a banner can stand (banners.js bannerKeepouts), but is never hidden for one.
+    const app = opts.app || null;
+    const fit = app?.cam?.fitScale;
+    const national = fit > 0 && s <= NATIONAL_ZOOM * fit;
+    const cities = app?.state?.cities || (opts.banners === false ? null : [...w.cityByCell.values()]);
+    const keep = opts.banners === false ? []
+      : bannerKeepouts(w, cities, Rpx, s, app?.data?.nation || null, { anchorsOnly: national });
+    const shapes = drawStateLabels(ctx, vp, w, Rpx, keep, national);
+    if (!opts.snapshot) w.labelShapes = { s, national, quads: shapes };
+  }
   lap("labels");
   upTo(Infinity);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -237,7 +269,7 @@ function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
       if (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m) continue;
     }
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
+    drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity, region: w.region });
   }
   // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
   // cluster across several hexes rather than one tower hex in a ring of suburbs.
@@ -293,34 +325,72 @@ export function warmSprites(ctx, vp, w, opts = {}) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-function drawEdgeFog(ctx, vp, W, H) {
-  const band = 260;
-  const v = vp;
-  if (v.x0 > band && v.y0 > band && v.x1 < W - band && v.y1 < H - band) return;
-  // Beyond the map: misty deep ocean (not grey), so tall/portrait screens read as open sea.
-  const fog = (a) => `rgba(24,48,74,${a})`;
-  // Outside the rectangle: solid sea mist.
-  ctx.fillStyle = fog(0.92);
+// Sea mist around the world rectangle (0, 0, W, H) km. Inside, it thickens over the last FOG_IN of the map (kept
+// within the world's margin, so no Australian coast is fogged) to EDGE_A at the edge; outside, it keeps thickening
+// over FOG_OUT to FAR_A. FOG_OUT has a screen-px floor, so the ocean and its wave texture (painted over the whole
+// canvas) fade out gradually at any zoom and aspect ratio. Before, the mist jumped to 0.92 at the edge: on a portrait
+// phone (~0.1 px/km) the top and bottom edges were a hard straight line with flat navy beyond. Drawn as nested
+// rectangular rings (Chebyshev distance to the rectangle), so the corners have no seams.
+const FOG_RGB = "24,48,74";
+
+// Beyond the map the sea continues in the colour of the edge it adjoins (the mean of that edge's water cells), not the
+// flat OCEAN_BG, which is darker than most deep-water tiles and left a straight step at the edge under the mist. The
+// wave texture is painted over it like any water. World transform.
+const edgeRGB = new WeakMap(); // w.rgb → {top, bottom, left, right} css colours
+function fillBeyondEdges(ctx, w, W, H) {
+  const rgb = w.rgb, g = w.grid;
+  if (!rgb || !g) return;
+  let ec = edgeRGB.get(rgb);
+  if (!ec) {
+    const mean = (cells) => {
+      let r = 0, gg = 0, b = 0, n = 0;
+      for (const i of cells) {
+        if (!w.raw.water[i] || !rgb[i]) continue;
+        r += rgb[i][0]; gg += rgb[i][1]; b += rgb[i][2]; n++;
+      }
+      return n ? `rgb(${Math.round(r / n)},${Math.round(gg / n)},${Math.round(b / n)})` : OCEAN_BG;
+    };
+    const rowCells = (r) => Array.from({ length: g.cols }, (_, c) => r * g.cols + c);
+    const colCells = (c) => Array.from({ length: g.rows }, (_, r) => r * g.cols + c);
+    ec = { top: mean(rowCells(0)), bottom: mean(rowCells(g.rows - 1)), left: mean(colCells(0)), right: mean(colCells(g.cols - 1)) };
+    edgeRGB.set(rgb, ec);
+  }
   const big = 1e5;
-  ctx.fillRect(-big, -big, 2 * big + W, big); ctx.fillRect(-big, H, 2 * big + W, big);
-  ctx.fillRect(-big, 0, big, H); ctx.fillRect(W, 0, big, H);
-  // Soft gradient bands along each edge.
-  const edge = (x0, y0, x1, y1, rx, ry, rw, rh) => {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, fog(0.92)); g.addColorStop(0.3, fog(0.3)); g.addColorStop(1, fog(0));
-    ctx.fillStyle = g;
-    ctx.fillRect(rx, ry, rw, rh);
+  ctx.fillStyle = ec.top; ctx.fillRect(-big, -big, W + 2 * big, big);
+  ctx.fillStyle = ec.bottom; ctx.fillRect(-big, H, W + 2 * big, big);
+  ctx.fillStyle = ec.left; ctx.fillRect(-big, 0, big, H);
+  ctx.fillStyle = ec.right; ctx.fillRect(W, 0, big, H);
+}
+
+const EDGE_A = 0.6, FAR_A = 0.9, FOG_RINGS = 16, FOG_IN_KM = 260, FOG_OUT_KM = 260, FOG_OUT_PX = 200;
+
+function drawEdgeFog(ctx, vp, W, H, margin = null) {
+  const v = vp, s = vp.s || 1;
+  const fin = Math.min(FOG_IN_KM, margin > 0 ? margin * 0.9 : FOG_IN_KM, Math.min(W, H) / 4);
+  const fout = Math.max(FOG_OUT_KM, FOG_OUT_PX / s);
+  if (v.x0 > fin && v.y0 > fin && v.x1 < W - fin && v.y1 < H - fin) return;
+  const fog = (a) => `rgba(${FOG_RGB},${a.toFixed(3)})`;
+  const ss = (t) => t * t * (3 - 2 * t);
+  const ring = (d0, d1, a) => {
+    // the region between the rectangle grown by d0 and by d1 (d < 0 shrinks it)
+    ctx.beginPath();
+    ctx.rect(-d1, -d1, W + 2 * d1, H + 2 * d1);
+    ctx.rect(-d0, -d0, W + 2 * d0, H + 2 * d0);
+    ctx.fillStyle = fog(a);
+    ctx.fill("evenodd");
   };
-  edge(0, 0, 0, band, 0, 0, W, band);
-  edge(0, H, 0, H - band, 0, H - band, W, band);
-  edge(0, 0, band, 0, 0, 0, band, H);
-  edge(W, 0, W - band, 0, W - band, 0, band, H);
+  for (let k = 0; k < FOG_RINGS; k++) {
+    const t = (k + 0.5) / FOG_RINGS;
+    ring(-fin + fin * (k / FOG_RINGS), -fin + fin * ((k + 1) / FOG_RINGS), EDGE_A * ss(t));
+    ring(fout * (k / FOG_RINGS), fout * ((k + 1) / FOG_RINGS), EDGE_A + (FAR_A - EDGE_A) * ss(t));
+  }
+  ring(fout, 1e5, FAR_A);
   // No cloud puffs: soft radial blobs read as a rendering glitch; the flat mist bands read as open sea.
 }
 
 
 function drawBorders(ctx, w, s, Rpx, lens) {
-  // Inner colour band per state (Civ-style), then the edge lines.
+  // Inner colour band per state (strategy-game style), then the edge lines.
   for (const [st, segs] of w.bands) {
     ctx.beginPath();
     for (let k = 0; k < segs.length; k += 8) {
@@ -336,7 +406,10 @@ function drawBorders(ctx, w, s, Rpx, lens) {
   // The smoothed shore (render/art/water.js drawShore) draws the waterline; a stroke along the hex edges here would
   // bring the hex staircase back, so it is only drawn when hexes are too small for the shore pass's lobes.
   if (Rpx < 4) strokeSegs(ctx, w.coastLines, "rgba(240,226,180,.5)", 1.1 / s);
-  strokeSegs(ctx, w.stateLines, "rgba(15,10,5,.55)", Math.max(0.8, Math.min(2, Rpx * 0.08)) / s);
+  // With a lens on, dark ramp ends (low density, born overseas, IRSD) sit next to the navy ocean: a 1 px light
+  // coastline keeps the shore readable, and state lines go up to 0.7 (art director, M2). Lens off is unchanged.
+  if (lens) strokeSegs(ctx, w.coastLines, "rgba(239,228,198,.55)", 1 / s);
+  strokeSegs(ctx, w.stateLines, `rgba(15,10,5,${lens ? 0.7 : 0.55})`, Math.max(0.8, Math.min(2, Rpx * 0.08)) / s);
   strokeSegs(ctx, w.nationLines, "rgba(255,232,160,.85)", Math.max(1.2, Math.min(3, Rpx * 0.12)) / s);
 }
 
@@ -369,23 +442,35 @@ export function resourceIconSize(Rpx, norm = 0) {
 }
 
 // Zoomed out: each state's few headline sites, so the resource layer still says something at the national view.
-// Per state: the biggest site of each type (relative to the largest site of that type nationally), then up to
+// US: per state, the biggest site of each type (relative to the largest site of that type nationally), then up to
 // RESOURCE_OVERVIEW_PER_STATE of distinct types, with types already picked often elsewhere discounted so the
-// overview isn't a wall of coal plants. Cached on the prepared resources as Map<cell, item>.
+// overview isn't a wall of coal plants.
+// AU (resources.json ranking rule "score", DATA_CONTRACTS "AU M3"): each state's top RESOURCE_OVERVIEW_PER_STATE items
+// of distinct types by `score` (ties: the earlier type, then the larger value), with no discount. Sites of an
+// "operating" type with no published value (score 0) still count. Offshore items count in their `state`, not in the
+// owner of their (water) cell; every item counts in its `state` when that is a known abbreviation. Cached on the prepared resources as Map<cell, item>.
 function overviewItems(w, filter = null, sig = "") {
   const res = w.resources;
   if (res.overview && res.overviewSig === sig) return res.overview;
   const owner = w.raw.owner;
+  const stateByAbbr = new Map((w.raw.states || []).map((s, k) => [s.abbr, k]));
+  // An item counts in the state the source files it under (`state`), which for offshore items is never the owner of
+  // their water cell; without a known `state` (US files), the owner of its cell.
+  const stateOf = (it, i) => {
+    const o = owner[i];
+    return stateByAbbr.get(it.state) ?? (o != null && o >= 0 ? o : -1);
+  };
+  const better = res.byScore ? (a, b) => res.cmp(a, b) < 0 : (a, b) => (res.norm.get(a) ?? 0) > (res.norm.get(b) ?? 0);
   const cand = new Map(); // state -> Map<type, item>
   for (const [i, list] of res.byCell) {
-    const st = owner[i];
-    if (st == null || st < 0) continue;
-    if (!cand.has(st)) cand.set(st, new Map());
-    const m = cand.get(st);
     for (const it of list) {
       if (filter && !filter(it)) continue;
+      const st = stateOf(it, i);
+      if (st < 0) continue;
+      if (!cand.has(st)) cand.set(st, new Map());
+      const m = cand.get(st);
       const cur = m.get(it.type);
-      if (!cur || (res.norm.get(it) ?? 0) > (res.norm.get(cur) ?? 0)) m.set(it.type, it);
+      if (!cur || better(it, cur)) m.set(it.type, it);
     }
   }
   const used = new Map();
@@ -397,6 +482,10 @@ function overviewItems(w, filter = null, sig = "") {
       let best = null, bestScore = 0.02;
       for (const it of m.values()) {
         if (out.has(it.cell)) continue;
+        if (res.byScore) {
+          if (!best || better(it, best)) best = it;
+          continue;
+        }
         const score = (res.norm.get(it) ?? 0) * 0.8 ** (used.get(it.type) ?? 0);
         if (score > bestScore) { best = it; bestScore = score; }
       }
@@ -449,7 +538,8 @@ function drawResources(ctx, vp, w, r0, r1, c0, c1, Rpx, filterSpec = null) {
       if (list && list.length) cells.push([i, list]);
     }
   }
-  const prio = overview ? (it) => -(norm?.get(it) ?? 0) : (it) => typeById.get(it.type).cat * 2 - (norm?.get(it) ?? 0);
+  // AU (score ranking): the best item of each hex by score, with no category order; US: energy first.
+  const prio = overview || w.resources.byScore ? (it) => -(norm?.get(it) ?? 0) : (it) => typeById.get(it.type).cat * 2 - (norm?.get(it) ?? 0);
   cells.sort((a, b) => prio(a[1][0]) - prio(b[1][0]));
 
   const placed = []; // [x, y, r]
@@ -557,9 +647,35 @@ function drawBandEdge(ctx, w, r0, r1, c0, c1, s) {
 
 // --- state names (screen space) ------------------------------------------------------------------------------------
 
-export function stateLabelAlpha(lbl, Rpx, s) {
+export function stateLabelAlpha(lbl, Rpx, s, au = false) {
   const px = lbl.size * s;
+  // AU (STYLE_AU.md §3.2): a full name that nearly fits is shown at the 9 px floor, so it fades in from ~6 px.
+  if (au && lbl.text.length > 3) return smoothstep(4.5, 6.5, px) * (1 - smoothstep(13, 22, Rpx));
   return smoothstep(8, 13, px) * (1 - smoothstep(13, 22, Rpx));
+}
+
+/** Minimum readable size (css px) of a full state name in AU. */
+const AU_LABEL_MIN_PX = 9;
+
+/** Corners of a label's own rotated box (screen px): centre (x, y), half sizes (hw, hh), angle. */
+function labelCorners(x, y, hw, hh, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+}
+
+/** Separating-axis test of two convex quads (4 corners each): true when they overlap. */
+function quadsOverlap(P, Q) {
+  for (const poly of [P, Q]) {
+    for (let k = 0; k < 4; k++) {
+      const [x0, y0] = poly[k], [x1, y1] = poly[(k + 1) % 4];
+      const nx = y0 - y1, ny = x1 - x0;
+      let pMin = Infinity, pMax = -Infinity, qMin = Infinity, qMax = -Infinity;
+      for (const [x, y] of P) { const d = x * nx + y * ny; pMin = Math.min(pMin, d); pMax = Math.max(pMax, d); }
+      for (const [x, y] of Q) { const d = x * nx + y * ny; qMin = Math.min(qMin, d); qMax = Math.max(qMax, d); }
+      if (pMax <= qMin || qMax <= pMin) return false;
+    }
+  }
+  return true;
 }
 
 // Cells per state (for sizing postal-code labels of small states). Cached on w.
@@ -572,8 +688,29 @@ function stateCells(w) {
   return w._stateCells;
 }
 
-function drawStateLabels(ctx, vp, w, Rpx) {
+function drawStateLabels(ctx, vp, w, Rpx, keep = [], national = false) {
   const { s } = vp;
+  // Banner keep-outs (world km, banners.js bannerKeepouts) in this canvas's css px, as boxes and as quads.
+  const keepBox = keep.map((k) => [(k.x0 - vp.x0) * s, (k.y0 - vp.y0) * s, (k.x1 - vp.x0) * s, (k.y1 - vp.y0) * s]);
+  const keepQuad = keepBox.map(([a, b, c, d]) => labelCorners((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, 0));
+  // A moved label's centre must stay on its own state's land.
+  const inState = (lbl, sx, sy) => {
+    const cell = w.grid.cellAt(sx / s + vp.x0, sy / s + vp.y0);
+    return cell >= 0 && w.raw.owner[cell] === lbl.state;
+  };
+  // Second anchors: the state's own hexes on this canvas (css px), nearest the home spot first, thinned to ~48.
+  const anchorsFor = (lbl, hx, hy) => {
+    const out = [];
+    const owner = w.raw.owner;
+    for (let i = 0; i < owner.length; i++) {
+      if (owner[i] !== lbl.state) continue;
+      const x = (w.grid.cx(i) - vp.x0) * s, y = (w.grid.cy(i) - vp.y0) * s;
+      if (x >= 0 && y >= 0 && x <= vp.cssW && y <= vp.cssH) out.push([x, y, Math.hypot(x - hx, y - hy)]);
+    }
+    out.sort((a, b) => a[2] - b[2]);
+    const step = Math.max(1, Math.ceil(out.length / 48));
+    return out.filter((_, k) => k % step === 0);
+  };
   const spaced = "letterSpacing" in ctx;
   const cells = stateCells(w);
   ctx.textAlign = "center";
@@ -582,30 +719,143 @@ function drawStateLabels(ctx, vp, w, Rpx) {
   // Biggest labels first; a label that would collide with one already placed is dropped.
   const order = [...w.stateLabels].sort((a, b) => b.size - a.size);
   const placed = [];
-  for (const lbl of order) {
-    let a = stateLabelAlpha(lbl, Rpx, s);
-    if (a < 0.02) continue;
-    let px = Math.min(lbl.size * s, 110);
+  // The placed names as quads in world km (a box [x0, y0, x1, y1] becomes its 4 corners), for banners.js.
+  const placedWorld = () => placed.map((p) => (p.length === 4 && !Array.isArray(p[0])
+    ? [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]] : p)
+    .map(([x, y]) => [x / s + vp.x0, y / s + vp.y0]));
+  // AU (STYLE_AU.md §3.2): labels collide by their own rotated boxes, not by axis-aligned bounds, and full names
+  // have a 9 px floor; a two-line label (NORTHERN / TERRITORY) stacks its lines. The US keeps its original rules.
+  const au = w.region === "au";
+  // Two passes: every name that fits its home spot first; then the ones a banner displaced try nearby spots, so a
+  // moved name never takes another state's home spot.
+  const displaced = [];
+  // moved: false = the home spot only; true = slides along / across its line; "anchor" = second anchors inside
+  // the state; "force" = home, ignoring banners (a name is never hidden for a banner). shrink scales the size
+  // (never under the 9 px floor; 0 = the floor).
+  const place = (lbl, moved, shrink = 1) => {
+    let a = stateLabelAlpha(lbl, Rpx, s, au);
     const abbr = lbl.text.length <= 3;
-    if (abbr) {
+    // AU national view (STYLE_AU §3.2, amended): every state and territory is named, small ones at the 9 px floor.
+    if (au && national && !abbr) a = 1;
+    if (a < 0.02 && !(au && abbr)) return false;
+    let px = Math.min(lbl.size * s, 110);
+    if (shrink < 1) px = Math.max(AU_LABEL_MIN_PX, px * shrink);
+    if (au && !abbr) px = Math.max(px, AU_LABEL_MIN_PX);
+    if (abbr && au) {
+      // AU (STYLE_AU.md §3.2): the ACT is the only abbreviation; it sits at the 9 px floor from the national view
+      // until the state names fade out, beside its tiny territory rather than inside it.
+      px = 9 + Math.min(4, Math.max(0, (Rpx - 6) * 0.5));
+      a = national ? 1 : smoothstep(3.5, 4.5, Rpx) * (1 - smoothstep(13, 22, Rpx));
+      if (a < 0.02) return false;
+    } else if (abbr) {
       // Small states (DE, RI, CT, NJ, MD, DC...): a modest postal code that must fit the state on screen.
       const extent = Math.sqrt(cells[lbl.state] || 1) * Rpx * 1.6;
       px = Math.min(px, 15, extent * 0.42);
-      if (px < 9) continue;
+      if (px < 9) return false;
       a = Math.min(a, smoothstep(9, 11, px));
     }
-    const sx = (lbl.x - vp.x0) * s, sy = (lbl.y - vp.y0) * s;
-    if (sx < -600 || sy < -200 || sx > vp.cssW + 600 || sy > vp.cssH + 200) continue;
-    // Axis-aligned box of the rotated text (approximate width from the em estimate).
-    const tw = px * (lbl.text.length * 0.78 + LABEL_SPACING * (lbl.text.length - 1)), th = px * 0.8;
-    const c = Math.abs(Math.cos(lbl.angle)), sn = Math.abs(Math.sin(lbl.angle));
-    const bw = (tw * c + th * sn) / 2, bh = (tw * sn + th * c) / 2;
-    const box = [sx - bw, sy - bh, sx + bw, sy + bh];
-    if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) continue;
-    placed.push(box);
+    let sx = (lbl.x - vp.x0) * s, sy = (lbl.y - vp.y0) * s;
+    if (sx < -600 || sy < -200 || sx > vp.cssW + 600 || sy > vp.cssH + 200) return false;
+    const lines = au && lbl.lines ? lbl.lines : [lbl.text];
+    const lineGap = px * 1.12; // baseline to baseline of a two-line label
+    if (au) {
+      // The text's own rotated box (approximate width from the em estimate).
+      const longest = Math.max(...lines.map((t) => t.length));
+      const tw = px * (longest * 0.78 + LABEL_SPACING * (longest - 1)), th = px * 0.8 + lineGap * (lines.length - 1);
+      // Over a banner's spot: slide along the label's own line, then off it, keeping to the state; else drop it.
+      const spot = labelSpot(lbl, sx, sy, tw, th, (x, y) => labelCorners(x, y, tw / 2, th / 2, lbl.angle),
+        (q) => !placed.some((p) => quadsOverlap(p, q)), (q) => !keepQuad.some((k) => quadsOverlap(k, q)), inState, moved, anchorsFor);
+      if (spot === BANNER) displaced.push(lbl);
+      if (!spot || spot === BANNER) return false;
+      [sx, sy] = spot.at;
+      placed.push(spot.shape);
+    } else {
+      // Axis-aligned box of the rotated text (approximate width from the em estimate).
+      const tw = px * (lbl.text.length * 0.78 + LABEL_SPACING * (lbl.text.length - 1)), th = px * 0.8;
+      const c = Math.abs(Math.cos(lbl.angle)), sn = Math.abs(Math.sin(lbl.angle));
+      const bw = (tw * c + th * sn) / 2, bh = (tw * sn + th * c) / 2;
+      const hit = (A, B) => A[0] < B[2] && B[0] < A[2] && A[1] < B[3] && B[1] < A[3];
+      const spot = labelSpot(lbl, sx, sy, tw, th, (x, y) => [x - bw, y - bh, x + bw, y + bh],
+        (b) => !placed.some((p) => hit(b, p)), (b) => !keepBox.some((k) => hit(k, b)), inState, moved, anchorsFor);
+      if (spot === BANNER) displaced.push(lbl);
+      if (!spot || spot === BANNER) return false;
+      [sx, sy] = spot.at;
+      placed.push(spot.shape);
+    }
+    if (lines.length > 1) {
+      lines.forEach((text, k) => drawLabelText(ctx, { ...lbl, text }, sx, sy, px, a, abbr, spaced, (k - (lines.length - 1) / 2) * lineGap));
+      return true;
+    }
+    drawLabelText(ctx, lbl, sx, sy, px, a, abbr, spaced, 0);
+    return true;
+  };
+  for (const lbl of order) place(lbl, false);
+  for (const lbl of displaced) {
+    if (LABEL_SHRINKS.some((k) => place(lbl, true, k))) continue;
+    if (LABEL_SHRINKS.some((k) => place(lbl, "anchor", k))) continue;
+    place(lbl, "force", 0);
+  }
+  return placedWorld();
+}
+
+// Offsets tried for a state name that sits under a banner's spot: along its own line (shares of its width) and
+// across it (shares of its height), nearest first (a step across counts as much as a quarter width along).
+const LABEL_SLIDES = (() => {
+  const out = [];
+  for (const u of [0, -0.1, 0.1, -0.2, 0.2, -0.3, 0.3, -0.4, 0.4, -0.5, 0.5]) {
+    for (const v of [0, -0.8, 0.8, -1.4, 1.4, -2.2, 2.2]) out.push([u, v]);
+  }
+  return out.sort((p, q) => Math.hypot(p[0], p[1] / 4) - Math.hypot(q[0], q[1] / 4));
+})();
+
+const LABEL_SHRINKS = [1, 0.8, 0.65, 0]; // sizes a displaced name tries (0 = the 9 px floor)
+const BANNER = { banner: true }; // labelSpot: the home spot is free of names but under a banner
+
+/**
+ * A spot for a label of tw × th css px near (sx, sy): {at: [x, y], shape}, null (dropped) or BANNER. shapeAt(x, y)
+ * builds its collision shape; free(shape) = clear of the names placed so far; clear(shape) = clear of the banners;
+ * inState(lbl, x, y) keeps a moved label on its state. moved = false tries the home spot only (another name there:
+ * null, as before; a banner there: BANNER, so the caller retries it after the other names); true tries the slides.
+ */
+function labelSpot(lbl, sx, sy, tw, th, shapeAt, free, clear, inState, moved = false, anchorsFor = null) {
+  const c = Math.cos(lbl.angle), sn = Math.sin(lbl.angle);
+  if (!moved) {
+    const shape = shapeAt(sx, sy);
+    if (!free(shape)) return null;
+    return clear(shape) ? { at: [sx, sy], shape } : BANNER;
+  }
+  if (moved === "force") {
+    // Never hidden for a banner: the first spot clear of the other names (home, slides, then second anchors).
+    const spots = LABEL_SLIDES.map(([u, v]) => [sx + u * tw * c - v * th * sn, sy + u * tw * sn + v * th * c, true]);
+    for (const [x, y] of anchorsFor ? anchorsFor(lbl, sx, sy) : []) spots.push([x, y, false]);
+    for (const [x, y, slid] of spots) {
+      const shape = shapeAt(x, y);
+      if (free(shape) && (!slid || (x === sx && y === sy) || inState(lbl, x, y))) return { at: [x, y], shape };
+    }
+    return null;
+  }
+  if (moved === "anchor") {
+    for (const [x, y] of anchorsFor ? anchorsFor(lbl, sx, sy) : []) {
+      const shape = shapeAt(x, y);
+      if (free(shape) && clear(shape)) return { at: [x, y], shape };
+    }
+    return null;
+  }
+  for (const [u, v] of LABEL_SLIDES) { // the home spot again too: a shrunk name may fit it
+    const x = sx + u * tw * c - v * th * sn, y = sy + u * tw * sn + v * th * c;
+    const shape = shapeAt(x, y);
+    if (free(shape) && clear(shape) && inState(lbl, x, y)) return { at: [x, y], shape };
+  }
+  return null;
+}
+
+/** One line of a state label, centred at (sx, sy) and rotated by lbl.angle, `dy` px below the centre line. */
+function drawLabelText(ctx, lbl, sx, sy, px, a, abbr, spaced, dy) {
+  {
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(lbl.angle);
+    if (dy) ctx.translate(0, dy);
     ctx.font = `${abbr ? "bold " : ""}${px.toFixed(1)}px ${LABEL_FONT}`;
     ctx.lineWidth = Math.max(abbr ? 2.5 : 1.5, px * 0.07);
     ctx.strokeStyle = `rgba(25,18,10,${(abbr ? 0.6 : 0.45) * a})`;

@@ -35,6 +35,7 @@ from ..core.store import load_interim, load_interim_payload, write_web
 
 REQUIRES = ["bls_qcew", "ipeds", "_world", "cities.json", "world.json"]
 PRODUCES = ["districts.json"]
+REGIONS = {"us"}  # US data only; the AU build writes placeholders (build/au_placeholders.py)
 
 MIN_LQ = 1.25
 MIN_JOBS = 1000
@@ -447,6 +448,8 @@ def check(web_dir: Path) -> list[tuple[str, str]]:
         return [("FAIL", f"districts.json: invalid JSON ({exc})")]
     if not isinstance(doc, dict):
         return [("FAIL", "districts.json: top level is not an object")]
+    if doc.get("code_system") == "ANZSIC 2006":
+        return [("NOTE", "districts.json: the Australian file (checked by au_districts and check_au_m3_districts)")]
     for k in ("version", "vintage", "year", "sources", "rule", "catalog", "industries", "national", "cities", "counties"):
         if k not in doc:
             bad(f"missing key {k!r}")

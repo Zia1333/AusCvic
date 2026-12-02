@@ -42,29 +42,42 @@
 import { hash01 } from "../../hex.js";
 import { css, mix, shade } from "../../color.js";
 import { isCapital } from "../../world.js";
-import { COVER } from "../../terrain.js";
+import { ART } from "../../terrain.js";
 import { lodFor } from "./lod.js";
 import { rng } from "./sprites.js";
+import { newCanvas } from "../canvasLoss.js";
 
 /** Cities draw as a dot (on top of the terrain) rather than a full tile when hexes are small. */
+// cityIsDot's zoom thresholds (css px of hex radius). terrain.js keys its stamp plans by the band between them.
+export const CITY_DOT_RPX = Object.freeze([9, 18, 26]);
 export const cityIsDot = (city, Rpx) =>
-  Rpx < 9 || (Rpx < 18 && city.population < 2.5e5) || (Rpx < 26 && city.population < 1e5);
+  Rpx < CITY_DOT_RPX[0] || (Rpx < CITY_DOT_RPX[1] && city.population < 2.5e5) || (Rpx < CITY_DOT_RPX[2] && city.population < 1e5);
 
 // --- metro spill ----------------------------------------------------------------------------------------------
 const SPILL_MIN_POP = 1.5e6;
 const spills = new WeakMap(); // world → Map(cell → pseudo-city)
-/** Neighbour hexes of big metros drawn as smaller city tiles: 1 for 1.5M+, 2 for 5M+, the most developed urban ones. */
+const SPILL_MIN_DEV = 10; // % developed a footprint hex needs to carry spill blocks (when it is not urban cover)
+/**
+ * Hexes of big metros drawn as smaller city tiles: 1 for 1.5M+, 2 for 5M+, the most developed ones. With a
+ * cities.json `footprint` the candidates are the metro's own hexes (urban cover, or at least SPILL_MIN_DEV %
+ * developed), so the art stays inside the city's real extent (a GCCSA's bush and farm hexes stay terrain); without
+ * one, the urban-cover neighbours of the city's hex.
+ */
 export function metroSpill(w) {
   let out = spills.get(w);
   if (out) return out;
   out = new Map();
   const { grid } = w, dev = w.pct?.developed;
+  const artOf = (j) => (w.coverArt ? w.coverArt[w.cover[j]] : w.cover[j]);
   for (const [cell, city] of w.cityByCell) {
     if (!(city.population >= SPILL_MIN_POP)) continue;
     const cand = [];
-    for (let d = 0; d < 6; d++) {
-      const j = grid.neighbour(cell, d);
-      if (j < 0 || w.water[j] || w.cityByCell.has(j) || out.has(j) || w.cover[j] !== COVER.URBAN) continue;
+    const fp = Array.isArray(city.footprint) && city.footprint.length > 1 ? city.footprint : null;
+    const near = fp || [0, 1, 2, 3, 4, 5].map((d) => grid.neighbour(cell, d));
+    for (const j of near) {
+      if (!(j >= 0) || j === cell || w.water[j] || w.cityByCell.has(j) || out.has(j)) continue;
+      const urban = artOf(j) === ART.URBAN;
+      if (!urban && !(fp && dev && (dev[j] || 0) >= SPILL_MIN_DEV)) continue;
       cand.push([j, dev ? dev[j] || 0 : 50]);
     }
     cand.sort((a, b) => b[1] - a[1]);
@@ -609,7 +622,7 @@ function gridLayout(cls, seed, R, Rpx, capital) {
   const n = Math.ceil((R * 1.2) / L) + 1;
   const lots = [], fringe = [];
   const H = (id, salt) => hash01(seed * 7919 + id, salt);
-  const capR = capital ? capitolExtent(R, Rpx) : null;
+  const capR = capital ? capitolExtent(R, Rpx, capital) : null;
   for (let u = -n; u <= n; u++) {
     for (let v = -n; v <= n; v++) {
       const [x, y] = iso(u * L, v * L);
@@ -661,9 +674,11 @@ function gridLayout(cls, seed, R, Rpx, capital) {
 
 // --- the capitol complex ---------------------------------------------------------------------------------------
 
-function capitolExtent(R, Rpx) {
+function capitolExtent(R, Rpx, style = "us") {
   const q = R * 0.1 * Math.max(1, Math.min(1.5, 26 / Rpx)); // grows a bit when zoomed out, to stay legible
-  return { q, half: q * 2.9, mallFrom: q * 2.9, mallTo: Math.min(R * 0.78, q * 8.5), mallHalf: q * 1.05 };
+  // AU: the "mall" slot is the forecourt and the lake beyond it (wider and shorter than the US mall).
+  if (style === "au") return { style, q, half: q * 2.9, mallFrom: q * 2.9, mallTo: Math.min(R * 0.6, q * 4.2), mallHalf: q * 2.7 };
+  return { style, q, half: q * 2.9, mallFrom: q * 2.9, mallTo: Math.min(R * 0.78, q * 8.5), mallHalf: q * 1.05 };
 }
 function reservedByCapitol(u, v, L, C) {
   const h = L * 0.5;
@@ -829,6 +844,114 @@ function capitolItems(p, C) {
   return items;
 }
 
+// --- the AU parliament (STYLE_AU, art director M1 review) -------------------------------------------------------
+// A generic, original parliament: a long, low, two-storey white colonnade (about 0.5R × 0.16R) with a grassed mound
+// rising over its middle and one tall bare flagpole at the centre, facing a forecourt and a lake shore. No dome, no
+// obelisk, no flag design, and no copy of any real building's flagpole frame. Long axis along B; the colonnade
+// faces +A (the SE face, toward the forecourt and the lake).
+
+/** Ground of the AU capital: lawns, a stone forecourt in front of the colonnade, and a lens of lake beyond it. */
+function paintParliamentGround(p, C) {
+  const g = p.g, q = C.q;
+  fillPoly(g, foot(0, 0, C.half, C.half), css(P.lawn));
+  // the forecourt between the colonnade and the shore
+  const [fx, fy] = iso(q * 1.75, 0);
+  fillPoly(g, foot(fx, fy, q * 0.8, q * 1.9), css(P.plaza));
+  if (p.detail >= 1) fillPoly(g, foot(fx, fy, q * 0.55, q * 1.6), css(P.plazaInner));
+  // the lake: a lens whose near edge is the short curved shore facing the forecourt
+  const vH = q * 2.5, n = 14;
+  const near = [], far = [];
+  for (let k = 0; k <= n; k++) {
+    const v = -vH + (2 * vH * k) / n, t = v / vH;
+    near.push(iso(q * 2.75 + q * 0.45 * t * t, v));
+    far.push(iso(Math.min(C.mallTo, q * 4.1) - q * 0.7 * t * t, v));
+  }
+  fillPoly(g, [...near, ...far.reverse()], "rgba(92,150,200,.96)");
+  g.beginPath();
+  near.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.strokeStyle = "rgba(236,244,250,.85)"; // the shore line
+  g.lineWidth = Math.max(p.px(0.8), q * 0.08);
+  g.stroke();
+}
+
+/** Items of the AU capital: the colonnade with its grassed mound and flagpole, and a few lawn trees. */
+function parliamentItems(p, C) {
+  const items = [];
+  const q = C.q;
+  const a = q * 0.8, b = q * 2.5; // half sizes: 0.16R deep, 0.5R long (q = 0.1R at city zoom)
+  if (p.detail >= 1) {
+    for (const [tu, tv] of [[-1.9, -2.2], [-1.9, 2.2], [-2.3, 0], [1.4, -2.55], [1.4, 2.55]]) {
+      const [tx, ty] = iso(tu * q, tv * q);
+      items.push({ y: ty, draw: () => p.tree(tx, ty, Math.max(q * 0.24, p.px(1.6))) });
+    }
+  }
+  items.push({
+    y: 0,
+    draw: () => {
+      const g = p.g;
+      const h = q * 0.5; // two storeys
+      const F = foot(0, 0, a, b);
+      p.shadow(F, h);
+      p.box(F, 0, h, P.marble);
+      const [, E, S] = F; // the colonnade face runs from S (v = +b) to E (v = -b) at u = +a
+      // storey line and columns on the colonnade face
+      const at = (t, z) => [S[0] + (E[0] - S[0]) * t, S[1] + (E[1] - S[1]) * t - z];
+      if (p.detail >= 1) {
+        const nCol = p.detail >= 2 ? 22 : 14;
+        g.beginPath();
+        for (let k = 1; k < nCol; k++) {
+          const t = k / nCol;
+          const [x0, y0] = at(t, q * 0.03), [x1, y1] = at(t, h * 0.92);
+          g.moveTo(x0, y0);
+          g.lineTo(x1, y1);
+        }
+        g.strokeStyle = "rgba(255,255,250,.9)";
+        g.lineWidth = Math.max(p.px(0.55), q * 0.05);
+        g.stroke();
+      }
+      g.beginPath();
+      const [lx0, ly0] = at(0, h * 0.5), [lx1, ly1] = at(1, h * 0.5);
+      g.moveTo(lx0, ly0);
+      g.lineTo(lx1, ly1);
+      g.strokeStyle = "rgba(90,80,64,.55)";
+      g.lineWidth = Math.max(p.px(0.5), q * 0.04);
+      g.stroke();
+      // the grassed mound over the middle third: a low hump on the roof, across its full depth
+      const mv = b * 0.46, mh = q * 0.42, m = 12;
+      const ridge = (u) => {
+        const pts = [];
+        for (let k = 0; k <= m; k++) {
+          const v = -mv + (2 * mv * k) / m;
+          const [x, y] = iso(u, v);
+          pts.push([x, y - h - mh * Math.cos((Math.PI / 2) * (v / mv)) ** 1.2]);
+        }
+        return pts;
+      };
+      const back = ridge(-a), front = ridge(a);
+      const baseFront = front.map(([x], k) => {
+        const v = -mv + (2 * mv * k) / m;
+        return [x, iso(a, v)[1] - h];
+      });
+      fillPoly(g, [...back, ...front.slice().reverse()], css([120, 158, 84])); // lit top of the mound
+      fillPoly(g, [...front, ...baseFront.slice().reverse()], css([88, 124, 62])); // its front slope
+      // one tall bare flagpole at the centre, on the crest
+      const [cx, cy] = iso(0, 0);
+      const z0 = h + mh, ph = q * 1.9;
+      g.beginPath();
+      g.moveTo(cx, cy - z0);
+      g.lineTo(cx, cy - z0 - ph);
+      g.strokeStyle = "rgba(236,232,220,.95)";
+      g.lineWidth = Math.max(p.px(0.8), q * 0.06);
+      g.stroke();
+      g.beginPath();
+      g.arc(cx, cy - z0 - ph, Math.max(p.px(0.7), q * 0.06), 0, Math.PI * 2);
+      g.fillStyle = "#c9a45c";
+      g.fill();
+    },
+  });
+  return items;
+}
+
 // --- painting a whole tile ---------------------------------------------------------------------------------------
 
 function paintTile(g, city, R, Rpx, dev, detail, col, seed, capital) {
@@ -960,8 +1083,8 @@ function paintGrid(p, cls, seed, Rpx, capital) {
     g.setLineDash([]);
     g.restore();
   }
-  const C = capital ? capitolExtent(R, Rpx) : null;
-  if (C) paintCapitolGround(p, C);
+  const C = capital ? capitolExtent(R, Rpx, capital) : null;
+  if (C) (C.style === "au" ? paintParliamentGround : paintCapitolGround)(p, C);
 
   // 5. Everything that stands up.
   const items = [];
@@ -1041,7 +1164,7 @@ function paintGrid(p, cls, seed, Rpx, capital) {
       }
     }
   }
-  if (C) items.push(...capitolItems(p, C));
+  if (C) items.push(...(C.style === "au" ? parliamentItems(p, C) : capitolItems(p, C)));
   return items;
 }
 
@@ -1494,15 +1617,6 @@ const BIG_KEEP_MS = 500;
 const makeCache = (budget) => ({ map: new Map(), px: 0, budget }); // map: key -> {cv, k, t}; insertion order = LRU
 const spriteCache = makeCache(BUDGET_PX), bigSpriteCache = makeCache(BIG_BUDGET_PX);
 
-const newCanvas = (wd, ht) => {
-  if (typeof document !== "undefined") {
-    const cv = document.createElement("canvas");
-    cv.width = wd;
-    cv.height = ht;
-    return cv;
-  }
-  return new OffscreenCanvas(wd, ht);
-};
 
 /** Drop every cached city sprite (e.g. after changing the art at runtime). */
 export function clearCitySprites() {
@@ -1558,7 +1672,8 @@ export function drawCityTile(ctx, city, x, y, R, opts = {}) {
   }
   const lod = opts.lod ?? lodFor(Rpx);
   const detail = lod === "close" ? 2 : lod === "near" ? 1 : 0;
-  const capital = isCapital(city);
+  // The capital's landmark: usaciv's domed capitol in the US; a generic parliament in AU (opts.region, w.region).
+  const capital = isCapital(city) ? (opts.region === "au" ? "au" : "us") : null;
   const RpxB = bucket(Rpx, 4); // layout zoom bucket (css px)
   const m = ctx.getTransform ? ctx.getTransform() : null;
   const kDev = m && m.a > 0 ? m.a : s; // device px per km
@@ -1579,7 +1694,7 @@ export function drawCityTile(ctx, city, x, y, R, opts = {}) {
   const kS = isBig ? kDev : kB;
   let sp = null;
   if (flat && R * kS <= MAX_BIG_RPX) {
-    const key = `${seed}|${cityClass(city.population).id}|${col.join(",")}|${capital ? 1 : 0}|${RpxB.toFixed(3)}|${detail}|${kS.toFixed(4)}|${R}`;
+    const key = `${seed}|${cityClass(city.population).id}|${col.join(",")}|${capital || 0}|${RpxB.toFixed(3)}|${detail}|${kS.toFixed(4)}|${R}`;
     const paint = (g, k) => paintTile(g, city, R, RpxB, k, detail, col, seed, capital);
     sp = isBig ? getSprite(bigSpriteCache, key, kS, R, paint, BIG_KEEP_MS) : getSprite(spriteCache, key, kS, R, paint);
   }

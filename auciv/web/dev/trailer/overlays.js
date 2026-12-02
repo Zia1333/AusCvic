@@ -3,6 +3,7 @@
 // app's own icon and citizen painters.
 import { drawIcon, hasIcon } from "../../js/icons.js";
 import { drawCitizen } from "../../js/render/art/people.js";
+import { drawBrandMark } from "../../js/render/art/brand.js";
 
 export const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 export const SANS = '-apple-system, "Helvetica Neue", "Segoe UI", system-ui, sans-serif';
@@ -50,27 +51,9 @@ function bottomShade(ctx, W, H, h, a) {
   ctx.fillRect(0, H - h, W, h);
 }
 
-// A small gold star emblem, as on the app's share images.
-function star(ctx, cx, cy, R, r, fill) {
-  ctx.beginPath();
-  for (let k = 0; k < 10; k++) {
-    const a = -Math.PI / 2 + (k * Math.PI) / 5;
-    const rr = k % 2 ? r : R;
-    ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-  }
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-
+// The brand mark: the plain gold hex medallion (render/art/brand.js), no star.
 function emblem(ctx, x, y, r) {
-  ctx.beginPath(); ctx.arc(x, y, r + 3, 0, Math.PI * 2); ctx.fillStyle = "#120d06"; ctx.fill();
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-  const g = ctx.createLinearGradient(x, y - r, x, y + r);
-  g.addColorStop(0, "#f1d690"); g.addColorStop(1, "#9c7633");
-  ctx.fillStyle = g; ctx.fill();
-  ctx.beginPath(); ctx.arc(x, y, r * 0.84, 0, Math.PI * 2); ctx.fillStyle = "#2a4d8f"; ctx.fill();
-  star(ctx, x, y + r * 0.04, r * 0.5, r * 0.21, "#f8f0d8");
+  drawBrandMark(ctx, x, y, r + 6);
 }
 
 // An ornamental rule: line – diamond – line.
@@ -455,7 +438,12 @@ export function cityPanel(ctx, W, H, P, alpha, slide, tt) {
         ctx.fillStyle = gl;
         ctx.fillRect(fx - fig, fy - fig, fig * 2, fig * 2);
       }
-      drawCitizen(ctx, kind, fx, fy - (1 - a) * 8, fig * 1.55, { variant: i, dim: !hi && !!row.hi });
+      // P.figure(kind, cssH) → canvas: the region's own City View figure (AU: figures.js); else the shared painter
+      const img = P.figure ? P.figure(kind, Math.round(fig * 1.55)) : null;
+      if (img) {
+        const fh = fig * 1.55, fw = (fh * 2) / 3;
+        ctx.drawImage(img, fx - fw / 2, fy - (1 - a) * 8 - fh / 2, fw, fh);
+      } else drawCitizen(ctx, kind, fx, fy - (1 - a) * 8, fig * 1.55, { variant: i, dim: !hi && !!row.hi });
       ctx.restore();
     });
   });
@@ -511,7 +499,7 @@ function along(pts, len, t) {
 }
 
 /**
- * Glowing goods moving along the trade routes (both directions: FAF flows are summed both ways).
+ * Glowing lights moving along the routes, both ways (the route figures are both directions together).
  * toScreen(x, y) → output px. sec = shot time (s). reveal 0..1 grows each route from its start.
  */
 export function caravans(ctx, routes, toScreen, sec, alpha, kpx = 1) {
@@ -567,5 +555,46 @@ export function routeGlow(ctx, rt, toScreen, sec, alpha, widthPx = 8) {
   ctx.strokeStyle = "rgba(255,244,214,1)";
   ctx.lineWidth = widthPx;
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * GDP circles (the Economy advisor's look): one gold disc per place, area ∝ its value, popping in largest first.
+ * items = [{x, y, value, label}] in world km; toScreen(x, y) → output px; maxR = the largest disc's radius in px;
+ * k 0..1 = how far the pop-in has got; labels: how many of the largest get a name.
+ */
+export function gdpCircles(ctx, items, toScreen, alpha, k = 1, { maxR = 90, labels = 4 } = {}) {
+  if (alpha <= 0 || !items?.length) return;
+  const list = [...items].filter((it) => it.value > 0).sort((a, b) => b.value - a.value);
+  const vmax = list[0]?.value || 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // smallest drawn last so they sit on top of the big ones
+  for (let i = list.length - 1; i >= 0; i--) {
+    const it = list[i];
+    const at = (i / list.length) * 0.6;
+    const p = easeOut(clamp01((k - at) / 0.4));
+    if (p <= 0) continue;
+    const [sx, sy] = toScreen(it.x, it.y);
+    const r = Math.max(4, maxR * Math.sqrt(it.value / vmax)) * p;
+    const g = ctx.createRadialGradient(sx - r * 0.3, sy - r * 0.35, r * 0.1, sx, sy, r);
+    g.addColorStop(0, "rgba(255,226,150,.85)");
+    g.addColorStop(1, "rgba(201,164,92,.55)");
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(60,40,10,.85)";
+    ctx.stroke();
+  }
+  for (let i = 0; i < Math.min(labels, list.length); i++) {
+    const it = list[i];
+    const p = clamp01((k - (i / list.length) * 0.6 - 0.25) / 0.3);
+    if (p <= 0 || !it.label) continue;
+    const [sx, sy] = toScreen(it.x, it.y);
+    ctx.globalAlpha = alpha * p;
+    plainText(ctx, it.label, sx, sy + 12, `bold 30px ${SERIF}`, "#fff6dc", { track: 0.5 });
+  }
   ctx.restore();
 }

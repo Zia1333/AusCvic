@@ -145,6 +145,20 @@ class CheckTest(unittest.TestCase):
         rep = self.run_check(web, interim)
         self.assertTrue(any("version" in m for m in self.levels(rep, "FAIL")))
 
+    def test_world_projection(self):
+        """world.json `projection` is optional; when present it needs the Albers parameters and the world's margin."""
+        from pipeline.core.region import AU
+
+        web, interim = dataset()
+        proj, _, _ = AU.fit_bbox()
+        web["world.json"]["projection"] = {**AU.projection_json(proj), "margin": 0}
+        rep = self.run_check(web, interim)
+        self.assertEqual(self.levels(rep, "FAIL"), [])
+        web["world.json"]["projection"]["margin"] = 200
+        self.assertTrue(any("projection: margin" in m for m in self.levels(self.run_check(web, interim), "FAIL")))
+        del web["world.json"]["projection"]["lon0"]
+        self.assertTrue(any("projection: missing lon0" in m for m in self.levels(self.run_check(web, interim), "FAIL")))
+
     def test_contract_violations(self):
         cases = {
             "lens value on water": lambda w: w["lenses.json"]["lenses"][0]["values"].__setitem__(2, 5.0),

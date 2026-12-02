@@ -145,6 +145,20 @@ export function createLinker(app) {
     ctx.fillText(text, lx, ly);
   }
 
+  // The hover (and its labelled beacon) belongs to the pointer resting on a row, bar or chip. A click there usually
+  // changes what is shown (opens a state, re-sorts, re-renders the list) so the element under the pointer may never
+  // get its "leave": drop the hover on any click inside the dashboard, and whenever the selection or mode changes.
+  const dropHover = () => {
+    if (!hov) return;
+    hov = null;
+    apply();
+  };
+  document.addEventListener("click", (e) => {
+    if (hov && e.target instanceof Element && e.target.closest(".adv-root")) dropHover();
+  }, true);
+  app.on("select", dropHover);
+  app.on("mode", dropHover);
+
   const frameBase = () => {
     const b = base ? app.highlightBounds?.(base) : null;
     if (b) frameBox(app, padBox(b, app.w.grid.R * 3), { pad: 36 });
