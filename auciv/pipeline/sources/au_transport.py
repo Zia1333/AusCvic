@@ -17,13 +17,15 @@ from pathlib import Path
 from ..core.source import Source, SourceInfo
 
 DATA_GOV = "https://data.gov.au/data/dataset/"
-BITRE_LICENCE = ("Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). Source: Bureau of Infrastructure and "
-                 "Transport Research Economics (BITRE), {dataset} (data.gov.au). BITRE's preferred attribution wording "
-                 "is UNVERIFIED (its copyright page is unreachable to scripts).")
-KFR_LICENCE = ("Creative Commons Attribution 4.0 (CC BY 4.0). Department of Infrastructure, Transport, Regional "
-               "Development, Communications, Sport and the Arts, National Key Freight Routes Map (2022).")
+# Attribution per the department's copyright page (infrastructure.gov.au/copyright, BITRE's parent; read 2 Dec 2026):
+# material is to be attributed as "© Commonwealth of Australia". Licence per data.gov.au: CC BY 3.0 AU.
+BITRE_LICENCE = ("Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU). © Commonwealth of Australia. Source: Bureau of "
+                 "Infrastructure and Transport Research Economics (BITRE), {dataset} (data.gov.au).")
+KFR_LICENCE = ("Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia. Department of "
+               "Infrastructure, Transport, Regional Development, Communications, Sport and the Arts, National Key Freight Routes Map (2022).")
 KFR_SERVICE = "https://spatial.infrastructure.gov.au/server/rest/services/KeyFreightRoutes/Key_Freight_Routes/MapServer/"
-ABS_LICENCE = "Creative Commons Attribution 4.0 (CC BY 4.0). Based on Australian Bureau of Statistics data."
+ABS_LICENCE = ("Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia. Based on Australian Bureau of Statistics "
+               "data.")
 
 
 def fy_end(year: int, month: int) -> int:

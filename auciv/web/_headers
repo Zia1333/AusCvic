@@ -1,0 +1,16 @@
+# Response headers for static hosts that read a _headers file (Cloudflare Pages, Netlify).
+# `pipeline package` copies it to the site root; `pipeline serve` ignores it.
+#
+# Content-Security-Policy, kept as tight as the app allows:
+#   script-src 'self'          ES modules from this site only; no inline or eval'd script anywhere.
+#   style-src 'unsafe-inline'  panels set style="" attributes in their HTML templates.
+#   img-src data: blob:        the favicon is an SVG data: URL; the share image is saved through a blob: URL.
+#   connect-src 'self'         fetch() only reads data/*.json and checks auciv-source.zip on this site.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin

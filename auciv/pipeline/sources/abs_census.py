@@ -11,8 +11,8 @@ from ._anzsic import CODES as SUB_CODES, W09_COLUMN
 from ._abs_m1_urls import DATAPACK
 from ._abs_util import datapack_columns, datapack_tables
 
-CENSUS_LICENCE = ("CC BY 4.0. Based on ABS data: Census of Population and Housing 2021. ABS data used with permission "
-                  "from the Australian Bureau of Statistics.")
+CENSUS_LICENCE = ("CC BY 4.0. © Commonwealth of Australia. Based on ABS data: Census of Population and Housing 2021. ABS data used with "
+                  "permission from the Australian Bureau of Statistics.")
 CENSUS_HOME = "https://www.abs.gov.au/census/find-census-data/datapacks"
 GCP_LEVELS = {"gccsa": "GCCSA", "sua": "SUA", "ste": "STE", "aus": "AUS"}
 SA2_LEVEL = "SA2"  # M2: the SA2 pack (42 MB), read for M2_COLUMNS only
