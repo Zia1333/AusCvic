@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ._resource_util import xlsx_rows
 
-ABS_LICENCE = "CC BY 4.0. Source: Australian Bureau of Statistics. Based on ABS data."
+ABS_LICENCE = "CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics. Based on ABS data."
 ABS_HOME = "https://www.abs.gov.au/"
 STE_ABBR = {"1": "NSW", "2": "VIC", "3": "QLD", "4": "SA", "5": "WA", "6": "TAS", "7": "NT", "8": "ACT"}
 STATE_NAMES = {"New South Wales": "NSW", "Victoria": "VIC", "Queensland": "QLD", "South Australia": "SA",

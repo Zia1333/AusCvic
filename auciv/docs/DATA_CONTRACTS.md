@@ -1447,7 +1447,7 @@ the Defence sites refuse scripted clients and are never worked around.
 | `abs_state_accounts` | (M1) 5220001 `Data1` GSP chain volume measures | CC BY 4.0 | `gdp_volume` |
 | `nema_drfa_activations` | (M2) | CC BY 2.5 AU | `disasters` blocks |
 
-The BITRE attribution wording is UNVERIFIED (BITRE's copyright page is unreachable); sources.json `license` says so.
+BITRE attribution (checked by hand 2 Dec 2026, infrastructure.gov.au/copyright): "© Commonwealth of Australia" with CC BY 3.0 AU; sources.json `license` carries it.
 
 #### infrastructure.json (AU M4, eager)
 
@@ -1743,7 +1743,7 @@ trade.json only when some "Commerce:" line mentions routes or trade.json. `defen
 permission for anyone to use AEMO Material for any purpose, but only with accurate and appropriate attribution of the
 relevant AEMO Material and AEMO as its author (https://aemo.com.au/privacy-and-legal-notices/copyright-permissions,
 read 1 Dec 2026). Source: Australian Energy Market Operator (AEMO), <dataset>, accessed 2026-12-01." (no longer
-UNVERIFIED). BITRE entries say "attribution wording UNVERIFIED" in `license`. Every `sources` id and row
+UNVERIFIED). BITRE entries carry "© Commonwealth of Australia" (verified 2 Dec 2026) in `license`. Every `sources` id and row
 `source` of infrastructure.json and trade.json is a sources.json id.
 
 #### Checks (pipeline/check.py, region `au`, active once the M4 data exists)

@@ -90,8 +90,8 @@ class DefenceBases(Source):
 SAL_URL = "https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/SAL/MapServer/2/query?"
 SAL_FILE = "sal_pt_2021_m4.json"
 # Worded like the other ASGS entries (abs_asgs.ABS_LICENCE), without its boundary note: these are points.
-SAL_LICENCE = ("CC BY 4.0. Source: Australian Bureau of Statistics, Australian Statistical Geography Standard (ASGS) "
-               "Edition 3, July 2021 – June 2026.")
+SAL_LICENCE = ("CC BY 4.0. © Commonwealth of Australia. Source: Australian Bureau of Statistics, Australian Statistical Geography "
+               "Standard (ASGS) Edition 3, July 2021 – June 2026.")
 
 
 def sal_names() -> list[str]:

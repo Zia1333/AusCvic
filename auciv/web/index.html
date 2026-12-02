@@ -7,24 +7,25 @@
   <meta name="description" content="The real Australia drawn like a 4X strategy map: hex terrain and land cover, states and territories, all from public data.">
   <meta name="theme-color" content="#131e2a">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32.0,1.0 58.8,16.5 58.8,47.5 32.0,63.0 5.2,47.5 5.2,16.5' fill='%23120d06'/%3E%3Cpolygon points='32.0,4.7 55.6,18.4 55.6,45.6 32.0,59.3 8.4,45.6 8.4,18.3' fill='%23c9a45c'/%3E%3Cpolygon points='32.0,13.4 48.1,22.7 48.1,41.3 32.0,50.6 15.9,41.3 15.9,22.7' fill='none' stroke='%238a6a2e' stroke-width='3'/%3E%3Cpolygon points='32.0,25.2 37.9,28.6 37.9,35.4 32.0,38.8 26.1,35.4 26.1,28.6' fill='%238a6a2e'/%3E%3C/svg%3E">
-  <!-- Social cards. Crawlers need absolute URLs.
-       TODO(host): auciv has no published address yet. When it does, add
-         <link rel="canonical" href="https://HOST/auciv/"> and <meta property="og:url" content="https://HOST/auciv/">,
-       make og:image and twitter:image absolute (https://HOST/auciv/og-image.png), and set SITE_URL in js/app/share.js.
+  <!-- Social cards. Crawlers need absolute URLs, so these name the live site (Cloudflare Pages, auscvic.pages.dev).
+       When the site moves to its own domain, change https://auscvic.pages.dev/ in all four: canonical, og:url, og:image and
+       twitter:image. js/app/share.js needs no change: with SITE_URL empty it prints the page's own address.
        og-image.png is a 1200x630 render of the AU home view (render/snapshot.js renderToCanvas, no banners);
        re-render it when the map's look changes. -->
+  <link rel="canonical" href="https://auscvic.pages.dev/">
+  <meta property="og:url" content="https://auscvic.pages.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="auciv">
   <meta property="og:title" content="Australia as a strategy-game map">
   <meta property="og:description" content="The real Australia drawn like a 4X strategy map: hex terrain, land cover and the states and territories, from public data (ABS, Geoscience Australia, NOAA, Natural Earth).">
-  <meta property="og:image" content="og-image.png">
+  <meta property="og:image" content="https://auscvic.pages.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Hex map of mainland Australia and Tasmania in the style of a strategy game">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Australia as a strategy-game map">
   <meta name="twitter:description" content="The real Australia drawn like a 4X strategy map, from public data.">
-  <meta name="twitter:image" content="og-image.png">
+  <meta name="twitter:image" content="https://auscvic.pages.dev/og-image.png">
   <meta name="twitter:image:alt" content="Hex map of mainland Australia and Tasmania in the style of a strategy game">
   <link rel="stylesheet" href="css/style.css">
   <!-- Load performance (docs/PERFORMANCE.md): fetch the data the first map frame needs and every module main.js

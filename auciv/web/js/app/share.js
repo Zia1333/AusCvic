@@ -6,8 +6,8 @@ import { icon } from "../ui/icon.js";
 
 // The address printed on shared images. Set it to the published site (e.g. "example.com/auciv"); when left
 // empty, the page's own host and path are used, except on a local dev server, where SITE_FALLBACK is printed.
-// TODO(host): auciv has no published address yet. Set SITE_URL here, and the canonical / og:url / og:image tags in
-// web/index.html, once the host is chosen.
+// Live at auscvic.pages.dev (Cloudflare Pages); left empty so the printed address follows the host, including
+// preview deployments and a future custom domain. The absolute social-card URLs live in web/index.html.
 export const SITE_URL = "";
 const SITE_FALLBACK = "auciv";
 
