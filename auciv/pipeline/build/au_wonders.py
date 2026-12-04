@@ -36,7 +36,8 @@ PROPERTIES = {
                    description="Tidal flats, floodplains, escarpment and stone country in the Top End, and one of the "
                                "great rock-art landscapes of a living Aboriginal culture.",
                    respect_note=f"{EMBLEM} No rock art is copied or imitated. Bininj/Mungguy are the Traditional "
-                                "Owners; follow Parks Australia's guidance at rock-art sites."),
+                                "Owners (as named on kakadu.gov.au, Parks Australia); follow Parks Australia's "
+                                "guidance at rock-art sites."),
     "105107": dict(whc=167, name="Willandra Lakes Region", short="Willandra Lakes", motif="country", first_nations=True,
                    description="A chain of dry Ice Age lakes in western NSW whose dunes hold a record of human life "
                                "reaching back more than 40,000 years.",
@@ -54,13 +55,15 @@ PROPERTIES = {
     "105135": dict(whc=368, name="Gondwana Rainforests of Australia", short="Gondwana Rainforests", motif="rainforest",
                    description="Subtropical and temperate rainforests along the Great Escarpment of NSW and Queensland, "
                                "living links to the ancient supercontinent Gondwana.",
-                   respect_note="Drawn as generic rainforest. Wollumbin, sacred to its Traditional Owners, is not drawn."),
+                   respect_note="Drawn as generic rainforest. Wollumbin, highly significant to Aboriginal people, particularly "
+                                "the Bundjalung nation (NSW National Parks), is not drawn."),
     "105040": dict(whc=447, name="Uluṟu-Kata Tjuṯa National Park", short="Uluṟu-Kata Tjuṯa", motif="country",
                    first_nations=True,
                    description="Desert country in central Australia, a living cultural landscape of the Aṉangu, who "
                                "manage it jointly with Parks Australia.",
-                   respect_note=f"{EMBLEM} Aṉangu are the Traditional Owners; Parks Australia marks sensitive sites "
-                                "'no filming, photography or painting'. Follow the park's visitor guidance."),
+                   respect_note=f"{EMBLEM} Aṉangu are the Traditional Owners (as named on uluru.gov.au, Parks Australia), "
+                                "which asks visitors not to enter or photograph restricted areas, including sacred "
+                                "sites. Follow the park's visitor guidance."),
     "105080": dict(whc=486, name="Wet Tropics of Queensland", short="Wet Tropics", motif="rainforest",
                    description="Tropical rainforest along Queensland's north-east coast, among the oldest continuously "
                                "surviving rainforests on Earth, rich in plants and animals found nowhere else."),
@@ -106,12 +109,13 @@ PROPERTIES = {
                    description="Lava-flow country in western Victoria where Gunditjmara people built channels, weirs and "
                                "traps to farm eels, one of the world's oldest aquaculture systems.",
                    respect_note=f"{EMBLEM} No Gunditjmara designs are imitated. Gunditjmara are the Traditional "
-                                "Owners."),
+                                "Owners (Gunditj Mirring Traditional Owners Aboriginal Corporation, budjbim.com.au)."),
     "106396": dict(whc=1709, name="Murujuga Cultural Landscape", short="Murujuga", motif="country", first_nations=True,
                    description="The Burrup Peninsula and islands of the Dampier Archipelago, holding one of the world's "
                                "largest collections of rock engravings.",
                    respect_note=f"{EMBLEM} No petroglyph motifs are reproduced: the engravings are the cultural "
-                                "property of the Ngarda-Ngarli."),
+                                "property of the Ngarda-Ngarli, the five Traditional Owner and custodial groups "
+                                "(Murujuga Aboriginal Corporation, murujuga.org.au)."),
 }
 
 

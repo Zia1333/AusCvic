@@ -96,12 +96,12 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
 
 **Geoscience Australia**
 
-- `dea_land_cover`: CC BY 4.0. © Commonwealth of Australia (Geoscience Australia). Tissott, B. et al., 2025, DEA Land Cover 30m, Geoscience Australia, Canberra, https://doi.org/10.26186/149976
-- `ga_aimr_2025`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))
-- `ga_battery_storage`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))
-- `ga_major_aviation_terminals`: Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia (Geoscience Australia).
-- `ga_major_power_stations`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))
-- `ga_operating_mines_2025`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))
+- `dea_land_cover`: CC BY 4.0. © Commonwealth of Australia (Geoscience Australia) 2026. Tissott, B. et al., 2025, DEA Land Cover 30m, Geoscience Australia, Canberra, https://doi.org/10.26186/149976
+- `ga_aimr_2025`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia) 2026)
+- `ga_battery_storage`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia) 2026)
+- `ga_major_aviation_terminals`: Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia (Geoscience Australia) 2026.
+- `ga_major_power_stations`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia) 2026)
+- `ga_operating_mines_2025`: CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia) 2026)
 
 **Department of Climate Change, Energy, the Environment and Water**
 
