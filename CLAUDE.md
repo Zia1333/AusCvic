@@ -22,6 +22,7 @@ like the original (see `REFERENCE_usaciv.md` and the `usaciv-parity` skill).
 | au-art-director | look and feel review; docs/STYLE_AU.md |
 | au-fact-checker | checking published numbers (read-only) |
 | au-qa-verifier | end-to-end parity and regression tests in Chrome |
+| au-legal-reviewer | licences, attribution, IP, disclaimers, privacy, ICIP and Defence rules; fixes wording only |
 
 Skills: `auciv-contracts`, `auciv-run`, `au-geography`, `usaciv-parity`.
 
@@ -31,6 +32,8 @@ Skills: `auciv-contracts`, `auciv-run`, `au-geography`, `usaciv-parity`.
 3. Front-end track: map-renderer and ui-panels work against the contract. Until the AU data exists they may use
    a small hand-made AU fixture in `auciv/tests/fixtures/`, never invented numbers in `web/data/`.
 4. The art director reviews the visuals; QA runs the parity checklist at the end of each milestone.
+5. **Legal gate:** au-legal-reviewer must report "No BLOCKERs" before any `uat` → `master` promotion, and must review
+   every new data source, artwork, or text about real places, people or organisations before it merges into `dev`.
 
 ## Milestones
 - M0: Australian Albers grid, world.json (terrain, land cover, states), map renders with no US leftovers.
@@ -62,3 +65,5 @@ Promotion flow: **feature branch → `dev` → `uat` → `master`**
 - Python is standard library only; the web side is plain ES modules and Canvas 2D, with no npm and no build step.
 - Real data only: null means unknown, estimates are marked ≈, and every figure is cited in the Almanac.
 - Original art only. No commercial game names, assets or branding.
+- Keep the in-app notices (Almanac → About and Sources, Help): data adapted from the listed sources, not endorsed by
+  any publisher, agency, game publisher or Andrej Karpathy, provided as is and not advice.

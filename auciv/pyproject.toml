@@ -1,7 +1,7 @@
 [project]
 name = "auciv"
 version = "0.1.0"
-description = "A Civilization-style visualizer of the real Australia, built from public data"
+description = "A 4X strategy-style visualizer of the real Australia, built from public data"
 requires-python = ">=3.11"
 dependencies = []  # standard library only, on purpose
 

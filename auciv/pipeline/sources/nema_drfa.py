@@ -67,8 +67,8 @@ class NemaDrfaActivations(Source):
         title="DRFA Activation History by LGA",
         publisher="National Emergency Management Agency",
         homepage="https://www.data.gov.au/data/dataset/drfa-activation-history-by-lga",
-        license="Creative Commons Attribution 2.5 Australia (CC BY 2.5 AU). Source: National Emergency Management "
-        "Agency, DRFA Activation History by LGA (data.gov.au).",
+        license="Creative Commons Attribution 2.5 Australia (CC BY 2.5 AU). © Commonwealth of Australia. Source: "
+        "National Emergency Management Agency, DRFA Activation History by LGA (data.gov.au).",
         description="Every activation of the Disaster Recovery Funding Arrangements (joint Commonwealth–state "
         "disaster funding) with the Local Government Areas it names, from September 2017. auciv counts distinct "
         "activations (AGRN) per LGA for natural hazards. An activation is an administrative decision that unlocks "

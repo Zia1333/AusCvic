@@ -91,7 +91,9 @@ function auPages(data, { h2, srcName }) {
       <h4>Credits</h4>
       <p>auciv is an Australian fork of <a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a> by
       Andrej Karpathy, used under the MIT licence; its code, art direction and controls are carried over. The data and its
-      licences are listed under <i>Sources</i>.</p>`,
+      licences are listed under <i>Sources</i>.</p>
+      <h4>Disclaimer</h4>
+      <p>Not affiliated with or endorsed by Andrej Karpathy, any game publisher, or any agency or publisher whose data it uses. The data is adapted from those sources (aggregated to hexes, simplified, and some figures estimated, marked ≈), is provided as is and may contain errors, and is not professional, financial or planning advice.</p>`,
     Yields: () => auYields(data, { h2, cite, hasStats, pending }),
     States: () => `
       ${h2("terrain", "🗺️", "States & territories")}
@@ -497,6 +499,9 @@ function sourcesPage(data, h2) {
       ${h2("pedia", "📖", "Sources")}
       <p class="muted">Every dataset this build uses: publisher, licence, vintage, and each file's exact download address, the
       date it was retrieved and its size. "–" means the field is not recorded.</p>
+      <p class="muted">auciv has changed this data: it is aggregated to 50 km hexes, boundaries are simplified and
+      reprojected, and some figures are estimated (marked ≈). No publisher listed here endorses auciv or its use of
+      their data.</p>
       ${data.sources.map((s) => `
         <h4 id="src-${esc(s.id)}">${t(s.title || s.id)}</h4>
         <p>${s.description ? esc(regionText(s.description)) + "<br>" : ""}

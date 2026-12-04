@@ -121,7 +121,7 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
 
 **National Emergency Management Agency**
 
-- `nema_drfa_activations`: Creative Commons Attribution 2.5 Australia (CC BY 2.5 AU). Source: National Emergency Management Agency, DRFA Activation History by LGA (data.gov.au).
+- `nema_drfa_activations`: Creative Commons Attribution 2.5 Australia (CC BY 2.5 AU). © Commonwealth of Australia. Source: National Emergency Management Agency, DRFA Activation History by LGA (data.gov.au).
 
 **Australian Energy Market Operator**
 
@@ -197,5 +197,7 @@ The AEMO permission was confirmed by hand on 1 Dec 2026, and its wording is quot
 
 ## Art and names
 
-All glyphs, icons and textures are original and drawn in code. auciv is not affiliated with or endorsed by any game
-publisher, government agency or data publisher named here.
+All glyphs, icons and textures are original and drawn in code. auciv is not affiliated with or endorsed by Andrej
+Karpathy, any game publisher, or any government agency or data publisher named here. Every dataset above has been
+adapted (aggregated to hexes, simplified, partly estimated and marked ≈). It is provided as is, may contain errors, and
+is not advice.
