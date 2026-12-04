@@ -1,6 +1,6 @@
 # auciv: Australia as a strategy game, built from real data
 
-auciv draws the **real** Australia as a turn-based, Civilization-style hex map. It is a visualiser, not a game: every
+auciv draws the **real** Australia as a turn-based, 4X strategy-style hex map. It is a visualiser, not a game: every
 tile, city, resource and number comes from public Australian data, and the in-app **Almanac** cites each one.
 
 It is an Australian port of **[usaciv](https://karpathy.ai/usaciv)** by **Andrej Karpathy**, which does the same for
@@ -109,4 +109,6 @@ auciv handles them like this (see [docs/STYLE_AU.md §5.3](docs/STYLE_AU.md)):
 - **Data:** not covered by the MIT licence. Each dataset keeps its own licence (mostly CC BY). The full list with
   the required attribution wording is in **[auciv/CREDITS.md](auciv/CREDITS.md)**.
 - **Art:** inspired by turn-based 4X strategy games, but every glyph, icon and texture is original and drawn in code.
-  auciv is not affiliated with or endorsed by any game publisher, or by any agency whose data it uses.
+  auciv is not affiliated with or endorsed by Andrej Karpathy, any game publisher, or any agency whose data it uses.
+- **No warranty:** the data is adapted (aggregated, simplified, partly estimated), provided as is, may contain errors,
+  and is not advice.

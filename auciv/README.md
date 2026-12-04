@@ -1,6 +1,6 @@
 # auciv: Australia as a strategy game, built from real data
 
-This folder is the auciv app: a Civilization-style hex map of the real Australia, built only from public data. It is
+This folder is the auciv app: a turn-based, 4X strategy-style hex map of the real Australia, built only from public data. It is
 an Australian port of **[usaciv](https://karpathy.ai/usaciv)** by **Andrej Karpathy** (MIT, see [LICENSE](LICENSE)).
 
 **The project overview is in the [root README](../README.md).** It covers features by milestone, how real data is
@@ -103,4 +103,4 @@ uv run python -m unittest discover -s tests           # tests
 
 The code is MIT-licensed ([LICENSE](LICENSE)), and the original copyright of Andrej Karpathy is kept. The licence
 covers the code, not the data; see [CREDITS.md](CREDITS.md). Every glyph, icon and texture is original and drawn
-in code. The project is not affiliated with any game publisher.
+in code. The project is not affiliated with or endorsed by Andrej Karpathy, any game publisher, or any data publisher.

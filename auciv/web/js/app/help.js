@@ -46,7 +46,8 @@ export function initHelp(opts = {}) {
     <p class="help-foot">Every number traces back to public data: open the <b>Almanac</b> for sources.
       The link in the address bar always reopens this exact view.
       auciv is an Australian fork of <a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a>
-      by Andrej Karpathy, used under the MIT licence.
+      by Andrej Karpathy, used under the MIT licence. It is not affiliated with or endorsed by him, any game publisher
+      or any data publisher. Data is adapted from public sources, provided as is and may contain errors; it is not advice.
       <span class="help-src">Source code: ${SOURCE_ZIP} (in deployed builds; MIT, run it with uv, see its README).</span></p>`;
   // The source zip is made by `pipeline package` for the deployed site; a local dev server has none. Show it as a
   // download link only once a HEAD request finds it, so there is never a dead link.
