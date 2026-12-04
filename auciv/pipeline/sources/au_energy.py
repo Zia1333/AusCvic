@@ -17,7 +17,7 @@ from ..core.source import Source, SourceInfo
 from ..core.text import day_text
 from ..core.text import month_name
 
-GA_LICENCE = "CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia))"
+GA_LICENCE = "CC BY 4.0 (© Commonwealth of Australia (Geoscience Australia) 2026)"
 GA_POWER_URL = ("https://services.ga.gov.au/gis/rest/services/Electricity_Infrastructure/MapServer/1/query"
                 "?where=1%3D1&outFields=*&outSR=4326&f=geojson")
 GA_BATTERY_URL = ("https://services.ga.gov.au/gis/rest/services/BatteryStorageFacilities/MapServer/0/query"
