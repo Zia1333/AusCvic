@@ -1174,7 +1174,7 @@ city list: all **21** current Australian properties, including the Murujuga Cult
   Torres Strait Islander art styles: no dot work, concentric circles, cross-hatching (rarrk), x-ray figures or rock-art
   figures. No motif may show a feature that Traditional Owners ask visitors not to photograph or climb (for example
   Wollumbin in the Gondwana Rainforests, or the Three Sisters as a portrait). The Sydney Opera House motif is a generic
-  shell-roofed hall, not a logo or a likeness: its image is a registered trade mark.
+  vaulted hall, not a logo or a likeness: its image is a registered trade mark.
 * `respect_note` (shown with the wonder's tooltip and Almanac entry) is **required** for every `first_nations: true`
   property and for the rows marked below. It acknowledges the Traditional Owners **as the managing agency names
   them** (taken from the source, never guessed; else "the Traditional Owners"). It says the place is shown as a plain
