@@ -121,7 +121,7 @@ Verbatim from the `license` field of `sources.json` (the Almanac shows the same 
 
 **National Emergency Management Agency**
 
-- `nema_drfa_activations`: Creative Commons Attribution 2.5 Australia (CC BY 2.5 AU). Source: National Emergency Management Agency, DRFA Activation History by LGA (data.gov.au).
+- `nema_drfa_activations`: Creative Commons Attribution 2.5 Australia (CC BY 2.5 AU). © Commonwealth of Australia. Source: National Emergency Management Agency, DRFA Activation History by LGA (data.gov.au).
 
 **Australian Energy Market Operator**
 
