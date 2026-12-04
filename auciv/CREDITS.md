@@ -197,5 +197,7 @@ The AEMO permission was confirmed by hand on 1 Dec 2026, and its wording is quot
 
 ## Art and names
 
-All glyphs, icons and textures are original and drawn in code. auciv is not affiliated with or endorsed by any game
-publisher, government agency or data publisher named here.
+All glyphs, icons and textures are original and drawn in code. auciv is not affiliated with or endorsed by Andrej
+Karpathy, any game publisher, or any government agency or data publisher named here. Every dataset above has been
+adapted (aggregated to hexes, simplified, partly estimated and marked ≈). It is provided as is, may contain errors, and
+is not advice.
