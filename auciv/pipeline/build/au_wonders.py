@@ -24,7 +24,7 @@ OFF_MAP = {"105085", "105129", "105142"}  # Lord Howe Island Group, Macquarie Is
 ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"]
 MOTIFS = {"reef": "Reef", "bay": "Bay and seagrass", "rainforest": "Rainforest", "ranges": "Ranges",
           "sand_island": "Sand island", "fossil": "Fossil beds", "island": "Island", "hall": "Domed hall",
-          "concert_hall": "Shell-roofed hall", "gaol": "Stone gaol", "country": "Plain emblem (not depicted)"}
+          "concert_hall": "Vaulted hall", "gaol": "Stone gaol", "country": "Plain emblem (not depicted)"}
 
 # DCCEEW PLACE_ID → curated fields. whc = UNESCO id_no (cross-checked by hand against UNESCO's list, 2026-12-01).
 EMBLEM = "Shown as a plain emblem out of respect: the place itself is not drawn."
@@ -91,7 +91,7 @@ PROPERTIES = {
                                "gardens; Australia's first federal parliament opened here in 1901."),
     "105914": dict(whc=166, name="Sydney Opera House", short="Sydney Opera House", motif="concert_hall",
                    description="A twentieth-century masterpiece of architecture on Sydney Harbour, opened in 1973.",
-                   respect_note="Drawn as a generic shell-roofed hall, not a likeness: the building's image is a "
+                   respect_note="Drawn as a generic vaulted hall, not a likeness: the building's image is a "
                                 "registered trade mark."),
     "106209": dict(whc=1306, name="Australian Convict Sites", short="Convict Sites", motif="gaol", curated_point=
                    "Port Arthur Historic Site",
