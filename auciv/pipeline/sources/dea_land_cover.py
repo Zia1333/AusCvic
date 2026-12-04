@@ -110,7 +110,7 @@ class DeaLandCover(Source):
         title=f"DEA Land Cover (Landsat Collection 3), calendar year {YEAR}, cultivation by the {HISTORY[0]}–{YEAR} majority",
         publisher="Geoscience Australia (Digital Earth Australia)",
         homepage="https://knowledge.dea.ga.gov.au/data/product/dea-land-cover-landsat/",
-        license="CC BY 4.0. © Commonwealth of Australia (Geoscience Australia). Tissott, B. et al., 2025, DEA Land "
+        license="CC BY 4.0. © Commonwealth of Australia (Geoscience Australia) 2026. Tissott, B. et al., 2025, DEA Land "
         "Cover 30m, Geoscience Australia, Canberra, https://doi.org/10.26186/149976",
         description=f"Land cover for calendar year {YEAR} (DEA Land Cover level 4, time={YEAR}-01-01), resampled by "
         "the DEA web coverage service (nearest neighbour) from 30 m to 0.02° (~2 km) and downloaded as 3° × 3° "

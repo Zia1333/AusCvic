@@ -207,7 +207,7 @@ class GaMajorAviationTerminals(Source):
         title="Major Aviation Terminals",
         publisher="Geoscience Australia",
         homepage="https://ecat.ga.gov.au/geonetwork/srv/eng/catalog.search#/metadata/74775",
-        license="Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia (Geoscience Australia).",
+        license="Creative Commons Attribution 4.0 (CC BY 4.0). © Commonwealth of Australia (Geoscience Australia) 2026.",
         description="Points of Australia's major aviation terminals with their IATA codes, digitised in 2012. Airports "
         "built since (Toowoomba Wellcamp) are absent. Terminal buildings, not runway reference points.",
         used_for=["Commerce: airport points and IATA codes"],
