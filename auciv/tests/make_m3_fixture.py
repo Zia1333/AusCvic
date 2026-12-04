@@ -202,7 +202,7 @@ WONDERS = [
      "depicted. Follow the park's visitor guidance."),
     ("whc-166", "Sydney Opera House", "Sydney Opera House", "cultural", 2007, ["i"], "concert_hall", False,
      151.215, -33.857, ["NSW"],
-     "FIXTURE (fake wording). Drawn as a generic shell-roofed hall: the building's image is a registered trade mark."),
+     "FIXTURE (fake wording). Drawn as a generic vaulted hall: the building's image is a registered trade mark."),
 ]
 
 
